@@ -14,7 +14,7 @@ ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 # MEDIA
 # --------------------
 MEDIA_URL = '/media/'
-MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+MEDIA_ROOT = BASE_DIR / 'media'
 
 # --------------------
 # DATABASE
@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     'core',
     'campaigns',
     'donations',
+    'volunteer',
 ]
  
 
@@ -104,7 +105,6 @@ TEMPLATES = [
     }
 ]
 
-
 # --------------------
 # AUTH
 # --------------------
@@ -115,7 +115,6 @@ AUTHENTICATION_BACKENDS = [
 ]
 
 
-# SITE ID (🔴 obligatorio para allauth)
 SITE_ID = 1
 
 

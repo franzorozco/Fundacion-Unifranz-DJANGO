@@ -29,7 +29,8 @@ const menu = [
   { name: "Habilidades", icon: Brain, path: "/skills" },
   { name: "Campañas", icon: Megaphone, path: "/campaigns" },
   { name: "Postulantes a actividades", icon: ClipboardList, path: "/solicitudes" },
-  { name: "Donaciones entrantes", icon: HandCoins, path: "/Donation-Incoming" }
+  { name: "Donaciones entrantes", icon: HandCoins, path: "/Donation-Incoming" },
+  { name: "Solicitudes voluntarios", icon: Users, path: "/volunteer-requests" }
 ];
 
   const logout = () => {

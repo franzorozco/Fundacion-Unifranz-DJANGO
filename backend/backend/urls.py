@@ -20,6 +20,7 @@ from users.views import (
 
 # Router
 router = DefaultRouter()
+
 router.register(r'donaciones', DonacionViewSet)
 router.register(r'users', UserViewSet)
 router.register(r'roles', RoleViewSet)
@@ -28,21 +29,35 @@ router.register(r'user-skills', UserSkillViewSet)
 router.register(r'profiles', VolunteerProfileViewSet)
 
 urlpatterns = [
+
     path('admin/', admin.site.urls),
 
+    # JWT
     path('api/token/', TokenObtainPairView.as_view()),
     path('api/token/refresh/', TokenRefreshView.as_view()),
 
+    # Social login
     path('social-login-success/', social_login_success),
 
+    # Users
     path('api/users/me/', include('users.urls')),
 
+    # Apps
     path('api/', include(router.urls)),
     path('api/', include('campaigns.urls')),
     path('api/', include('donations.urls')),
+    path('api/', include('volunteer.urls')),
 
+    # Dashboard test
     path('dashboard/', lambda request: HttpResponse("OK")),
+
+    # Activity
     path("api/my-activity/", MyActivityView.as_view()),
 ]
 
-urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# MEDIA FILES
+if settings.DEBUG:
+    urlpatterns += static(
+        settings.MEDIA_URL,
+        document_root=settings.MEDIA_ROOT
+    )

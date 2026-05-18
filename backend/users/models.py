@@ -48,7 +48,7 @@ class VolunteerProfile(models.Model):
     experience_level = models.IntegerField(default=1)
     is_available = models.BooleanField(default=True)
     available_hours_per_week = models.IntegerField(default=0)
-
+    total_hours = models.PositiveIntegerField(default=0)
     ciudad = models.CharField(max_length=100)
     pais = models.CharField(max_length=100)
 

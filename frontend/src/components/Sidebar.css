@@ -8,7 +8,6 @@
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 1000;
 
   display: flex;
   flex-direction: column;
@@ -123,7 +122,6 @@
     position: fixed;
     top: 15px;
     left: 15px;
-    z-index: 1101;
 
     background: white;
     border: none;
@@ -138,7 +136,6 @@
 .overlay {
   position: fixed;
   inset: 0;
-  z-index: 999;
 }
 
 .sidebar {
