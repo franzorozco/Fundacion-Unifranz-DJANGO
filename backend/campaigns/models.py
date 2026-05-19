@@ -26,7 +26,6 @@ class Campaign(models.Model):
         related_name="campaigns"
     )
 
-    # 🧠 NUEVO → RESPONSABLE
     manager = models.ForeignKey(
         User,
         on_delete=models.SET_NULL,
@@ -41,37 +40,28 @@ class Campaign(models.Model):
         default=CampaignStatus.DRAFT
     )
 
-    # 📅 TIEMPO
     start_date = models.DateField()
     end_date = models.DateField(null=True, blank=True)
 
-    # 🎯 OBJETIVOS
     goal_description = models.TextField(blank=True, null=True)
     goal_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
 
-    # 💰 SEGUIMIENTO REAL
     collected_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
 
-    # 👥 MÉTRICAS
     total_volunteers = models.PositiveIntegerField(default=0)
     total_activities = models.PositiveIntegerField(default=0)
 
-    # 📍 UBICACIÓN
     city = models.CharField(max_length=100, blank=True, null=True)
     country = models.CharField(max_length=100, default="Bolivia")
 
-    # 🏷️ CLASIFICACIÓN
     category = models.CharField(max_length=100, blank=True, null=True)
     tags = models.CharField(max_length=255, blank=True, null=True)
 
-    # 🔒 CONTROL
     is_featured = models.BooleanField(default=False)
     is_public = models.BooleanField(default=True)
 
-    # 📊 PRIORIDAD
-    priority = models.IntegerField(default=1)  # 1 baja, 5 alta
+    priority = models.IntegerField(default=1)
 
-    # 🧾 ADMIN
     notes_admin = models.TextField(blank=True, null=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -267,6 +257,7 @@ class ActivityVolunteer(models.Model):
     # 🧠 TRACKING
     hours_contributed = models.FloatField(default=0)
     rating = models.IntegerField(null=True, blank=True)  # 1-5
+    admin_comment = models.TextField(blank=True, null=True)
 
     applied_at = models.DateTimeField(auto_now_add=True)
     approved_at = models.DateTimeField(null=True, blank=True)

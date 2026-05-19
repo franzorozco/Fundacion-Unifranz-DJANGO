@@ -1,31 +1,20 @@
 from rest_framework import serializers
-from .models import VolunteerApplication
 
-
-
-class VolunteerApplicationSerializer(serializers.ModelSerializer):
-
-    class Meta:
-        model = VolunteerApplication
-        fields = "__all__"
-        read_only_fields = [
-            "user",
-            "status",
-            "reviewed_by",
-            "reviewed_at",
-            "created_at",
-            "updated_at",
-        ]
-
-
+from .models import (
+    VolunteerApplication,
+    VolunteerInterview
+)
 
 # =========================================================
 # USER SERIALIZER
 # =========================================================
 
-class VolunteerApplicationSerializer(serializers.ModelSerializer):
+class VolunteerApplicationSerializer(
+    serializers.ModelSerializer
+):
 
     class Meta:
+
         model = VolunteerApplication
 
         fields = "__all__"
@@ -58,7 +47,70 @@ class VolunteerApplicationAdminSerializer(
         read_only=True
     )
 
+    user_id = serializers.IntegerField(
+        source="user.id",
+        read_only=True
+    )
+
     class Meta:
         model = VolunteerApplication
-
         fields = "__all__"
+
+
+# =========================================================
+# INTERVIEW SERIALIZER
+# =========================================================
+
+class VolunteerInterviewSerializer(
+    serializers.ModelSerializer
+):
+
+    volunteer_name = (
+        serializers.SerializerMethodField()
+    )
+
+    volunteer_email = serializers.CharField(
+        source=
+        "volunteer_application.user.email",
+        read_only=True
+    )
+
+    volunteer_application_id = (
+        serializers.IntegerField(
+            source="volunteer_application.id",
+            read_only=True
+        )
+    )
+
+    volunteer_application = (
+        VolunteerApplicationAdminSerializer(
+            read_only=True
+        )
+    )
+
+    class Meta:
+
+        model = VolunteerInterview
+
+        fields = [
+            "id",
+            "volunteer_name",
+            "volunteer_email",
+            "volunteer_application_id",
+            "volunteer_application",
+            "interview_date",
+            "interview_time",
+            "location",
+            "notes",
+            "status",
+        ]
+
+    def get_volunteer_name(
+        self,
+        obj
+    ):
+
+        return (
+            f"{obj.volunteer_application.nombre} "
+            f"{obj.volunteer_application.apellido}"
+        )

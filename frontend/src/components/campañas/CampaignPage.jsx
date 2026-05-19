@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import React from "react";
 import Sidebar from "../Sidebar";
 import CampaignForm from "./CampaignForm";
 import ActivityMap from "../ActivityMap";
 import "./Campaigns.css";
+import "../Users.css"; // Heredamos los estilos generales premium
 import ActivityMapSelectable from "../ActivityMapSelectable";
 import { getSkills } from "../../services/skillService";
 import EventForm from "../EventForm";
@@ -21,7 +23,16 @@ import {
   MapPin,
   Building2,
   Globe,
-  Eye
+  Eye,
+  Plus,
+  Search,
+  CheckCircle,
+  AlertCircle,
+  Award,
+  Calendar,
+  X,
+  Target,
+  User
 } from "lucide-react";
 
 import {
@@ -55,8 +66,8 @@ function Campaigns() {
   const [selectedActivity, setSelectedActivity] = useState(null);
 
   const [createEventModalOpen, setCreateEventModalOpen] = useState(false);
-
   const [editSkillsModal, setEditSkillsModal] = useState(false);
+  const [toast, setToast] = useState(null);
 
   const [locationForm, setLocationForm] = useState({
     address: "",
@@ -66,27 +77,35 @@ function Campaigns() {
     longitude: null,
   });
 
-    /* ---------------- LOAD ---------------- */
-  const loadCampaigns = async () => {
-    const res = await getCampaigns();
-
-    console.log("RESPONSE:", res); // debug
-
-    const data = res.data;
-
-    setCampaigns(Array.isArray(data) ? data : data.results || []);
+  const showToastMessage = (message, type = "success") => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 4000);
   };
 
+  /* ---------------- LOAD ---------------- */
+  const loadCampaigns = async () => {
+    try {
+      const res = await getCampaigns();
+      const data = res.data;
+      setCampaigns(Array.isArray(data) ? data : data.results || []);
+    } catch (error) {
+      console.error(error);
+      showToastMessage("Error al cargar campañas", "error");
+    }
+  };
 
   const openEventsModal = async (campaign) => {
-    setSelectedCampaign(campaign);
-
-    const data = await getActivitiesByCampaign(campaign.id);
-    setActivities(data);
-
-    setEventsModalOpen(true);
+    try {
+      setSelectedCampaign(campaign);
+      const data = await getActivitiesByCampaign(campaign.id);
+      setActivities(data);
+      setEventsModalOpen(true);
+    } catch (error) {
+      console.error(error);
+      showToastMessage("Error al cargar eventos de la campaña", "error");
+    }
   };
-  
+
   useEffect(() => {
     loadCampaigns();
   }, []);
@@ -111,34 +130,50 @@ function Campaigns() {
     return data;
   };
 
+  const processed = getProcessed();
+
   /* ---------------- FORM ---------------- */
   const handleChange = (field, value) => {
     setForm({ ...form, [field]: value });
   };
 
   const handleSubmit = async () => {
-    let res;
+    try {
+      let res;
+      if (editing) {
+        res = await updateCampaign(editing.id, form, token);
+      } else {
+        res = await createCampaign(form, token);
+      }
 
-    if (editing) {
-      res = await updateCampaign(editing.id, form, token);
-    } else {
-      res = await createCampaign(form, token);
+      if (res.error) {
+        showToastMessage("Error al guardar campaña", "error");
+        return;
+      }
+
+      showToastMessage(
+        `Campaña ${editing ? "actualizada" : "creada"} correctamente`,
+        "success"
+      );
+      closeModal();
+      loadCampaigns();
+    } catch (error) {
+      console.error(error);
+      showToastMessage("Error al procesar la campaña", "error");
     }
-
-    if (res.error) {
-      alert("Error al guardar campaña");
-      return;
-    }
-
-    closeModal();
-    loadCampaigns();
   };
 
   /* ---------------- DELETE ---------------- */
   const handleDelete = async (id) => {
     if (!window.confirm("¿Eliminar campaña?")) return;
-    await deleteCampaign(id, token);
-    loadCampaigns();
+    try {
+      await deleteCampaign(id, token);
+      showToastMessage("Campaña eliminada correctamente", "success");
+      loadCampaigns();
+    } catch (error) {
+      console.error(error);
+      showToastMessage("Error al eliminar campaña", "error");
+    }
   };
 
   /* ---------------- MODAL ---------------- */
@@ -165,14 +200,18 @@ function Campaigns() {
     setModalOpen(false);
     setEditing(null);
   };
-  useEffect(() => {
-  const fetchSkills = async () => {
-    const data = await getSkills(token);
-    setAvailableSkills(data);
-  };
 
-  fetchSkills();
-}, []);
+  useEffect(() => {
+    const fetchSkills = async () => {
+      try {
+        const data = await getSkills(token);
+        setAvailableSkills(data);
+      } catch (error) {
+        console.error(error);
+      }
+    };
+    fetchSkills();
+  }, []);
 
   return (
     <div className="layout">
@@ -182,31 +221,37 @@ function Campaigns() {
         {/* HEADER */}
         <div className="users-header">
           <div>
-            <h1>Campañas</h1>
-            <p className="subtitle">Administración de campañas</p>
+            <h1>Campañas Sociales</h1>
+            <p className="subtitle">Gestión de campañas, asignación de actividades, ubicaciones y habilidades</p>
           </div>
           <button className="primary-btn" onClick={openCreate}>
-            + Nueva campaña
+            <Plus size={16} />
+            Nueva campaña
           </button>
         </div>
 
-        {/* FILTROS */}
-        <div className="filters">
-          <input
-            placeholder="Buscar campaña..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+        {/* TOOLBAR */}
+        <div className="toolbar-container">
+          <div className="filters-row">
+            <div className="search-box-wrapper">
+              <Search size={18} />
+              <input
+                placeholder="Buscar campaña..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
 
-          <select onChange={(e) => setOrderBy(e.target.value)}>
-            <option value="id_asc">ID ↑</option>
-            <option value="id_desc">ID ↓</option>
-            <option value="title_asc">Título A-Z</option>
-            <option value="title_desc">Título Z-A</option>
-          </select>
+            <select value={orderBy} onChange={(e) => setOrderBy(e.target.value)}>
+              <option value="id_asc">ID Ascendente</option>
+              <option value="id_desc">ID Descendente</option>
+              <option value="title_asc">Título A-Z</option>
+              <option value="title_desc">Título Z-A</option>
+            </select>
+          </div>
 
-          <span style={{ marginLeft: "auto", fontSize: "13px", opacity: 0.7 }}>
-            {getProcessed().length} resultados
+          <span className="results-indicator">
+            {processed.length} resultados
           </span>
         </div>
 
@@ -215,340 +260,440 @@ function Campaigns() {
           <table className="users-table">
             <thead>
               <tr>
-                <th>ID</th>
-                <th>Imagen</th>
+                <th style={{ width: "80px" }}>ID</th>
+                <th style={{ width: "80px" }}>Imagen</th>
                 <th>Título</th>
-                <th>Progreso</th>
+                <th>Progreso Recaudado</th>
                 <th>Voluntarios</th>
                 <th>Estado</th>
                 <th>Prioridad</th>
-                <th>Acciones</th>
+                <th style={{ width: "320px" }}>Acciones</th>
               </tr>
             </thead>
 
             <tbody>
-              {getProcessed().map((c) => (
-                <tr key={c.id}>
-                  <td>{c.id}</td>
-                  <td>
-                    <img
-                      src={c.image || "/default-image.png"}
-                      alt="campaign"
-                      style={{ width: "50px", height: "50px", objectFit: "cover", borderRadius: "6px" }}
-                      onError={(e) => {
-                        e.target.src = "/default-image.png";
-                      }}
-                    />
-                  </td>
+              {processed.map((c) => {
+                const pct = c.goal_amount
+                  ? Math.round((c.collected_amount / c.goal_amount) * 100)
+                  : 0;
 
-                  <td>{c.title}</td>
+                return (
+                  <tr key={c.id}>
+                    <td><strong>#{c.id}</strong></td>
+                    <td>
+                      <img
+                        src={c.image || "/default-image.png"}
+                        alt="campaign"
+                        className="donation-img"
+                        style={{ width: "42px", height: "42px", borderRadius: "10px" }}
+                        onError={(e) => {
+                          e.target.src = "/default-image.png";
+                        }}
+                      />
+                    </td>
 
-                  <td>
-                    {c.goal_amount
-                      ? `${Math.round((c.collected_amount / c.goal_amount) * 100)}%`
-                      : "-"}
-                  </td>
+                    <td>
+                      <div className="donor-details">
+                        <span className="donor-name">{c.title}</span>
+                        <small className="donor-email" style={{ maxWidth: "250px", overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical" }}>
+                          {c.description}
+                        </small>
+                      </div>
+                    </td>
 
-                  <td>{c.total_volunteers}</td>
+                    <td>
+                      {c.goal_amount ? (
+                        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                          <span className="money-col" style={{ fontSize: "0.85rem" }}>
+                            {pct}% ({c.collected_amount} / {c.goal_amount} Bs)
+                          </span>
+                          <div style={{ width: "100%", background: "#e2e8f0", height: "6px", borderRadius: "4px", overflow: "hidden" }}>
+                            <div style={{ width: `${Math.min(pct, 100)}%`, background: pct >= 100 ? "var(--success)" : "var(--primary)", height: "100%" }}></div>
+                          </div>
+                        </div>
+                      ) : (
+                        <span style={{ opacity: 0.5, fontSize: "0.85rem" }}>Sin meta monetaria</span>
+                      )}
+                    </td>
 
-                  <td>{c.status}</td>
+                    <td>
+                      <span className="destination-badge" style={{ display: "inline-flex", gap: "4px" }}>
+                        <User size={12} /> {c.total_volunteers || 0}
+                      </span>
+                    </td>
 
-                  <td>{c.priority}</td>
+                    <td>
+                      <span className={`status ${c.status === "active" ? "accepted" : "rejected"}`}>
+                        {c.status === "active" ? "Activo" : "Inactivo"}
+                      </span>
+                    </td>
 
-                  <td>
-                    <div className="table-actions">
-                      <button
-                        className="small-btn"
-                        onClick={() => openEventsModal(c)}
-                      >
-                        <Eye size={16} /> Eventos
-                      </button>
+                    <td>
+                      <span className={`status ${c.priority === "high" ? "rejected" : c.priority === "medium" ? "pending" : "accepted"}`}>
+                        {c.priority === "high" ? "Alta" : c.priority === "medium" ? "Media" : "Baja"}
+                      </span>
+                    </td>
 
-                      <button
-                        className="small-btn edit-small"
-                        onClick={() => openEdit(c)}
-                      >
-                        <Pencil size={16} /> Editar
-                      </button>
+                    <td>
+                      <div className="table-actions">
+                        <button
+                          className="small-btn"
+                          onClick={() => openEventsModal(c)}
+                        >
+                          <Eye size={14} />
+                          Eventos
+                        </button>
 
-                      <button
-                        className="small-btn delete-small"
-                        onClick={() => handleDelete(c.id)}
-                      >
-                        <Trash2 size={16} /> Eliminar
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                        <button
+                          className="small-btn edit-small"
+                          onClick={() => openEdit(c)}
+                        >
+                          <Pencil size={14} />
+                          Editar
+                        </button>
+
+                        <button
+                          className="small-btn delete-small"
+                          onClick={() => handleDelete(c.id)}
+                        >
+                          <Trash2 size={14} />
+                          Eliminar
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-        </div>
 
-        {/* EMPTY */}
-        {campaigns.length === 0 && (
-          <div className="empty-state">
-            <h3>No hay campañas</h3>
-            <p>Crea la primera</p>
-          </div>
-        )}
+          {processed.length === 0 && (
+            <div className="empty-state">
+              <h3>No se encontraron campañas</h3>
+              <p>Puedes crear tu primera campaña social usando el botón superior.</p>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* MODAL */}
+      {/* MODAL CREAR / EDITAR CAMPAÑA */}
       {modalOpen && (
         <div className="modal-overlay" onClick={closeModal}>
-          
+          <div onClick={(e) => e.stopPropagation()} className="modal" style={{ width: "650px", maxWidth: "90%", maxHeight: "90vh", display: "flex", flexDirection: "column" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+              <h3 style={{ margin: 0 }}>{editing ? "Editar Campaña" : "Crear Campaña"}</h3>
+              <button onClick={closeModal} className="cancel-btn" style={{ background: "transparent", border: "none", fontSize: "1.2rem", cursor: "pointer" }}>✕</button>
+            </div>
 
-          <div onClick={(e) => e.stopPropagation()} className="modal">
-            <h3>{editing ? "Editar campaña" : "Crear campaña"}</h3>
+            <div style={{ overflowY: "auto", flex: 1, paddingRight: "4px" }}>
+              <CampaignForm
+                initialData={editing}
+                onSuccess={() => {
+                  showToastMessage(`Campaña guardada con éxito`, "success");
+                  closeModal();
+                  loadCampaigns();
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
-            <CampaignForm
-              initialData={editing}
-              onSuccess={() => {
-                closeModal();
-                loadCampaigns();
+      {/* MODAL LISTA DE EVENTOS */}
+      {eventsModalOpen && (
+        <div className="modal-overlay" onClick={() => setEventsModalOpen(false)}>
+          <div className="modal large" onClick={(e) => e.stopPropagation()} style={{ width: "900px", maxWidth: "95%", height: "85vh", display: "flex", flexDirection: "column", borderRadius: "24px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+              <h2 style={{ margin: 0 }}>Eventos de: {selectedCampaign?.title}</h2>
+              <button onClick={() => setEventsModalOpen(false)} style={{ background: "transparent", border: "none", fontSize: "1.2rem", cursor: "pointer" }}>✕</button>
+            </div>
+
+            <div style={{ flex: 1, overflowY: "auto", paddingRight: "8px", display: "flex", flexDirection: "column", gap: "16px" }}>
+              {activities.length === 0 ? (
+                <div style={{ textAlign: "center", padding: "40px 20px", background: "#f8fafc", borderRadius: "12px", border: "1px dashed var(--border)" }}>
+                  <p style={{ color: "var(--text-light)", fontStyle: "italic", margin: 0 }}>No hay eventos planificados para esta campaña.</p>
+                </div>
+              ) : (
+                activities.map((a) => (
+                  <div key={a.id} className="event-card" style={{ background: "white", border: "1px solid var(--border)", borderRadius: "16px", padding: "20px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "12px" }}>
+                      <h3 style={{ margin: 0, color: "var(--text)", fontSize: "1.1rem" }}>{a.title}</h3>
+                      <span className={`status ${a.status === "active" ? "accepted" : "rejected"}`}>
+                        {a.status === "active" ? "Activo" : "Finalizado"}
+                      </span>
+                    </div>
+
+                    <p style={{ color: "var(--text-light)", fontSize: "0.92rem", margin: "0 0 16px 0" }}>{a.description}</p>
+
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+                      {/* UBICACIÓN */}
+                      <div className="location-box" style={{ margin: 0, padding: "14px", borderLeftWidth: "4px" }}>
+                        <h4 style={{ margin: "0 0 8px 0", fontSize: "0.85rem", textTransform: "uppercase", color: "var(--text-light)" }}>Ubicación</h4>
+                        {a.location ? (
+                          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                            <p style={{ fontSize: "0.85rem" }}><MapPin size={14} style={{ color: "var(--primary)" }} /> {a.location.address}</p>
+                            <p style={{ fontSize: "0.85rem" }}><Building2 size={14} style={{ color: "var(--primary)" }} /> {a.location.city}, {a.location.country}</p>
+                            
+                            {a.location.latitude && a.location.longitude && (
+                              <div style={{ marginTop: "10px", borderRadius: "8px", overflow: "hidden" }}>
+                                <ActivityMap
+                                  key={`${a.id}-${a.location.latitude}-${a.location.longitude}`}
+                                  lat={a.location.latitude}
+                                  lng={a.location.longitude}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <p style={{ color: "var(--secondary)", fontSize: "0.85rem", fontStyle: "italic", margin: 0 }}>Sin ubicación configurada</p>
+                        )}
+
+                        <button
+                          className="small-btn"
+                          style={{ marginTop: "12px", width: "100%", justifyContent: "center" }}
+                          onClick={() => {
+                            setSelectedActivity(a);
+                            setLocationForm({
+                              address: a.location?.address || "",
+                              city: a.location?.city || "",
+                              country: a.location?.country || "Bolivia",
+                              latitude: a.location?.latitude || null,
+                              longitude: a.location?.longitude || null,
+                            });
+                            setLocationModalOpen(true);
+                          }}
+                        >
+                          <MapPin size={14} /> Editar Ubicación
+                        </button>
+                      </div>
+
+                      {/* HABILIDADES REQUERIDAS */}
+                      <div className="location-box" style={{ margin: 0, padding: "14px", borderLeft: "4px solid var(--primary)", display: "flex", flexDirection: "column" }}>
+                        <h4 style={{ margin: "0 0 8px 0", fontSize: "0.85rem", textTransform: "uppercase", color: "var(--text-light)" }}>Habilidades Requeridas</h4>
+                        
+                        <div style={{ flex: 1 }}>
+                          {a.skill_requirements && a.skill_requirements.length > 0 ? (
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+                              {a.skill_requirements.map((req, idx) => {
+                                const name = availableSkills.find(s => s.id === req.skill)?.name || `Skill #${req.skill}`;
+                                return (
+                                  <span key={idx} className="destination-badge" style={{ fontSize: "0.8rem", background: req.is_mandatory ? "rgba(239, 68, 68, 0.05)" : "#f1f5f9", color: req.is_mandatory ? "var(--secondary)" : "#475569" }}>
+                                    <Award size={12} /> {name} (Nivel {req.required_level}) {req.is_mandatory && " *"}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <p style={{ color: "var(--text-light)", fontSize: "0.85rem", fontStyle: "italic", margin: 0 }}>Cualquier voluntario puede participar.</p>
+                          )}
+                        </div>
+
+                        <button
+                          className="small-btn"
+                          style={{ marginTop: "12px", width: "100%", justifyContent: "center" }}
+                          onClick={() => {
+                            setSelectedActivity(a);
+                            setSkills(
+                              (a.skill_requirements || []).map(s => ({
+                                skill_id: s.skill,
+                                required_level: s.required_level,
+                                is_mandatory: s.is_mandatory
+                              }))
+                            );
+                            setEditSkillsModal(true);
+                          }}
+                        >
+                          <Pencil size={14} /> Configurar Skills
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div style={{ marginTop: "20px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontSize: "0.85rem", color: "var(--text-light)" }}>{activities.length} eventos planificados</span>
+              <button
+                className="primary-btn"
+                onClick={() => {
+                  setSelectedActivity(null);
+                  setCreateEventModalOpen(true);
+                }}
+              >
+                <Plus size={16} /> Agregar Evento
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL CONFIGURAR UBICACIÓN */}
+      {locationModalOpen && (
+        <div className="modal-overlay" onClick={() => setLocationModalOpen(false)}>
+          <div className="modal large" onClick={(e) => e.stopPropagation()} style={{ width: "700px", maxWidth: "90%", display: "flex", flexDirection: "column" }}>
+            <h2>Editar ubicación del evento</h2>
+
+            <div className="location-form" style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "12px", marginBottom: "16px" }}>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label>Dirección</label>
+                <input
+                  placeholder="Ej. Av. Arce #2130"
+                  value={locationForm.address}
+                  onChange={(e) =>
+                    setLocationForm({ ...locationForm, address: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="form-group" style={{ margin: 0 }}>
+                <label>Ciudad</label>
+                <input
+                  placeholder="Ej. La Paz"
+                  value={locationForm.city}
+                  onChange={(e) =>
+                    setLocationForm({ ...locationForm, city: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="form-group" style={{ margin: 0 }}>
+                <label>País</label>
+                <input
+                  placeholder="Ej. Bolivia"
+                  value={locationForm.country}
+                  onChange={(e) =>
+                    setLocationForm({ ...locationForm, country: e.target.value })
+                  }
+                />
+              </div>
+            </div>
+
+            {/* MAP SELECTOR */}
+            <div style={{ height: "300px", borderRadius: "12px", overflow: "hidden", marginBottom: "20px" }}>
+              <ActivityMapSelectable
+                key={selectedActivity?.id}
+                initialLat={locationForm.latitude}
+                initialLng={locationForm.longitude}
+                editable={true}
+                onSelect={(pos) =>
+                  setLocationForm({
+                    ...locationForm,
+                    latitude: pos.lat,
+                    longitude: pos.lng,
+                  })
+                }
+              />
+            </div>
+
+            <div className="modal-actions">
+              <button className="cancel-btn" onClick={() => setLocationModalOpen(false)}>
+                Cancelar
+              </button>
+              <button
+                className="primary-btn"
+                onClick={async () => {
+                  try {
+                    await fetch(
+                      `http://127.0.0.1:8000/api/activities/${selectedActivity.id}/location/`,
+                      {
+                        method: "PUT",
+                        headers: {
+                          "Content-Type": "application/json",
+                          Authorization: `Bearer ${token}`,
+                        },
+                        body: JSON.stringify(locationForm),
+                      }
+                    );
+                    showToastMessage("Ubicación guardada con éxito", "success");
+                    setLocationModalOpen(false);
+                    openEventsModal(selectedCampaign);
+                  } catch (e) {
+                    showToastMessage("Error al guardar ubicación", "error");
+                  }
+                }}
+              >
+                Guardar ubicación
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL CONFIGURAR SKILLS */}
+      {editSkillsModal && (
+        <div className="modal-overlay" onClick={() => setEditSkillsModal(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ width: "500px", maxWidth: "90%" }}>
+            <h2>Configurar habilidades para el evento</h2>
+
+            <div style={{ margin: "20px 0", maxHeight: "300px", overflowY: "auto" }}>
+              <SkillsForm value={skills} onChange={setSkills} />
+            </div>
+
+            <div className="modal-actions">
+              <button className="cancel-btn" onClick={() => setEditSkillsModal(false)}>
+                Cancelar
+              </button>
+              <button
+                className="primary-btn"
+                onClick={async () => {
+                  try {
+                    await fetch(
+                      `http://127.0.0.1:8000/api/activities/${selectedActivity.id}/skills/`,
+                      {
+                        method: "POST",
+                        headers: {
+                          "Content-Type": "application/json",
+                          Authorization: `Bearer ${token}`,
+                        },
+                        body: JSON.stringify({
+                          skills: skills
+                        }),
+                      }
+                    );
+                    showToastMessage("Habilidades actualizadas con éxito", "success");
+                    setEditSkillsModal(false);
+                    openEventsModal(selectedCampaign);
+                  } catch (e) {
+                    showToastMessage("Error al guardar habilidades", "error");
+                  }
+                }}
+              >
+                Guardar skills
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL AGREGAR EVENTO */}
+      {createEventModalOpen && (
+        <div className="modal-overlay" onClick={() => setCreateEventModalOpen(false)}>
+          <div className="modal large" onClick={(e) => e.stopPropagation()} style={{ width: "700px", maxWidth: "90%" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+              <h2 style={{ margin: 0 }}>Crear evento</h2>
+              <button onClick={() => setCreateEventModalOpen(false)} style={{ background: "transparent", border: "none", fontSize: "1.2rem", cursor: "pointer" }}>✕</button>
+            </div>
+
+            <EventForm
+              campaign={selectedCampaign}
+              onClose={() => {
+                showToastMessage("Evento creado correctamente", "success");
+                setCreateEventModalOpen(false);
+                openEventsModal(selectedCampaign);
               }}
             />
           </div>
-
         </div>
       )}
 
-      {eventsModalOpen && (
-        <div className="modal-overlay" onClick={() => setEventsModalOpen(false)}>
-          <div className="modal large" onClick={(e) => e.stopPropagation()}>
-
-            <h2>Eventos de: {selectedCampaign?.title}</h2>
-
-            {activities.length === 0 ? (
-              <p>No hay eventos en esta campaña</p>
-            ) : (
-              activities.map((a) => (
-                <div key={a.id} className="event-card">
-
-                  <h3>{a.title}</h3>
-                  <p>{a.description}</p>
-
-                  {/* STATUS */}
-                  <p><b>Estado:</b> {a.status}</p>
-
-                  {/* UBICACIÓN */}
-                  {a.location ? (
-                    <div className="location-box">
-
-                      <p>
-                        <MapPin size={14} /> {a.location.address}
-                      </p>
-
-                      <p>
-                        <Building2 size={14} /> {a.location.city}
-                      </p>
-
-                      <p>
-                        <Globe size={14} /> {a.location.country}
-                      </p>
-
-                      {/* 🗺️ MAPA REAL */}
-                      {a.location.latitude && a.location.longitude && (
-                        <div style={{ marginTop: "10px" }}>
-                          <ActivityMap
-                            key={`${a.id}-${a.location.latitude}-${a.location.longitude}`}
-                            lat={a.location.latitude}
-                            lng={a.location.longitude}
-                          />
-                        </div>
-                      )}
-                      <button
-                        className="small-btn"
-                        onClick={() => {
-                          setSelectedActivity(a);
-                          setLocationForm({
-                            address: a.location?.address || "",
-                            city: a.location?.city || "",
-                            country: a.location?.country || "Bolivia",
-                            latitude: a.location?.latitude || null,
-                            longitude: a.location?.longitude || null,
-                          });
-                          setLocationModalOpen(true);
-                        }}
-                      >
-                        <MapPin size={16} /> Ubicación
-                      </button>
-                      <button
-                        className="edit-skills-btn"
-                        onClick={() => {
-                          setSelectedActivity(a);
-
-                          setSkills(
-                            (a.skill_requirements || []).map(s => ({
-                              skill_id: s.skill,
-                              required_level: s.required_level,
-                              is_mandatory: s.is_mandatory
-                            }))
-                          );
-
-                          setEditSkillsModal(true);
-                        }}
-                      >
-                        ✏️ Skills
-                      </button>
-                    </div>
-                  
-                  ) : (
-                    <p className="no-location">Sin ubicación</p>
-                  )}
-                </div>
-              ))
-            )}
-            <button
-              className="primary-btn"
-              style={{ marginTop: "20px" }}
-              onClick={() => {
-                setSelectedActivity(null);
-                setCreateEventModalOpen(true);
-              }}
-            >
-              + Agregar evento
-            </button>
-          </div>
+      {/* Toast Notification */}
+      {toast && (
+        <div className={`toast-notification ${toast.type}`}>
+          {toast.type === "success" ? <CheckCircle size={18} style={{ color: "var(--success)" }} /> : <AlertCircle size={18} style={{ color: "var(--secondary)" }} />}
+          <span>{toast.message}</span>
         </div>
       )}
-      
-      {locationModalOpen && (
-              <div className="modal-overlay" onClick={() => setLocationModalOpen(false)}>
-                <div className="modal large" onClick={(e) => e.stopPropagation()}>
-
-                  <h2>Editar ubicación</h2>
-
-                  {/* FORM */}
-                  <div className="location-form">
-
-                    <input
-                      placeholder="Dirección"
-                      value={locationForm.address}
-                      onChange={(e) =>
-                        setLocationForm({ ...locationForm, address: e.target.value })
-                      }
-                    />
-
-                    <input
-                      placeholder="Ciudad"
-                      value={locationForm.city}
-                      onChange={(e) =>
-                        setLocationForm({ ...locationForm, city: e.target.value })
-                      }
-                    />
-
-                    <input
-                      placeholder="País"
-                      value={locationForm.country}
-                      onChange={(e) =>
-                        setLocationForm({ ...locationForm, country: e.target.value })
-                      }
-                    />
-
-                  </div>
-
-                  {/* MAPA SELECTOR */}
-                    <ActivityMapSelectable
-                      key={selectedActivity?.id}   // 👈 IMPORTANTE
-                      initialLat={locationForm.latitude}
-                      initialLng={locationForm.longitude}
-                      editable={true}
-                      onSelect={(pos) =>
-                        setLocationForm({
-                          ...locationForm,
-                          latitude: pos.lat,
-                          longitude: pos.lng,
-                        })
-                      }
-                    />
-
-
-
-                  <button
-                    className="primary-btn"
-                    onClick={async () => {
-                      await fetch(
-                        `http://127.0.0.1:8000/api/activities/${selectedActivity.id}/location/`,
-                        {
-                          method: "PUT",
-                          headers: {
-                            "Content-Type": "application/json",
-                            Authorization: `Bearer ${token}`,
-                          },
-                          body: JSON.stringify(locationForm),
-                        }
-                      );
-
-                      setLocationModalOpen(false);
-                      openEventsModal(selectedCampaign);
-                    }}
-                  >
-                    Guardar ubicación
-                  </button>
-
-                </div>
-
-
-
-              </div>
-      )}
-
-      {editSkillsModal && (
-        <div className="modal-overlay" onClick={() => setEditSkillsModal(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-
-            <h2 >Editar Skills</h2>
-
-            <SkillsForm value={skills} onChange={setSkills} />
-
-            <button
-              className="primary-btn"
-              onClick={async () => {
-                await fetch(
-                  `http://127.0.0.1:8000/api/activities/${selectedActivity.id}/skills/`,
-                  {
-                    method: "POST",
-                    headers: {
-                      "Content-Type": "application/json",
-                      Authorization: `Bearer ${token}`,
-                    },
-                    body: JSON.stringify({
-                      skills: skills
-                    }),
-                  }
-                );
-
-                setEditSkillsModal(false);
-                openEventsModal(selectedCampaign); // refrescar
-              }}
-            >
-              Guardar skills
-            </button>
-
-          </div>
-        </div>
-      )}
-
-      {createEventModalOpen && (
-          <div className="modal-overlay" onClick={() => setCreateEventModalOpen(false)}>
-            <div className="modal large" onClick={(e) => e.stopPropagation()}>
-
-              <h2>Crear evento</h2>
-
-              <EventForm
-                campaign={selectedCampaign}
-                onClose={() => {
-                  setCreateEventModalOpen(false);
-                  openEventsModal(selectedCampaign); // refrescar lista
-                }}
-              />
-
-            </div>
-          </div>
-      )}
-
     </div>
   );
 }

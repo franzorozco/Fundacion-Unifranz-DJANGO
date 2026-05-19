@@ -4,7 +4,7 @@ export const getApplications = () =>
   api.get("/activity-volunteers/");
 
 export const updateApplication = (id, data) =>
-  api.put(`/activity-volunteers/${id}/`, data);
+  api.patch(`/activity-volunteers/${id}/`, data);
 
 export const createVolunteerApplication = (data) =>
   api.post("/volunteer-applications/", data);
@@ -39,4 +39,35 @@ export const reviewVolunteerApplication = (
 ) =>
   api.patch(
     `/volunteer-applications/${id}/under_review/`
+  );
+
+export const scheduleInterview = (
+  id,
+  data
+) =>
+  api.post(
+    `/volunteer-applications/${id}/schedule_interview/`,
+    data
+  );
+
+// =====================================================
+// INTERVIEWS
+// =====================================================
+
+export const getVolunteerInterviews = () =>
+  api.get("/volunteer-interviews/");
+
+
+
+// =====================================================
+// UPDATE USER PROFILE
+// =====================================================
+
+export const updateUserProfile = (
+  userId,
+  data
+) =>
+  api.patch(
+    `/users/${userId}/`,
+    data
   );

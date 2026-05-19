@@ -14,7 +14,15 @@ class SkillSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
-class UserSkillSerializer(serializers.ModelSerializer):
+class UserSkillSerializer(
+    serializers.ModelSerializer
+):
+
+    skill_name = serializers.CharField(
+        source="skill.name",
+        read_only=True
+      )
+
     class Meta:
         model = UserSkill
         exclude = ["user"]
@@ -60,7 +68,7 @@ class UserSerializer(serializers.ModelSerializer):
         skills_data = validated_data.pop('skills', [])
 
         if not role:
-            role = Role.objects.filter(name="Voluntario").first()
+            role = Role.objects.filter(name="Invitado").first()
 
         user = User(**validated_data)
         user.role = role

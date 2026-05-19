@@ -14,10 +14,13 @@ User = settings.AUTH_USER_MODEL
 # =========================================================
 
 class VolunteerApplication(models.Model):
-
     class Status(models.TextChoices):
         PENDING = "pending", "Pendiente"
         UNDER_REVIEW = "under_review", "En revisión"
+        INTERVIEW_SCHEDULED = (
+            "interview_scheduled",
+            "Entrevista programada"
+        )
         APPROVED = "approved", "Aprobado"
         REJECTED = "rejected", "Rechazado"
 
@@ -118,7 +121,6 @@ class VolunteerApplication(models.Model):
     # =====================================================
 
     accepted_terms = models.BooleanField(default=False)
-
     accepted_verification = models.BooleanField(default=False)
 
     # =====================================================
@@ -154,9 +156,7 @@ class VolunteerApplication(models.Model):
     # =====================================================
 
     created_at = models.DateTimeField(auto_now_add=True)
-
     updated_at = models.DateTimeField(auto_now=True)
-
     class Meta:
         ordering = ["-created_at"]
 
@@ -169,7 +169,6 @@ class VolunteerApplication(models.Model):
 # =========================================================
 
 class VolunteerDocument(models.Model):
-
     class DocumentType(models.TextChoices):
         CI = "ci", "Carnet"
         CERTIFICATE = "certificate", "Certificado"
@@ -180,7 +179,6 @@ class VolunteerDocument(models.Model):
         VolunteerApplication,
         on_delete=models.CASCADE,
         related_name="documents",
-        
     )
     
     document_type = models.CharField(
@@ -247,6 +245,81 @@ verification_selfie = models.ImageField(
     null=True
 )
 
+
+# =========================================================
+# ENTREVISTAS / CITAS
+# =========================================================
+
+class VolunteerInterview(models.Model):
+
+    class InterviewStatus(models.TextChoices):
+        SCHEDULED = "scheduled", "Programada"
+        COMPLETED = "completed", "Completada"
+        CANCELLED = "cancelled", "Cancelada"
+        NO_SHOW = "no_show", "No asistió"
+
+    volunteer_application = models.OneToOneField(
+        VolunteerApplication,
+        on_delete=models.CASCADE,
+        related_name="interview"
+    )
+
+    scheduled_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="scheduled_interviews"
+    )
+
+    interview_date = models.DateField()
+
+    interview_time = models.TimeField()
+
+    location = models.CharField(
+        max_length=255,
+        default="Fundación"
+    )
+
+    notes = models.TextField(
+        blank=True,
+        null=True
+    )
+
+    result_notes = models.TextField(
+        blank=True,
+        null=True
+    )
+
+    status = models.CharField(
+        max_length=20,
+        choices=InterviewStatus.choices,
+        default=InterviewStatus.SCHEDULED
+    )
+
+    completed_at = models.DateTimeField(
+        blank=True,
+        null=True
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    updated_at = models.DateTimeField(
+        auto_now=True
+    )
+
+    def __str__(self):
+        return (
+            f"Entrevista - "
+            f"{self.volunteer_application.nombre}"
+        )
+
+
+
+
+
+
 # =========================================================
 # DISPONIBILIDAD
 # =========================================================
@@ -282,7 +355,6 @@ class VolunteerAvailability(models.Model):
 # =========================================================
 
 class VolunteerAssignment(models.Model):
-
     class AssignmentStatus(models.TextChoices):
         PENDING = "pending", "Pendiente"
         ACCEPTED = "accepted", "Aceptada"
@@ -313,9 +385,7 @@ class VolunteerAssignment(models.Model):
     )
 
     title = models.CharField(max_length=255)
-
     description = models.TextField()
-
     status = models.CharField(
         max_length=20,
         choices=AssignmentStatus.choices,
@@ -323,16 +393,13 @@ class VolunteerAssignment(models.Model):
     )
 
     scheduled_date = models.DateTimeField()
-
     completed_at = models.DateTimeField(
         blank=True,
         null=True
     )
 
     created_at = models.DateTimeField(auto_now_add=True)
-
     def clean(self):
-
         if not self.donation and not self.campaign:
             raise ValidationError(
                 "Debe existir una campaña o donación"
@@ -347,7 +414,6 @@ class VolunteerAssignment(models.Model):
 # =========================================================
 
 class VolunteerActivityLog(models.Model):
-
     volunteer = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
@@ -355,7 +421,6 @@ class VolunteerActivityLog(models.Model):
     )
 
     action = models.CharField(max_length=255)
-
     description = models.TextField(
         blank=True,
         null=True
@@ -372,7 +437,6 @@ class VolunteerActivityLog(models.Model):
 # =========================================================
 
 class VolunteerEmergencyContact(models.Model):
-
     volunteer = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
@@ -380,22 +444,16 @@ class VolunteerEmergencyContact(models.Model):
     )
 
     full_name = models.CharField(max_length=150)
-
     relationship = models.CharField(max_length=100)
-
     phone = models.CharField(max_length=20)
-
     address = models.TextField(
         blank=True,
         null=True
     )
 
     is_primary = models.BooleanField(default=False)
-
     def __str__(self):
         return self.full_name
-
-
 
 
 class VolunteerAssignmentLog(models.Model):

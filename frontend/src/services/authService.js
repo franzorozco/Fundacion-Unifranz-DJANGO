@@ -2,22 +2,34 @@ export const loginUser = async (email, password) => {
   try {
     const response = await fetch("http://127.0.0.1:8000/api/token/", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
     });
-
     const data = await response.json();
-
-    if (!response.ok) {
-      return { 
-        error: "Usuario o contraseña incorrectos"
-      };
-    }
-
+    if (!response.ok) return { error: "Usuario o contraseña incorrectos" };
     return data;
   } catch (error) {
+    return { error: "Error de conexión con el servidor" };
+  }
+};
+
+export const registerUser = async ({ username, email, password }) => {
+  try {
+    const response = await fetch("http://127.0.0.1:8000/api/users/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, email, password }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      // Extraer primer mensaje de error del backend
+      const firstError = Object.values(data)?.[0];
+      return {
+        error: Array.isArray(firstError) ? firstError[0] : firstError || "Error al registrar"
+      };
+    }
+    return data;
+  } catch (err) {
     return { error: "Error de conexión con el servidor" };
   }
 };

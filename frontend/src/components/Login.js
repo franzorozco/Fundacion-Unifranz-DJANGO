@@ -1,86 +1,80 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { loginUser } from "../services/authService";
+import { loginUser, registerUser } from "../services/authService";
 import "./Login.css";
-import { ArrowLeft } from "lucide-react";
+import {
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  User,
+  Mail,
+  Lock,
+  CheckCircle,
+  AlertCircle,
+  Loader
+} from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 
 function Login() {
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const navigate = useNavigate();
 
+  // ─── LOGIN STATE ───────────────────────────────────────
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [showLoginPwd, setShowLoginPwd] = useState(false);
+
+  // ─── REGISTER STATE ────────────────────────────────────
   const [regUsername, setRegUsername] = useState("");
   const [regEmail, setRegEmail] = useState("");
   const [regPassword, setRegPassword] = useState("");
+  const [regConfirm, setRegConfirm] = useState("");
+  const [showRegPwd, setShowRegPwd] = useState(false);
+  const [showRegConfirm, setShowRegConfirm] = useState(false);
 
-  const [errors, setErrors] = useState({});
-  const [serverError, setServerError] = useState("");
-  const [loading, setLoading] = useState(false);
-
+  // ─── UI STATE ──────────────────────────────────────────
   const [isRegister, setIsRegister] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [serverError, setServerError] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
 
-  const navigate = useNavigate();
+  // ─── VALIDATIONS (live) ────────────────────────────────
+  const emailValid = (e) => /\S+@\S+\.\S+/.test(e);
+  const passwordStrength = (p) => {
+    if (p.length === 0) return null;
+    if (p.length < 6) return "weak";
+    if (p.length < 10) return "medium";
+    return "strong";
+  };
+  const strength = passwordStrength(isRegister ? regPassword : loginPassword);
 
+  // ─── SOCIAL LOGIN ──────────────────────────────────────
   const handleSocialLogin = (provider) => {
     window.location.href = `http://127.0.0.1:8000/accounts/${provider}/login/?process=login`;
   };
 
-  const validate = (name, value) => {
-    let newErrors = { ...errors };
-
-    if (name === "username") {
-      if (!value.trim()) {
-        newErrors.username = "El usuario es obligatorio";
-      } else {
-        delete newErrors.username;
-      }
-    }
-
-    if (name === "password") {
-      if (value.length < 4) {
-        newErrors.password = "Mínimo 4 caracteres";
-      } else {
-        delete newErrors.password;
-      }
-    }
-
-    setErrors(newErrors);
-  };
-
-  const goHome = () => {
-    navigate("/");
-  };
-
+  // ─── TOGGLE ────────────────────────────────────────────
   const toggleForm = () => {
     setIsRegister(!isRegister);
     setServerError("");
+    setSuccessMsg("");
   };
 
-  const handleUsername = (e) => {
-    setUsername(e.target.value);
-    validate("username", e.target.value);
-  };
-
-  const handlePassword = (e) => {
-    setPassword(e.target.value);
-    validate("password", e.target.value);
-  };
-
+  // ─── LOGIN SUBMIT ──────────────────────────────────────
   const handleLogin = async (e) => {
     e.preventDefault();
-
     setServerError("");
 
-    if (!username || !password) {
+    if (!loginEmail || !loginPassword) {
       setServerError("Completa todos los campos");
       return;
     }
-
-    if (Object.keys(errors).length > 0) return;
+    if (!emailValid(loginEmail)) {
+      setServerError("Ingresa un correo electrónico válido");
+      return;
+    }
 
     setLoading(true);
-
-    const data = await loginUser(username, password);
-
+    const data = await loginUser(loginEmail, loginPassword);
     setLoading(false);
 
     if (data.access) {
@@ -92,143 +86,272 @@ function Login() {
     }
   };
 
-  const handleRegister = (e) => {
+  // ─── REGISTER SUBMIT ───────────────────────────────────
+  const handleRegister = async (e) => {
     e.preventDefault();
+    setServerError("");
+    setSuccessMsg("");
 
-    if (!regUsername || !regEmail || !regPassword) {
+    if (!regUsername || !regEmail || !regPassword || !regConfirm) {
       setServerError("Completa todos los campos");
       return;
     }
-
-    if (regPassword.length < 4) {
-      setServerError("La contraseña debe tener al menos 4 caracteres");
+    if (!emailValid(regEmail)) {
+      setServerError("Ingresa un correo electrónico válido");
+      return;
+    }
+    if (regPassword.length < 6) {
+      setServerError("La contraseña debe tener al menos 6 caracteres");
+      return;
+    }
+    if (regPassword !== regConfirm) {
+      setServerError("Las contraseñas no coinciden");
       return;
     }
 
-    console.log("Registro:", {
+    setLoading(true);
+    const data = await registerUser({
       username: regUsername,
       email: regEmail,
       password: regPassword,
     });
+    setLoading(false);
 
-    alert("Usuario registrado (simulado)");
-
-    setIsRegister(false);
+    if (data.error) {
+      setServerError(data.error);
+    } else {
+      setSuccessMsg("¡Cuenta creada! Ahora inicia sesión.");
+      setTimeout(() => {
+        setIsRegister(false);
+        setSuccessMsg("");
+        setLoginEmail(regEmail);
+      }, 2000);
+    }
   };
 
   return (
     <div className={`login-wrapper ${isRegister ? "active" : ""}`}>
-      
-      {/* PANEL IZQUIERDO */}
+
+      {/* ═══ PANEL IZQUIERDO ═══ */}
       <div className="login-left">
         <div className="overlay">
-          <h1>{isRegister ? "ÚNETE" : "BIENVENIDO"}</h1>
-
+          <div className="overlay-logo">UF</div>
+          <h1>{isRegister ? "¡Bienvenido!" : "¿Sin cuenta?"}</h1>
           <p>
             {isRegister
-              ? "Crea una cuenta para comenzar"
-              : "Accede a tu sistema de gestión"}
+              ? "Inicia sesión para acceder a tu panel de gestión"
+              : "Crea tu cuenta gratis y empieza a generar impacto"}
           </p>
-
           <button className="switch-btn" onClick={toggleForm}>
-            {isRegister ? "Iniciar sesión" : "Registrarse"}
+            {isRegister ? "Iniciar sesión" : "Crear cuenta"}
           </button>
         </div>
       </div>
 
-      {/* PANEL DERECHO */}
+      {/* ═══ PANEL DERECHO ═══ */}
       <div className="login-right">
-        <button className="back-home" onClick={goHome}>
-          <ArrowLeft size={18} />
+        <button className="back-home" onClick={() => navigate("/")}>
+          <ArrowLeft size={17} />
           Volver al inicio
         </button>
 
         <div className="form-container">
 
+          {/* ── FORM LOGIN ── */}
           <form
             className={`form login-form ${isRegister ? "hidden" : ""}`}
-            onSubmit={handleLogin}>
+            onSubmit={handleLogin}
+            noValidate
+          >
             <h2>Iniciar sesión</h2>
+            <p className="login-subtitle">Accede a tu panel de gestión</p>
 
-            <p className="login-subtitle">
-              Ingresa a tu cuenta para continuar
-            </p>
-
+            {/* Social */}
             <div className="social-login">
-              <button
-                type="button"
-                className="social-btn google"
-                onClick={() => handleSocialLogin("google")}>
+              <button type="button" className="social-btn google" onClick={() => handleSocialLogin("google")}>
                 <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/google/google-original.svg" alt="" />
-                Google
+                Continuar con Google
               </button>
-
-              <button
-                type="button"
-                className="social-btn apple"
-                onClick={() => handleSocialLogin("apple")}>
-                <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/apple/apple-original.svg" alt="" />
-                Apple
-              </button>
-
-              <button
-                type="button"
-                className="social-btn facebook"
-                onClick={() => handleSocialLogin("facebook")}>
+              <button type="button" className="social-btn facebook" onClick={() => handleSocialLogin("facebook")}>
                 <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/facebook/facebook-original.svg" alt="" />
-                Facebook
+                Continuar con Facebook
               </button>
             </div>
 
-            <div className="divider">
-              <span>o</span>
+            <div className="divider"><span>o con tu cuenta</span></div>
+
+            {/* Error */}
+            <AnimatePresence>
+              {serverError && !isRegister && (
+                <motion.div
+                  className="alert alert-error"
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                >
+                  <AlertCircle size={15} />
+                  {serverError}
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Email */}
+            <div className="input-group">
+              <Mail size={16} className="input-icon" />
+              <input
+                type="email"
+                placeholder="Correo electrónico"
+                value={loginEmail}
+                onChange={(e) => { setLoginEmail(e.target.value); setServerError(""); }}
+                autoComplete="email"
+              />
             </div>
- 
-            {serverError && <p className="error">{serverError}</p>}
 
-            <input
-              type="text"
-              placeholder="Usuario"
-              value={username}
-              onChange={handleUsername}/>
+            {/* Password */}
+            <div className="input-group">
+              <Lock size={16} className="input-icon" />
+              <input
+                type={showLoginPwd ? "text" : "password"}
+                placeholder="Contraseña"
+                value={loginPassword}
+                onChange={(e) => { setLoginPassword(e.target.value); setServerError(""); }}
+                autoComplete="current-password"
+              />
+              <button type="button" className="eye-btn" onClick={() => setShowLoginPwd(!showLoginPwd)}>
+                {showLoginPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
 
-            <input
-              type="password"
-              placeholder="Contraseña"
-              value={password}
-              onChange={handlePassword}/>
-
-            <button type="submit" disabled={loading}>
-              {loading ? "Ingresando..." : "Entrar"}
+            <button type="submit" className="submit-btn" disabled={loading}>
+              {loading ? <Loader size={18} className="spin" /> : "Entrar"}
             </button>
+
+            <p className="form-footer">
+              ¿Sin cuenta?{" "}
+              <button type="button" className="link-btn" onClick={toggleForm}>
+                Regístrate gratis
+              </button>
+            </p>
           </form>
 
+          {/* ── FORM REGISTER ── */}
           <form
             className={`form register-form ${isRegister ? "show" : ""}`}
-            onSubmit={handleRegister}>
-            <h2>Registrarse</h2>
+            onSubmit={handleRegister}
+            noValidate
+          >
+            <h2>Crear cuenta</h2>
+            <p className="login-subtitle">Únete a la comunidad Unifranz</p>
 
-            {serverError && <p className="error">{serverError}</p>}
+            {/* Alerts */}
+            <AnimatePresence>
+              {serverError && isRegister && (
+                <motion.div
+                  className="alert alert-error"
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                >
+                  <AlertCircle size={15} />
+                  {serverError}
+                </motion.div>
+              )}
+              {successMsg && (
+                <motion.div
+                  className="alert alert-success"
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                >
+                  <CheckCircle size={15} />
+                  {successMsg}
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-            <input
-              type="text"
-              placeholder="Usuario"
-              value={regUsername}
-              onChange={(e) => setRegUsername(e.target.value)}/>
+            {/* Username */}
+            <div className="input-group">
+              <User size={16} className="input-icon" />
+              <input
+                type="text"
+                placeholder="Nombre de usuario"
+                value={regUsername}
+                onChange={(e) => { setRegUsername(e.target.value); setServerError(""); }}
+                autoComplete="username"
+              />
+              {regUsername.length >= 3 && (
+                <CheckCircle size={15} className="input-check" />
+              )}
+            </div>
 
-            <input
-              type="email"
-              placeholder="Correo"
-              value={regEmail}
-              onChange={(e) => setRegEmail(e.target.value)}/>
+            {/* Email */}
+            <div className="input-group">
+              <Mail size={16} className="input-icon" />
+              <input
+                type="email"
+                placeholder="Correo electrónico"
+                value={regEmail}
+                onChange={(e) => { setRegEmail(e.target.value); setServerError(""); }}
+                autoComplete="email"
+              />
+              {regEmail && emailValid(regEmail) && (
+                <CheckCircle size={15} className="input-check" />
+              )}
+            </div>
 
-            <input
-              type="password"
-              placeholder="Contraseña"
-              value={regPassword}
-              onChange={(e) => setRegPassword(e.target.value)}/>
+            {/* Password */}
+            <div className="input-group">
+              <Lock size={16} className="input-icon" />
+              <input
+                type={showRegPwd ? "text" : "password"}
+                placeholder="Contraseña (mín. 6 caracteres)"
+                value={regPassword}
+                onChange={(e) => { setRegPassword(e.target.value); setServerError(""); }}
+                autoComplete="new-password"
+              />
+              <button type="button" className="eye-btn" onClick={() => setShowRegPwd(!showRegPwd)}>
+                {showRegPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
 
-            <button type="submit">Crear cuenta</button>
+            {/* Strength bar */}
+            {regPassword && (
+              <div className="strength-bar">
+                <div className={`strength-fill ${strength}`} />
+                <span className={`strength-label ${strength}`}>
+                  {strength === "weak" ? "Contraseña débil" : strength === "medium" ? "Contraseña media" : "Contraseña fuerte"}
+                </span>
+              </div>
+            )}
+
+            {/* Confirm password */}
+            <div className="input-group">
+              <Lock size={16} className="input-icon" />
+              <input
+                type={showRegConfirm ? "text" : "password"}
+                placeholder="Confirmar contraseña"
+                value={regConfirm}
+                onChange={(e) => { setRegConfirm(e.target.value); setServerError(""); }}
+                autoComplete="new-password"
+              />
+              <button type="button" className="eye-btn" onClick={() => setShowRegConfirm(!showRegConfirm)}>
+                {showRegConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+              {regConfirm && regPassword === regConfirm && (
+                <CheckCircle size={15} className="input-check" style={{ right: "40px" }} />
+              )}
+            </div>
+
+            <button type="submit" className="submit-btn register-submit" disabled={loading}>
+              {loading ? <Loader size={18} className="spin" /> : "Crear cuenta gratis"}
+            </button>
+
+            <p className="form-footer">
+              ¿Ya tienes cuenta?{" "}
+              <button type="button" className="link-btn" onClick={toggleForm}>
+                Iniciar sesión
+              </button>
+            </p>
           </form>
 
         </div>

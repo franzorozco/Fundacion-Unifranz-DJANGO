@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Sidebar from "./Sidebar";
 import "./Users.css";
 
@@ -8,6 +8,16 @@ import {
   updateSkill,
   deleteSkill,
 } from "../services/skillService";
+import {
+  Plus,
+  Search,
+  Edit,
+  Trash2,
+  CheckCircle,
+  AlertCircle,
+  Award,
+  FileText
+} from "lucide-react";
 
 function Skills() {
   const [skills, setSkills] = useState([]);
@@ -18,21 +28,28 @@ function Skills() {
   const [search, setSearch] = useState("");
   const [orderBy, setOrderBy] = useState("id_asc");
   const [groupByInitial, setGroupByInitial] = useState(false);
+  const [toast, setToast] = useState(null);
 
   const token = localStorage.getItem("token");
 
+  const showToastMessage = (message, type = "success") => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 4000);
+  };
+
   const loadSkills = async () => {
-    const data = await getSkills(token);
-
-    console.log("SKILLS DATA:", data);
-
-    if (!Array.isArray(data)) {
-      console.error("ERROR: no es array", data);
-      setSkills([]);
-      return;
+    try {
+      const data = await getSkills(token);
+      if (!Array.isArray(data)) {
+        console.error("ERROR: no es array", data);
+        setSkills([]);
+        return;
+      }
+      setSkills(data);
+    } catch (error) {
+      console.error(error);
+      showToastMessage("Error al cargar habilidades", "error");
     }
-
-    setSkills(data);
   };
 
   useEffect(() => {
@@ -95,30 +112,47 @@ function Skills() {
   /* CREATE / UPDATE */
   const handleSubmit = async () => {
     const valid = validateField("name", form.name);
-    if (!valid) return alert("Corrige errores");
-
-    let response;
-
-    if (editingSkill) {
-      response = await updateSkill(editingSkill.id, form, token);
-    } else {
-      response = await createSkill(form, token);
-    }
-
-    if (response.error || response.detail) {
-      alert("Error al guardar");
+    if (!valid) {
+      showToastMessage("Corrige los errores del formulario", "error");
       return;
     }
 
-    closeModal();
-    loadSkills();
+    try {
+      let response;
+      if (editingSkill) {
+        response = await updateSkill(editingSkill.id, form, token);
+      } else {
+        response = await createSkill(form, token);
+      }
+
+      if (response.error || response.detail) {
+        showToastMessage("Error al guardar la habilidad", "error");
+        return;
+      }
+
+      showToastMessage(
+        `Habilidad ${editingSkill ? "actualizada" : "creada"} correctamente`,
+        "success"
+      );
+      closeModal();
+      loadSkills();
+    } catch (error) {
+      console.error(error);
+      showToastMessage("Error al procesar la solicitud", "error");
+    }
   };
 
   /* DELETE */
   const handleDelete = async (id) => {
     if (!window.confirm("¿Eliminar habilidad?")) return;
-    await deleteSkill(id, token);
-    loadSkills();
+    try {
+      await deleteSkill(id, token);
+      showToastMessage("Habilidad eliminada correctamente", "success");
+      loadSkills();
+    } catch (error) {
+      console.error(error);
+      showToastMessage("Error al eliminar la habilidad", "error");
+    }
   };
 
   /* MODAL */
@@ -145,53 +179,69 @@ function Skills() {
       <Sidebar />
 
       <div className="users-container">
+        {/* HEADER */}
         <div className="users-header">
           <div>
             <h1>Habilidades</h1>
-            <p className="subtitle">Gestión de habilidades</p>
+            <p className="subtitle">Gestiona las habilidades técnicas e interpersonales para los voluntarios</p>
           </div>
           <button className="primary-btn" onClick={openCreate}>
-            + Nueva skill
+            <Plus size={16} />
+            Nueva habilidad
           </button>
         </div>
 
-        <div className="filters">
-          <input
-            placeholder="Buscar skill..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+        {/* TOOLBAR */}
+        <div className="toolbar-container">
+          <div className="filters-row">
+            <div className="search-box-wrapper">
+              <Search size={18} />
+              <input
+                placeholder="Buscar habilidad..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
 
-          <select onChange={(e) => setOrderBy(e.target.value)}>
-            <option value="id_asc">ID ↑</option>
-            <option value="id_desc">ID ↓</option>
-            <option value="name_asc">Nombre A-Z</option>
-            <option value="name_desc">Nombre Z-A</option>
-          </select>
+            <select value={orderBy} onChange={(e) => setOrderBy(e.target.value)}>
+              <option value="id_asc">ID Ascendente</option>
+              <option value="id_desc">ID Descendente</option>
+              <option value="name_asc">Nombre A-Z</option>
+              <option value="name_desc">Nombre Z-A</option>
+            </select>
 
-          <label>
-            <input
-              type="checkbox"
-              checked={groupByInitial}
-              onChange={() => setGroupByInitial(!groupByInitial)}
-            />
-            Agrupar por inicial
-          </label>
+            <div 
+              className={`checkbox-pill ${groupByInitial ? "active" : ""}`}
+              onClick={() => setGroupByInitial(!groupByInitial)}
+            >
+              <input
+                type="checkbox"
+                checked={groupByInitial}
+                readOnly
+              />
+              <span>Agrupar por inicial</span>
+            </div>
+          </div>
+
+          <span className="results-indicator">
+            {getProcessedSkills().length} resultados
+          </span>
         </div>
 
+        {/* TABLA */}
         <div className="users-table-container">
           <table className="users-table">
             <thead>
               <tr>
-                <th>ID</th>
+                <th style={{ width: "80px" }}>ID</th>
                 <th>Nombre</th>
                 <th>Descripción</th>
-                <th>Acciones</th>
+                <th style={{ width: "240px" }}>Acciones</th>
               </tr>
             </thead>
             <tbody>
               {Object.entries(groupedSkills()).map(([group, list]) => (
-                <>
+                <React.Fragment key={group}>
                   {groupByInitial && (
                     <tr className="group-header">
                       <td colSpan="4">{group}</td>
@@ -200,50 +250,96 @@ function Skills() {
 
                   {list.map((s) => (
                     <tr key={s.id}>
-                      <td>{s.id}</td>
-                      <td>{s.name}</td>
-                      <td>{s.description}</td>
+                      <td><strong>#{s.id}</strong></td>
                       <td>
-                        <button onClick={() => openEdit(s)}>Editar</button>
-                        <button onClick={() => handleDelete(s.id)}>
-                          Eliminar
-                        </button>
+                        <div className="user-profile-col">
+                          <div className="user-avatar" style={{ background: "linear-gradient(135deg, #0d9488, #14b8a6)" }}>
+                            <Award size={16} />
+                          </div>
+                          <span className="user-name">{s.name}</span>
+                        </div>
+                      </td>
+                      <td>{s.description || <span style={{ opacity: 0.4, fontStyle: "italic" }}>Sin descripción</span>}</td>
+                      <td>
+                        <div className="table-actions">
+                          <button
+                            className="small-btn edit-small"
+                            onClick={() => openEdit(s)}
+                          >
+                            <Edit size={14} />
+                            Editar
+                          </button>
+
+                          <button
+                            className="small-btn delete-small"
+                            onClick={() => handleDelete(s.id)}
+                          >
+                            <Trash2 size={14} />
+                            Eliminar
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
-                </>
+                </React.Fragment>
               ))}
             </tbody>
           </table>
+
+          {skills.length === 0 && (
+            <div className="empty-state">
+              <h3>No hay habilidades registradas</h3>
+              <p>Comienza creando una nueva en el botón superior</p>
+            </div>
+          )}
         </div>
       </div>
 
+      {/* MODAL */}
       {modalOpen && (
         <div className="modal-overlay">
           <div className="modal">
-            <h3>{editingSkill ? "Editar" : "Crear"} skill</h3>
+            <h3>
+              <Award size={20} style={{ marginRight: 6, color: "var(--primary)" }} />
+              {editingSkill ? "Editar habilidad" : "Crear habilidad"}
+            </h3>
 
-            <input
-              placeholder="Nombre"
-              value={form.name}
-              onChange={(e) => handleChange("name", e.target.value)}
-            />
+            <div className="form-group" style={{ marginTop: "16px" }}>
+              <label>Nombre de la Habilidad</label>
+              <input
+                placeholder="Ej. Primeros Auxilios, Soporte TI..."
+                value={form.name}
+                onChange={(e) => handleChange("name", e.target.value)}
+              />
+              {errors.name && <p className="form-error">{errors.name}</p>}
+            </div>
 
-            <textarea
-              placeholder="Descripción"
-              value={form.description}
-              onChange={(e) =>
-                handleChange("description", e.target.value)
-              }
-            />
+            <div className="form-group">
+              <label>Descripción</label>
+              <textarea
+                placeholder="Detalla en qué consiste esta habilidad..."
+                value={form.description}
+                onChange={(e) => handleChange("description", e.target.value)}
+              />
+            </div>
 
-            <div className="modal-actions">
-              <button onClick={closeModal}>Cancelar</button>
-              <button onClick={handleSubmit}>
+            <div className="modal-actions" style={{ marginTop: "24px" }}>
+              <button className="cancel-btn" onClick={closeModal}>
+                Cancelar
+              </button>
+              <button className="primary-btn" onClick={handleSubmit}>
                 {editingSkill ? "Actualizar" : "Crear"}
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Toast Notification */}
+      {toast && (
+        <div className={`toast-notification ${toast.type}`}>
+          {toast.type === "success" ? <CheckCircle size={18} style={{ color: "var(--success)" }} /> : <AlertCircle size={18} style={{ color: "var(--secondary)" }} />}
+          <span>{toast.message}</span>
         </div>
       )}
     </div>

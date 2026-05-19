@@ -111,11 +111,9 @@ class Availability(models.Model):
 @receiver(post_migrate)
 def create_default_roles_and_superuser(sender, **kwargs):
     UserModel = get_user_model()
-    # Roles por defecto
     default_roles = ["Admin", "Coordinador", "Voluntario", "Supervisor", "Invitado"]
     for role_name in default_roles:
         Role.objects.get_or_create(name=role_name)
-    # Superusuario con rol Admin
     admin_role = Role.objects.get(name="Admin")
     admin_email = "admin@gmail.com"
     admin_username = "admin"

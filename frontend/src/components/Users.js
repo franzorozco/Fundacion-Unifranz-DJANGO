@@ -27,6 +27,10 @@ import {
   Phone,
   Calendar,
   Briefcase,
+  XCircle,
+  CheckCircle,
+  Clock,
+  ClipboardList
 } from "lucide-react";
 
 function Users() {
@@ -35,7 +39,6 @@ function Users() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
   const [profileUser, setProfileUser] = useState(null);
-
 
   const [search, setSearch] = useState("");
   const [selectedRole, setSelectedRole] = useState("");
@@ -46,6 +49,7 @@ function Users() {
     email: "",
     username: "",
     password: "",
+    role: "",
   });
 
   const [errors, setErrors] = useState({
@@ -55,170 +59,162 @@ function Users() {
     role: "",
   });
 
-
   const [profileForm, setProfileForm] = useState({
-  telefono: "",
-  fecha_nacimiento: "",
-  direccion: "",
-  bio: "",
-  is_active_volunteer: true,
-});
+    email: "",
+    username: "",
+    telefono: "",
+    fecha_nacimiento: "",
+    direccion: "",
+    bio: "",
+    is_active_volunteer: true,
+  });
 
-const [volunteerForm, setVolunteerForm] = useState({
-  experience_level: 1,
-  is_available: true,
-  available_hours_per_week: 0,
-  ciudad: "",
-  pais: "",
-  lat: "",
-  lng: "",
-  max_distance_km: 10,
-});
+  const [volunteerForm, setVolunteerForm] = useState({
+    experience_level: 1,
+    is_available: true,
+    available_hours_per_week: 0,
+    ciudad: "",
+    pais: "",
+    lat: "",
+    lng: "",
+    max_distance_km: 10,
+  });
 
-const [skillsList, setSkillsList] = useState([]);
-const [newSkill, setNewSkill] = useState({
-  skill: "",
-  level: 50,
-  years_experience: 0,
-  is_certified: false,
-});
+  const [skillsList, setSkillsList] = useState([]);
+  const [newSkill, setNewSkill] = useState({
+    skill: "",
+    level: 50,
+    years_experience: 0,
+    is_certified: false,
+  });
 
-const [skillsCatalog, setSkillsCatalog] = useState([]);
+  const [skillsCatalog, setSkillsCatalog] = useState([]);
 
+  const saveProfile = async () => {
+    try {
+      let payload = {};
 
-const saveProfile = async () => {
-  try {
-    let payload = {};
+      if (profileForm.email) payload.email = profileForm.email;
+      if (profileForm.username) payload.username = profileForm.username;
+      if (profileForm.telefono) payload.telefono = profileForm.telefono;
+      if (profileForm.fecha_nacimiento) payload.fecha_nacimiento = profileForm.fecha_nacimiento;
+      if (profileForm.direccion) payload.direccion = profileForm.direccion;
+      if (profileForm.bio) payload.bio = profileForm.bio;
+      payload.is_active_volunteer = profileForm.is_active_volunteer;
 
-    if (profileForm.telefono)
-      payload.telefono = profileForm.telefono;
+      let profilePayload = {};
 
-    if (profileForm.fecha_nacimiento)
-      payload.fecha_nacimiento = profileForm.fecha_nacimiento;
+      if (volunteerForm.experience_level !== "")
+        profilePayload.experience_level = volunteerForm.experience_level;
 
-    if (profileForm.direccion)
-      payload.direccion = profileForm.direccion;
+      if (volunteerForm.available_hours_per_week !== "")
+        profilePayload.available_hours_per_week = volunteerForm.available_hours_per_week;
 
-    if (profileForm.bio)
-      payload.bio = profileForm.bio;
+      if (volunteerForm.ciudad) profilePayload.ciudad = volunteerForm.ciudad;
+      if (volunteerForm.pais) profilePayload.pais = volunteerForm.pais;
+      if (volunteerForm.lat) profilePayload.lat = volunteerForm.lat;
+      if (volunteerForm.lng) profilePayload.lng = volunteerForm.lng;
 
-    payload.is_active_volunteer = profileForm.is_active_volunteer;
+      if (volunteerForm.max_distance_km !== "")
+        profilePayload.max_distance_km = volunteerForm.max_distance_km;
 
-    let profilePayload = {};
+      profilePayload.is_available = volunteerForm.is_available;
 
-    if (volunteerForm.experience_level !== "")
-      profilePayload.experience_level = volunteerForm.experience_level;
+      if (Object.keys(profilePayload).length > 0) {
+        payload.profile = profilePayload;
+      }
 
-    if (volunteerForm.available_hours_per_week !== "")
-      profilePayload.available_hours_per_week =
-        volunteerForm.available_hours_per_week;
+      if (skillsList.length > 0) {
+        payload.skills = skillsList.map((s) => ({
+          skill: parseInt(s.skill),
+          level: parseInt(s.level || 0),
+          years_experience: parseInt(s.years_experience || 0),
+          is_certified: s.is_certified || false,
+        }));
+      }
 
-    if (volunteerForm.ciudad)
-      profilePayload.ciudad = volunteerForm.ciudad;
+      const res = await fetch(
+        `http://127.0.0.1:8000/api/users/${profileUser.id}/`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(payload),
+        }
+      );
 
-    if (volunteerForm.pais)
-      profilePayload.pais = volunteerForm.pais;
+      const data = await res.json();
 
-    if (volunteerForm.lat)
-      profilePayload.lat = volunteerForm.lat;
+      if (!res.ok) {
+        alert(JSON.stringify(data));
+        return;
+      }
 
-    if (volunteerForm.lng)
-      profilePayload.lng = volunteerForm.lng;
-
-    if (volunteerForm.max_distance_km !== "")
-      profilePayload.max_distance_km =
-        volunteerForm.max_distance_km;
-
-    profilePayload.is_available = volunteerForm.is_available;
-
-    // 👉 solo agregar profile si tiene algo
-    if (Object.keys(profilePayload).length > 0) {
-      payload.profile = profilePayload;
+      alert("Perfil actualizado ✅");
+      setProfileUser(null);
+      loadUsers();
+    } catch (err) {
+      console.error(err);
+      alert("Error guardando perfil");
     }
+  };
 
-    // ✅ SKILLS (solo si hay)
-    if (skillsList.length > 0) {
-      payload.skills = skillsList.map((s) => ({
-        skill: parseInt(s.skill),
-        level: parseInt(s.level || 0),
-        years_experience: parseInt(s.years_experience || 0),
-        is_certified: s.is_certified || false,
-      }));
-    }
-
-    console.log("ENVIANDO:", payload);
-
-    const res = await fetch(
-      `http://127.0.0.1:8000/api/users/${profileUser.id}/`,
-      {
-        method: "PATCH",
+  const openProfile = async (user) => {
+    try {
+      const res = await fetch(`http://127.0.0.1:8000/api/users/${user.id}/`, {
         headers: {
-          "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(payload),
-      }
-    );
-
-    const data = await res.json();
-
-    if (!res.ok) {
-      alert(JSON.stringify(data));
-      return;
-    }
-
-    alert("Perfil actualizado ✅");
-    openProfile(profileUser);
-
-  } catch (err) {
-    console.error(err);
-    alert("Error guardando perfil");
-  }
-};
-
-const openProfile = async (user) => {
-  try {
-    const res = await fetch(`http://127.0.0.1:8000/api/users/${user.id}/`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-
-    const data = await res.json();
-
-    console.log("PROFILE COMPLETO:", data);
-
-    setProfileUser(data);
-
-    setProfileForm({
-      telefono: data.telefono || "",
-      fecha_nacimiento: data.fecha_nacimiento || "",
-      direccion: data.direccion || "",
-      bio: data.bio || "",
-      is_active_volunteer: data.is_active_volunteer ?? true,
-    });
-
-    if (data.profile) {
-      setVolunteerForm({
-        experience_level: data.profile.experience_level,
-        is_available: data.profile.is_available,
-        available_hours_per_week: data.profile.available_hours_per_week,
-        ciudad: data.profile.ciudad,
-        pais: data.profile.pais,
-        lat: data.profile.lat || "",
-        lng: data.profile.lng || "",
-        max_distance_km: data.profile.max_distance_km,
       });
-    }
 
-    if (data.skills) {
-      setSkillsList(data.skills);
-    }
+      const data = await res.json();
+      setProfileUser(data);
 
-  } catch (error) {
-    console.error("Error cargando perfil", error);
-  }
-};
+      setProfileForm({
+        email: data.email || "",
+        username: data.username || "",
+        telefono: data.telefono || "",
+        fecha_nacimiento: data.fecha_nacimiento || "",
+        direccion: data.direccion || "",
+        bio: data.bio || "",
+        is_active_volunteer: data.is_active_volunteer ?? true,
+      });
+
+      if (data.profile) {
+        setVolunteerForm({
+          experience_level: data.profile.experience_level || 1,
+          is_available: data.profile.is_available ?? true,
+          available_hours_per_week: data.profile.available_hours_per_week || 0,
+          ciudad: data.profile.ciudad || "",
+          pais: data.profile.pais || "",
+          lat: data.profile.lat || "",
+          lng: data.profile.lng || "",
+          max_distance_km: data.profile.max_distance_km || 10,
+        });
+      } else {
+        setVolunteerForm({
+          experience_level: 1,
+          is_available: true,
+          available_hours_per_week: 0,
+          ciudad: "",
+          pais: "",
+          lat: "",
+          lng: "",
+          max_distance_km: 10,
+        });
+      }
+
+      if (data.skills) {
+        setSkillsList(data.skills);
+      } else {
+        setSkillsList([]);
+      }
+    } catch (error) {
+      console.error("Error cargando perfil", error);
+    }
+  };
 
   const loadSkills = async () => {
     const res = await fetch("http://127.0.0.1:8000/api/skills/", {
@@ -231,7 +227,7 @@ const openProfile = async (user) => {
   const addSkill = () => {
     const exists = skillsList.some(s => s.skill == newSkill.skill);
     if (exists) {
-      alert("Ya agregaste esa skill");
+      alert("Ya agregaste esa habilidad");
       return;
     }
     if (!newSkill.skill) return;
@@ -245,7 +241,6 @@ const openProfile = async (user) => {
       is_certified: false,
     });
   };
-
 
   const getProcessedUsers = () => {
     let filtered = Array.isArray(users) ? [...users] : [];
@@ -281,7 +276,6 @@ const openProfile = async (user) => {
     return filtered;
   };
 
-
   const groupedUsers = () => {
     const data = getProcessedUsers();
 
@@ -297,7 +291,6 @@ const openProfile = async (user) => {
 
     return groups;
   };
-
 
   const token = localStorage.getItem("token");
 
@@ -323,7 +316,6 @@ const openProfile = async (user) => {
       if (!value) error = "Rol obligatorio";
     }
 
-
     if (name === "username") {
         if (!value) error = "Username obligatorio";
         else if (value.includes(" ")) error = "No se permiten espacios";
@@ -344,87 +336,80 @@ const openProfile = async (user) => {
     validateField(field, value);
   };
 
-
-const loadRoles = async () => {
-  try {
-    const data = await getRoles(token);
-
-    const rolesData = Array.isArray(data) ? data : data.results || [];
-
-    console.log("ROLES CARGADOS:", rolesData);
-
-    setRoles(rolesData);
-  } catch (error) {
-    console.error("Error cargando roles", error);
-    setRoles([]);
-  }
-};
-
-const handleSubmit = async () => {
-  const validEmail = validateField("email", form.email);
-  const validUsername = validateField("username", form.username);
-  const validPassword = validateField("password", form.password);
-  const validRole = validateField("role", form.role);
-
-  if (!validEmail || !validUsername || !validRole || (!editingUser && !validPassword)) {
-    alert("Corrige los errores del formulario");
-    return;
-  }
-
-  let payload = {
-    email: form.email,
-    username: form.username,
-    role: parseInt(form.role),
+  const loadRoles = async () => {
+    try {
+      const data = await getRoles(token);
+      const rolesData = Array.isArray(data) ? data : data.results || [];
+      setRoles(rolesData);
+    } catch (error) {
+      console.error("Error cargando roles", error);
+      setRoles([]);
+    }
   };
 
-  if (form.password) {
-    payload.password = form.password;
-  }
+  const handleSubmit = async () => {
+    const validEmail = validateField("email", form.email);
+    const validUsername = validateField("username", form.username);
+    const validPassword = validateField("password", form.password);
+    const validRole = validateField("role", form.role);
 
-  let response;
+    if (!validEmail || !validUsername || !validRole || (!editingUser && !validPassword)) {
+      alert("Corrige los errores del formulario");
+      return;
+    }
 
-  if (editingUser) {
-    response = await updateUser(editingUser.id, payload, token);
-  } else {
-    response = await createUser(payload, token);
-  }
+    let payload = {
+      email: form.email,
+      username: form.username,
+      role: parseInt(form.role),
+    };
 
-  console.log("RESPONSE:", response);
+    if (form.password) {
+      payload.password = form.password;
+    }
 
-  if (response.error || response.detail) {
-    console.error(response);
-    alert("Error al guardar usuario");
-    return;
-  }
+    let response;
 
-  closeModal();
-  loadUsers();
-};
+    if (editingUser) {
+      response = await updateUser(editingUser.id, payload, token);
+    } else {
+      response = await createUser(payload, token);
+    }
 
-const handleDelete = async (id) => {
+    if (response.error || response.detail) {
+      console.error(response);
+      alert("Error al guardar usuario");
+      return;
+    }
+
+    closeModal();
+    loadUsers();
+  };
+
+  const handleDelete = async (id) => {
     if (!window.confirm("¿Eliminar usuario?")) return;
     await deleteUser(id, token);
     loadUsers();
   };
 
-const openCreate = () => {
-  setEditingUser(null);
-  setForm({ email: "", username: "", password: "", role: "" });
-  setErrors({ email: "", username: "", password: "", role: "" });
-  setModalOpen(true);
-};
+  const openCreate = () => {
+    setEditingUser(null);
+    setForm({ email: "", username: "", password: "", role: "" });
+    setErrors({ email: "", username: "", password: "", role: "" });
+    setModalOpen(true);
+  };
 
-const openEdit = (user) => {
-  setEditingUser(user);
-  setForm({
-    email: user.email,
-    username: user.username,
-    password: "",
-    role: user.role?.id || user.role || "",
-  });
-  setErrors({ email: "", username: "", password: "", role: "" });
-  setModalOpen(true);
-};
+  const openEdit = (user) => {
+    setEditingUser(user);
+    setForm({
+      email: user.email,
+      username: user.username,
+      password: "",
+      role: user.role?.id || user.role || "",
+    });
+    setErrors({ email: "", username: "", password: "", role: "" });
+    setModalOpen(true);
+  };
 
   const closeModal = () => {
     setModalOpen(false);
@@ -432,6 +417,26 @@ const openEdit = (user) => {
     setForm({ email: "", username: "", password: "", role: "" });
     setErrors({ email: "", username: "", password: "", role: "" });
   };
+
+  const getInitials = (user) => {
+    if (user?.first_name || user?.last_name) {
+      return `${user.first_name?.[0] || ""}${user.last_name?.[0] || ""}`.toUpperCase();
+    }
+    return (user?.username?.[0] || user?.email?.[0] || "U").toUpperCase();
+  };
+
+  const getRoleBadgeClass = (roleName) => {
+    const name = (roleName || "").toLowerCase();
+    if (name.includes("admin")) return "role-badge admin";
+    if (name.includes("voluntario")) return "role-badge volunteer";
+    return "role-badge other";
+  };
+
+  // Metrics
+  const totalUsers = users.length;
+  const adminCount = users.filter((u) => u.role?.name?.toLowerCase().includes("admin") || u.role?.name?.toLowerCase().includes("administrador")).length;
+  const volunteerCount = users.filter((u) => u.role?.name?.toLowerCase().includes("voluntario")).length;
+  const inactiveCount = users.filter((u) => !u.is_active).length;
 
   return (
     <div className="layout">
@@ -441,55 +446,102 @@ const openEdit = (user) => {
         {/* HEADER */}
         <div className="users-header">
           <div>
-            <h1>Usuarios</h1>
-            <p className="subtitle">Administración de usuarios</p>
+            <h1>Administración de Usuarios</h1>
+            <p className="subtitle">Gestiona las cuentas de los usuarios, roles y perfiles</p>
           </div>
 
           <button className="primary-btn" onClick={openCreate}>
-            <Plus size={16} style={{ marginRight: 6 }} />
+            <Plus size={16} />
             Nuevo usuario
           </button>
         </div>
-        <div className="filters">
-          <div className="search-box">
-            <Search size={16} />
-            <input
-              placeholder="Buscar por nombre o email..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+
+        {/* METRICS */}
+        <div className="stats-grid">
+          <div className="stat-card total">
+            <div className="stat-info">
+              <h3>Total Usuarios</h3>
+              <p className="stat-value">{totalUsers}</p>
+            </div>
+            <div className="stat-icon-box">
+              <User size={24} />
+            </div>
           </div>
+          <div className="stat-card pending">
+            <div className="stat-info">
+              <h3>Administradores</h3>
+              <p className="stat-value">{adminCount}</p>
+            </div>
+            <div className="stat-icon-box">
+              <Shield size={24} />
+            </div>
+          </div>
+          <div className="stat-card approved">
+            <div className="stat-info">
+              <h3>Voluntarios</h3>
+              <p className="stat-value">{volunteerCount}</p>
+            </div>
+            <div className="stat-icon-box">
+              <Award size={24} />
+            </div>
+          </div>
+          <div className="stat-card rejected">
+            <div className="stat-info">
+              <h3>Inactivos</h3>
+              <p className="stat-value">{inactiveCount}</p>
+            </div>
+            <div className="stat-icon-box">
+              <XCircle size={24} />
+            </div>
+          </div>
+        </div>
 
-          <select onChange={(e) => setSelectedRole(e.target.value)}>
-            <option value="">Todos los roles</option>
-            {Array.isArray(roles) &&
-              roles.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </select>
+        {/* TOOLBAR */}
+        <div className="toolbar-container">
+          <div className="filters-row">
+            <div className="search-box-wrapper">
+              <Search size={18} />
+              <input
+                placeholder="Buscar por nombre o email..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
 
-          <select onChange={(e) => setStatusFilter(e.target.value)}>
-            <option value="">Todos</option>
-            <option value="activo">Activo</option>
-            <option value="inactivo">Inactivo</option>
-          </select>
+            <select value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)}>
+              <option value="">Todos los roles</option>
+              {Array.isArray(roles) &&
+                roles.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
 
-          <select onChange={(e) => setOrderBy(e.target.value)}>
-            <option value="id_asc">ID ↑</option>
-            <option value="id_desc">ID ↓</option>
-            <option value="name_asc">Nombre A-Z</option>
-          </select>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="">Todos los estados</option>
+              <option value="activo">Activos</option>
+              <option value="inactivo">Inactivos</option>
+            </select>
 
-          <label>
-            <input
-              type="checkbox"
-              checked={groupByRole}
-              onChange={() => setGroupByRole(!groupByRole)}
-            />
-            Agrupar por rol
-          </label>
+            <select value={orderBy} onChange={(e) => setOrderBy(e.target.value)}>
+              <option value="id_asc">ID Ascendente</option>
+              <option value="id_desc">ID Descendente</option>
+              <option value="name_asc">Nombre A-Z</option>
+            </select>
+
+            <div 
+              className={`checkbox-pill ${groupByRole ? "active" : ""}`}
+              onClick={() => setGroupByRole(!groupByRole)}
+            >
+              <input
+                type="checkbox"
+                checked={groupByRole}
+                readOnly
+              />
+              <span>Agrupar por rol</span>
+            </div>
+          </div>
         </div>
 
         {/* TABLA */}
@@ -498,8 +550,8 @@ const openEdit = (user) => {
             <thead>
               <tr>
                 <th>ID</th>
-                <th>Email</th>
-                <th>Nombre</th>
+                <th>Usuario</th>
+                <th>Username</th>
                 <th>Rol</th>
                 <th>Estado</th>
                 <th>Acciones</th>
@@ -518,25 +570,51 @@ const openEdit = (user) => {
                   {usersList.map((u) => (
                     <tr key={u.id}>
                       <td>{u.id}</td>
-                      <td>{u.email}</td>
-                      <td>{u.username}</td>
-                      <td>{u.role?.name || "-"}</td>
-                      <td>{u.is_active ? "Activo" : "Inactivo"}</td>
                       <td>
-                        
+                        <div className="user-profile-col">
+                          {u.profile_image ? (
+                            <img src={u.profile_image} alt="" className="user-avatar" />
+                          ) : (
+                            <div className="user-avatar">
+                              {getInitials(u)}
+                            </div>
+                          )}
+                          <div className="user-details">
+                            <span className="user-name">
+                              {u.first_name || u.last_name
+                                ? `${u.first_name || ""} ${u.last_name || ""}`.trim()
+                                : u.username}
+                            </span>
+                            <span className="user-email">{u.email}</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td><strong>{u.username}</strong></td>
+                      <td>
+                        <span className={getRoleBadgeClass(u.role?.name)}>
+                          {u.role?.name || "Sin Rol"}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`status-badge ${u.is_active ? "status-approved" : "status-rejected"}`}>
+                          <span className="status-dot"></span>
+                          {u.is_active ? "Activo" : "Inactivo"}
+                        </span>
+                      </td>
+                      <td>
                         <div className="table-actions">
                           <button className="small-btn" onClick={() => openProfile(u)}>
-                            <Eye size={14} style={{ marginRight: 4 }} />
+                            <Eye size={14} />
                             Ver
                           </button>
 
                           <button className="small-btn edit-small" onClick={() => openEdit(u)}>
-                            <Edit size={14} style={{ marginRight: 4 }} />
+                            <Edit size={14} />
                             Editar
                           </button>         
 
                           <button className="small-btn delete-small" onClick={() => handleDelete(u.id)}>
-                            <Trash2 size={14} style={{ marginRight: 4 }} />
+                            <Trash2 size={14} />
                             Eliminar
                           </button>
                         </div>
@@ -547,33 +625,33 @@ const openEdit = (user) => {
               ))}
             </tbody>
           </table>
-        </div>
 
-        {/* EMPTY */}
-        {users.length === 0 && (
-          <div className="empty-state">
-            <h3>No hay usuarios</h3>
-            <p>Crea el primero 🚀</p>
-          </div>
-        )}
+          {users.length === 0 && (
+            <div className="empty-state">
+              <h3>No hay usuarios</h3>
+              <p>Haz clic en "Nuevo usuario" para registrar el primero 🚀</p>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* MODAL */}
+      {/* MODAL CREAR / EDITAR */}
       {modalOpen && (
         <div className="modal-overlay">
           <div className="modal">
             <h3>
-              <UserPlus size={16} style={{ marginRight: 6 }} />
+              <UserPlus size={20} />
               {editingUser ? "Editar usuario" : "Crear usuario"}
             </h3>
 
             <div className="form-group">
               <label>
-                <Mail size={14} style={{ marginRight: 4 }} />
+                <Mail size={14} />
                 Email
               </label>
               <input
                 type="email"
+                placeholder="correo@ejemplo.com"
                 value={form.email}
                 onChange={(e) => handleChange("email", e.target.value)}
               />
@@ -582,10 +660,11 @@ const openEdit = (user) => {
 
             <div className="form-group">
               <label>
-                <User size={14} style={{ marginRight: 4 }} />
+                <User size={14} />
                 Nombre de usuario
               </label>
               <input
+                placeholder="Nombre_Usuario"
                 value={form.username}
                 onChange={(e) => handleChange("username", e.target.value)}
               />
@@ -596,6 +675,7 @@ const openEdit = (user) => {
               <label>Contraseña</label>
               <input
                 type="password"
+                placeholder={editingUser ? "Dejar en blanco para no cambiar" : "Contraseña..."}
                 value={form.password}
                 onChange={(e) => handleChange("password", e.target.value)}
               />
@@ -604,7 +684,7 @@ const openEdit = (user) => {
 
             <div className="form-group">
               <label>
-                <Shield size={14} style={{ marginRight: 4 }} />
+                <Shield size={14} />
                 Rol
               </label>
               <select
@@ -612,12 +692,12 @@ const openEdit = (user) => {
                 onChange={(e) => handleChange("role", e.target.value)}
               >
                 <option value="">Selecciona un rol</option>
-                  {Array.isArray(roles) &&
-                    roles.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name}
-                      </option>
-                  ))}
+                {Array.isArray(roles) &&
+                  roles.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                ))}
               </select>
               {errors.role && <p className="form-error">{errors.role}</p>}
             </div>
@@ -633,18 +713,15 @@ const openEdit = (user) => {
             </div>
           </div>
         </div>
-
-
       )}
 
-
-      {/* PERFIL EDITABLE */}
+      {/* PERFIL EDITABLE / DETALLADO */}
       {profileUser && (
         <div className="modal-overlay full">
           <div className="full-modal">
             {/* HEADER */}
             <div className="modal-header">
-              <h2>Perfil de {profileUser.username}</h2>
+              <h2>Detalles y Perfil de {profileUser.username}</h2>
               <button className="cancel-btn" onClick={() => setProfileUser(null)}>
                 ✕
               </button>
@@ -654,13 +731,13 @@ const openEdit = (user) => {
             <div className="full-modal-content grid-3">
               {/* DATOS DEL USUARIO */}
               <div className="profile-section">
-                <h3>Datos del usuario</h3>
+                <h3>Datos de Cuenta y Contacto</h3>
                 <div className="profile-grid">
                   <div className="form-group">
                     <label>Email</label>
                     <input
                       type="email"
-                      value={profileUser.email}
+                      value={profileForm.email}
                       onChange={(e) =>
                         setProfileForm({ ...profileForm, email: e.target.value })
                       }
@@ -680,6 +757,7 @@ const openEdit = (user) => {
                   <div className="form-group">
                     <label>Teléfono</label>
                     <input
+                      placeholder="Teléfono..."
                       value={profileForm.telefono}
                       onChange={(e) =>
                         setProfileForm({ ...profileForm, telefono: e.target.value })
@@ -701,6 +779,7 @@ const openEdit = (user) => {
                   <div className="form-group">
                     <label>Dirección</label>
                     <input
+                      placeholder="Dirección..."
                       value={profileForm.direccion}
                       onChange={(e) =>
                         setProfileForm({ ...profileForm, direccion: e.target.value })
@@ -711,6 +790,7 @@ const openEdit = (user) => {
                   <div className="form-group">
                     <label>Biografía</label>
                     <textarea
+                      placeholder="Escribe la biografía o notas..."
                       value={profileForm.bio}
                       onChange={(e) =>
                         setProfileForm({ ...profileForm, bio: e.target.value })
@@ -718,7 +798,7 @@ const openEdit = (user) => {
                     />
                   </div>
 
-                  <label>
+                  <label className="checkbox-pill active">
                     <input
                       type="checkbox"
                       checked={profileForm.is_active_volunteer}
@@ -729,14 +809,14 @@ const openEdit = (user) => {
                         })
                       }
                     />
-                    Voluntario activo
+                    <span>Voluntario activo</span>
                   </label>
                 </div>
               </div>
 
               {/* PERFIL DE VOLUNTARIO */}
               <div className="profile-section">
-                <h3>Perfil de voluntario</h3>
+                <h3>Configuración de Voluntariado</h3>
                 <div className="profile-grid">
                   <div className="form-group">
                     <label>Nivel de experiencia (1-5)</label>
@@ -748,7 +828,7 @@ const openEdit = (user) => {
                       onChange={(e) =>
                         setVolunteerForm({
                           ...volunteerForm,
-                          experience_level: parseInt(e.target.value),
+                          experience_level: parseInt(e.target.value) || 1,
                         })
                       }
                     />
@@ -762,7 +842,7 @@ const openEdit = (user) => {
                       onChange={(e) =>
                         setVolunteerForm({
                           ...volunteerForm,
-                          available_hours_per_week: parseInt(e.target.value),
+                          available_hours_per_week: parseInt(e.target.value) || 0,
                         })
                       }
                     />
@@ -771,6 +851,7 @@ const openEdit = (user) => {
                   <div className="form-group">
                     <label>Ciudad</label>
                     <input
+                      placeholder="Ciudad..."
                       value={volunteerForm.ciudad}
                       onChange={(e) =>
                         setVolunteerForm({ ...volunteerForm, ciudad: e.target.value })
@@ -781,6 +862,7 @@ const openEdit = (user) => {
                   <div className="form-group">
                     <label>País</label>
                     <input
+                      placeholder="País..."
                       value={volunteerForm.pais}
                       onChange={(e) =>
                         setVolunteerForm({ ...volunteerForm, pais: e.target.value })
@@ -791,6 +873,7 @@ const openEdit = (user) => {
                   <div className="form-group">
                     <label>Latitud</label>
                     <input
+                      placeholder="Coordenada Lat..."
                       value={volunteerForm.lat}
                       onChange={(e) =>
                         setVolunteerForm({ ...volunteerForm, lat: e.target.value })
@@ -801,6 +884,7 @@ const openEdit = (user) => {
                   <div className="form-group">
                     <label>Longitud</label>
                     <input
+                      placeholder="Coordenada Lng..."
                       value={volunteerForm.lng}
                       onChange={(e) =>
                         setVolunteerForm({ ...volunteerForm, lng: e.target.value })
@@ -822,7 +906,7 @@ const openEdit = (user) => {
                     />
                   </div>
 
-                  <label>
+                  <label className="checkbox-pill active">
                     <input
                       type="checkbox"
                       checked={volunteerForm.is_available}
@@ -830,22 +914,22 @@ const openEdit = (user) => {
                         setVolunteerForm({ ...volunteerForm, is_available: e.target.checked })
                       }
                     />
-                    Disponible
+                    <span>Disponible para actividades</span>
                   </label>
                 </div>
               </div>
 
               {/* HABILIDADES */}
               <div className="profile-section">
-                <h3>Habilidades</h3>
+                <h3>Habilidades y Certificaciones</h3>
                 <div className="profile-grid">
                   <div className="form-group">
-                    <label>Habilidad</label>
+                    <label>Seleccionar habilidad</label>
                     <select
                       value={newSkill.skill}
                       onChange={(e) => setNewSkill({ ...newSkill, skill: e.target.value })}
                     >
-                      <option value="">Seleccionar</option>
+                      <option value="">Seleccionar habilidad...</option>
                       {skillsCatalog.map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.name}
@@ -855,9 +939,11 @@ const openEdit = (user) => {
                   </div>
 
                   <div className="form-group">
-                    <label>Nivel (%)</label>
+                    <label>Nivel de dominio (%)</label>
                     <input
                       type="number"
+                      min="1"
+                      max="100"
                       value={newSkill.level}
                       onChange={(e) => setNewSkill({ ...newSkill, level: e.target.value })}
                     />
@@ -867,6 +953,7 @@ const openEdit = (user) => {
                     <label>Años de experiencia</label>
                     <input
                       type="number"
+                      min="0"
                       value={newSkill.years_experience}
                       onChange={(e) =>
                         setNewSkill({ ...newSkill, years_experience: e.target.value })
@@ -875,7 +962,7 @@ const openEdit = (user) => {
                   </div>
                 </div>
 
-                <label>
+                <label className="checkbox-pill active" style={{ marginTop: "10px" }}>
                   <input
                     type="checkbox"
                     checked={newSkill.is_certified}
@@ -883,9 +970,10 @@ const openEdit = (user) => {
                       setNewSkill({ ...newSkill, is_certified: e.target.checked })
                     }
                   />
-                  Certificado
+                  <span>Habilidad certificada</span>
                 </label>
-                <button className="primary-btn" onClick={addSkill}>
+
+                <button className="primary-btn" onClick={addSkill} style={{ marginTop: "12px", width: "100%", justifyContent: "center" }}>
                   + Agregar habilidad
                 </button>
 
@@ -893,7 +981,7 @@ const openEdit = (user) => {
                   {skillsList.map((s, index) => (
                     <div key={index} className="skill-item">
                       <span>
-                        {skillsCatalog.find((x) => x.id == s.skill)?.name} - {s.level}%
+                        {skillsCatalog.find((x) => x.id == s.skill || x.id == s.skill_id)?.name || s.skill_name || `Skill ID: ${s.skill}`} - {s.level}%
                       </span>
                       <button
                         onClick={() => {
@@ -901,7 +989,7 @@ const openEdit = (user) => {
                           setSkillsList(updated);
                         }}
                       >
-                        ❌
+                        ✕
                       </button>
                     </div>
                   ))}
@@ -922,9 +1010,7 @@ const openEdit = (user) => {
         </div>
       )}
     </div>
-
   );
-
 }
 
 export default Users;
