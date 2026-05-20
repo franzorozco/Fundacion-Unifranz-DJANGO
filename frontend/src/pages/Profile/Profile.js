@@ -10,7 +10,7 @@ import {
   User, Mail, Phone, MapPin, Calendar, Globe,
   Briefcase, Clock, Star, Shield, Edit3, Save,
   X, Activity, Heart, Award, Camera, CheckCircle,
-  TrendingUp, BookOpen, LogOut
+  TrendingUp, BookOpen, LogOut, ClipboardList
 } from "lucide-react";
 
 // ─── CONSTANTES ──────────────────────────────────────────
@@ -314,6 +314,25 @@ function Profile() {
                 Editar perfil
               </button>
             )}
+
+            <button 
+              className="btn-edit" 
+              onClick={() => navigate("/my-active-tasks")} 
+              style={{ background: "#ccfbf1", color: "#0f766e", border: "1px solid #14b8a6" }}
+            >
+              <ClipboardList size={15} />
+              Mis Tareas Activas
+            </button>
+
+            <button 
+              className="btn-edit" 
+              onClick={() => navigate("/my-activity")} 
+              style={{ background: "#fce7f3", color: "#be185d", border: "1px solid #ec4899" }}
+            >
+              <Activity size={15} />
+              Mi Actividad General
+            </button>
+
             <button className="btn-logout" onClick={handleLogout}>
               <LogOut size={15} />
               Cerrar sesión

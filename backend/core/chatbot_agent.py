@@ -9,7 +9,6 @@ class AdminChatbotAgent:
     def __init__(self):
         self._load_models()
         self.ollama_url = "http://localhost:11434/api/generate"
-        # Modelo por defecto, si no funciona se mostrará un error amigable pidiendo descargarlo.
         self.model = "llama3" 
 
     def _load_models(self):
@@ -63,8 +62,8 @@ class AdminChatbotAgent:
                 data=json.dumps(payload).encode('utf-8'),
                 headers={'Content-Type': 'application/json'}
             )
-            # Aumentamos el timeout porque los modelos de Ollama pueden tardar un poco en responder
-            with urllib.request.urlopen(req, timeout=45) as response:
+            # Aumentamos el timeout a 300 segundos porque en CPU puede tardar más de 1 minuto en generar la respuesta
+            with urllib.request.urlopen(req, timeout=300) as response:
                 result = json.loads(response.read().decode('utf-8'))
                 llm_text = result.get("response", "Error al generar respuesta.")
                 return {"text": llm_text, "data": None}

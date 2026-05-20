@@ -26,20 +26,62 @@ class TaskRecommendationAgent:
     def recommend(self):
         """
         Devuelve la lista de tareas con su puntaje de compatibilidad,
-        ordenada de mayor a menor.
+        ordenada de mayor a menor. Los 3 mejores reciben un razonamiento
+        generado por el LLM.
         """
         results = []
         for task in self.tasks:
-            score, breakdown = self._score_task(task)
+            score, breakdown_list = self._score_task(task)
             results.append({
                 "task": task,
                 "score": score,
-                "breakdown": breakdown,
+                "breakdown": breakdown_list,
                 "is_recommended": score >= 70,
             })
 
+        # Ordenar por puntaje
         results.sort(key=lambda r: r["score"], reverse=True)
+
+        # Usar LLM para generar un razonamiento personalizado para los 3 mejores
+        top_3 = results[:3]
+        for item in top_3:
+            llm_text = self._generate_llm_reasoning_for_task(item["task"], item["breakdown"])
+            if llm_text:
+                item["breakdown"] = [llm_text] # Reemplazar el array técnico por el texto del LLM
+
         return results
+
+    def _generate_llm_reasoning_for_task(self, task, breakdown_list):
+        import json
+        import urllib.request
+        
+        volunteer_city = self.profile.ciudad if self.profile else "Sin ciudad"
+        skills = ", ".join(self.user_skills) if self.user_skills else "Ninguna"
+        
+        system_prompt = (
+            "Eres el Agente de Recomendación de Fundación Solidaria. Tu objetivo es explicarle al voluntario "
+            "en 1 o 2 oraciones cortas y amigables por qué esta tarea es ideal para él, basándote en los datos dados. "
+            "No saludes, ve directo al punto. Usa un tono motivador."
+        )
+        
+        prompt = (
+            f"Perfil del Voluntario: Vive en {volunteer_city}, Habilidades: {skills}.\n"
+            f"Datos de la Tarea: Ciudad {task.city}, Título: {task.title}.\n"
+            f"Hechos analizados: {'; '.join(breakdown_list)}.\n"
+            "Escribe la justificación:"
+        )
+
+        try:
+            req = urllib.request.Request(
+                'http://127.0.0.1:11434/api/generate',
+                data=json.dumps({'model': 'llama3', 'system': system_prompt, 'prompt': prompt, 'stream': False}).encode('utf-8'),
+                headers={'Content-Type': 'application/json'}
+            )
+            with urllib.request.urlopen(req, timeout=10) as response:
+                result = json.loads(response.read().decode('utf-8'))
+                return result.get("response", "").strip()
+        except Exception:
+            return None
 
     # ---------------------------------------------------------
     # SCORING
@@ -144,23 +186,60 @@ class PickupAssignmentAgent:
 
     def assign(self):
         """
-        Devuelve lista de voluntarios rankeados con puntaje y razonamiento.
+        Devuelve lista de voluntarios rankeados con puntaje.
+        Los 3 mejores tienen un razonamiento redactado por el LLM.
         """
         if not self.donation.pickup_lat or not self.donation.pickup_lng:
             return []
 
         results = []
         for v in self.volunteers:
-            score, reasoning = self._score_volunteer(v)
+            score, reasoning_list = self._score_volunteer(v)
             results.append({
                 "volunteer": v,
                 "score": score,
-                "reasoning": reasoning,
+                "reasoning": reasoning_list,
                 "is_recommended": score >= 60,
             })
 
         results.sort(key=lambda r: r["score"], reverse=True)
+
+        # Usar LLM para los 3 mejores
+        top_3 = results[:3]
+        for item in top_3:
+            llm_text = self._generate_llm_reasoning_for_pickup(item["volunteer"], item["reasoning"])
+            if llm_text:
+                item["reasoning"] = [llm_text]
+
         return results
+
+    def _generate_llm_reasoning_for_pickup(self, volunteer, reasoning_list):
+        import json
+        import urllib.request
+        
+        system_prompt = (
+            "Eres el Agente de Asignación Logística de Fundación Solidaria. Explícale al administrador "
+            "en 1 oración directa por qué este voluntario es buen candidato para recoger la donación, "
+            "basándote en la distancia y experiencia dadas. Ve al grano, sin saludos."
+        )
+        
+        prompt = (
+            f"Voluntario: {volunteer.username}.\n"
+            f"Hechos analizados: {'; '.join(reasoning_list)}.\n"
+            "Redacta el razonamiento:"
+        )
+
+        try:
+            req = urllib.request.Request(
+                'http://127.0.0.1:11434/api/generate',
+                data=json.dumps({'model': 'llama3', 'system': system_prompt, 'prompt': prompt, 'stream': False}).encode('utf-8'),
+                headers={'Content-Type': 'application/json'}
+            )
+            with urllib.request.urlopen(req, timeout=10) as response:
+                result = json.loads(response.read().decode('utf-8'))
+                return result.get("response", "").strip()
+        except Exception:
+            return None
 
     # ---------------------------------------------------------
     # SCORING

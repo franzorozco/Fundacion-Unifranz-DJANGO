@@ -30,6 +30,7 @@ import RequestsVolunteers from "../components/RequestsVolunteers/RequestsVolunte
 import VolunteerInterviews from "../components/RequestsVolunteers/VolunteerInterviews";
 import Tasks from "../components/Tasks/TasksPage";
 import ExploreTasks from "../pages/tasks/ExploreTasks";
+import MyActiveTasks from "../pages/tasks/MyActiveTasks";
 
 function AnimatedRoutes({ token }) {
   const location = useLocation();
@@ -61,6 +62,7 @@ function AnimatedRoutes({ token }) {
         <Route path="/volunteer-requests" element={<RequestsVolunteers />} />
         <Route path="/volunteer-interviews" element={<VolunteerInterviews />} />
         <Route path="/Tasks" element={<Tasks />} />
+        <Route path="/my-active-tasks" element={<MyActiveTasks />} />
         <Route
           path="/solicitudes"
           element={

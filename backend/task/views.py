@@ -257,6 +257,56 @@ class TaskViewSet(
         })
 
     # =====================================================
+    # MY ACTIVE TASKS
+    # =====================================================
+
+    @action(
+        detail=False,
+        methods=["get"],
+        permission_classes=[permissions.IsAuthenticated]
+    )
+    def my_active_tasks(self, request):
+        relations = TaskVolunteer.objects.filter(
+            volunteer=request.user,
+            status__in=["accepted", "in_progress"]
+        ).select_related('task')
+
+        result = []
+        for r in relations:
+            serialized_task = TaskSerializer(r.task).data
+            # Añadimos datos de la relación al serializador de la tarea
+            serialized_task["volunteer_status"] = r.status
+            result.append(serialized_task)
+            
+        return Response(result)
+
+    # =====================================================
+    # START TASK
+    # =====================================================
+
+    @action(
+        detail=True,
+        methods=["post"],
+        permission_classes=[permissions.IsAuthenticated]
+    )
+    def start(self, request, pk=None):
+        try:
+            relation = TaskVolunteer.objects.get(
+                task_id=pk,
+                volunteer=request.user
+            )
+        except TaskVolunteer.DoesNotExist:
+            return Response({"error": "No estás asignado a esta tarea"}, status=404)
+
+        if relation.status != "accepted":
+            return Response({"error": "La tarea no está en estado aceptado para iniciarla"}, status=400)
+
+        relation.status = "in_progress"
+        relation.save()
+
+        return Response({"message": "Tarea iniciada", "status": relation.status})
+
+    # =====================================================
     # COMPLETE TASK
     # =====================================================
 
@@ -270,12 +320,16 @@ class TaskViewSet(
         pk=None
     ):
 
-        relation = (
-            TaskVolunteer.objects.get(
+        try:
+            relation = TaskVolunteer.objects.get(
                 task_id=pk,
                 volunteer=request.user
             )
-        )
+        except TaskVolunteer.DoesNotExist:
+            return Response({"error": "No estás asignado a esta tarea"}, status=404)
+
+        if relation.status != "in_progress":
+            return Response({"error": "La tarea debe estar en progreso para completarla"}, status=400)
 
         relation.status = (
             "completed"
