@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import Sidebar from "../Sidebar";
 import "./Solicitudes.css";
 import { getApplications, updateApplication } from "../../services/volunteerService";
-import { CheckCircle, XCircle, Clock, Check, Eye, X, Search, ClipboardList } from "lucide-react";
+import { CheckCircle, XCircle, Clock, Check, Eye, X, Search, ClipboardList, Bot, Award } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 function SolicitudesPage() {
@@ -271,12 +271,20 @@ function SolicitudesPage() {
                     <div style={{ color: "#64748b", fontSize: "0.9rem" }}>{formatDate(a.applied_at)}</div>
                   </td>
                   <td>
-                    <span className={`status-badge ${statusClass[a.status]}`}>
-                      {statusIcons[a.status]}
-                      <span style={{ marginLeft: "6px" }}>
-                        {statusLabels[a.status] || a.status}
-                      </span>
-                    </span>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <span className={`status-badge ${statusClass[a.status]}`}>
+                        {statusIcons[a.status]}
+                        <span style={{ marginLeft: "6px" }}>
+                            {statusLabels[a.status] || a.status}
+                        </span>
+                        </span>
+                        
+                        {a.agent_evaluation && (
+                            <span className="agent-table-badge" style={{ fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '4px', color: a.agent_evaluation.is_recommended ? '#059669' : '#64748b', fontWeight: 600 }}>
+                                <Bot size={14} /> Match: {a.agent_evaluation.score}%
+                            </span>
+                        )}
+                    </div>
                   </td>
 
                   <td>
@@ -343,6 +351,22 @@ function SolicitudesPage() {
               </div>
 
               <div className="modal-body">
+                {/* AGENT EVALUATION (NEW) */}
+                {selectedApplication.agent_evaluation && selectedApplication.status === "applied" && (
+                    <div className={`agent-analysis-box ${selectedApplication.agent_evaluation.is_recommended ? 'agent-recommended' : ''}`}>
+                        <div className="agent-analysis-header">
+                            <span className="agent-title">
+                                <Bot size={18} /> Análisis de IA Experta
+                            </span>
+                            <span className="agent-score">
+                                Match: {selectedApplication.agent_evaluation.score}%
+                                {selectedApplication.agent_evaluation.is_recommended && <Award size={18} color="#eab308" style={{marginLeft: "6px"}}/>}
+                            </span>
+                        </div>
+                        <p className="agent-reasoning">{selectedApplication.agent_evaluation.reasoning}</p>
+                    </div>
+                )}
+
                 {/* GENERAL INFO */}
                 <div className="modal-grid">
                   <div className="modal-card">

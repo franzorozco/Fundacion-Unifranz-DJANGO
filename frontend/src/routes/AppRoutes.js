@@ -28,6 +28,8 @@ import IncomigDonations from "../components/Donations/incomingDonations";
 import SolicitudesPage from "../components/SolicitudesPostulantes/SolicitudesPage";
 import RequestsVolunteers from "../components/RequestsVolunteers/RequestsVolunteers";
 import VolunteerInterviews from "../components/RequestsVolunteers/VolunteerInterviews";
+import Tasks from "../components/Tasks/TasksPage";
+import ExploreTasks from "../pages/tasks/ExploreTasks";
 
 function AnimatedRoutes({ token }) {
   const location = useLocation();
@@ -51,13 +53,14 @@ function AnimatedRoutes({ token }) {
         <Route path="/skills" element={<Skills />} />
         <Route path="/volunteers" element={<Volunteers />} />
         <Route path="/explore-campaigns" element={<ExploreCampaigns />} />
+        <Route path="/explore-tasks" element={<ExploreTasks />} />
         <Route path="/campaigns" element={<CampaignPage />} />
         <Route path="/campaigns/:id/participate" element={<CampaignParticipation />} />
         <Route path="/campaigns/:id/donate" element={<DonateCampaign />} />
         <Route path="/Donation-Incoming" element={< IncomigDonations/>}/>
         <Route path="/volunteer-requests" element={<RequestsVolunteers />} />
         <Route path="/volunteer-interviews" element={<VolunteerInterviews />} />
-
+        <Route path="/Tasks" element={<Tasks />} />
         <Route
           path="/solicitudes"
           element={

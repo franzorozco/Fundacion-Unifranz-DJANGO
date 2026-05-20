@@ -59,6 +59,7 @@ INSTALLED_APPS = [
     'campaigns',
     'donations',
     'volunteer',
+    'task',
 ]
  
 

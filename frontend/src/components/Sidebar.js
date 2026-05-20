@@ -9,7 +9,8 @@ import {
   Menu,
   Brain,
   ClipboardList,
-  HandCoins
+  HandCoins,
+  tasks,
 } from "lucide-react";
 
 import "./Sidebar.css";
@@ -30,7 +31,8 @@ const menu = [
   { name: "Campañas", icon: Megaphone, path: "/campaigns" },
   { name: "Postulantes a actividades", icon: ClipboardList, path: "/solicitudes" },
   { name: "Donaciones entrantes", icon: HandCoins, path: "/Donation-Incoming" },
-  { name: "Solicitudes voluntarios", icon: Users, path: "/volunteer-requests" }
+  { name: "Solicitudes voluntarios", icon: Users, path: "/volunteer-requests" },
+  { name: "Tareas", icon: ClipboardList, path: "/tasks" }
 ];
 
   const logout = () => {

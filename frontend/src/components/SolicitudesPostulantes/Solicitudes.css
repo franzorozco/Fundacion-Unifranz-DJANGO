@@ -544,3 +544,65 @@
   color: #64748b;
   margin: 0;
 }
+
+/* Agent UI */
+.agent-analysis-box {
+    background: linear-gradient(135deg, rgba(20, 184, 166, 0.05), rgba(236, 72, 153, 0.05));
+    border: 1px solid rgba(236, 72, 153, 0.2);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 20px;
+}
+
+.agent-analysis-box.agent-recommended {
+    background: linear-gradient(135deg, rgba(250, 204, 21, 0.1), rgba(16, 185, 129, 0.1));
+    border-color: rgba(250, 204, 21, 0.4);
+    box-shadow: 0 4px 15px rgba(250, 204, 21, 0.15);
+}
+
+.agent-analysis-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.agent-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--secondary, #ec4899);
+}
+
+.agent-recommended .agent-title {
+    color: #b45309;
+}
+
+.agent-score {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--text, #1e293b);
+    display: flex;
+    align-items: center;
+    background: white;
+    padding: 4px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(0,0,0,0.05);
+}
+
+.agent-reasoning {
+    margin: 0;
+    font-size: 0.95rem;
+    color: #475569;
+    line-height: 1.5;
+}
+
+.agent-table-badge {
+    background: #f8fafc;
+    padding: 4px 8px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+}
+

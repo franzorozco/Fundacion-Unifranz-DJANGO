@@ -36,6 +36,7 @@ function Navbar() {
         <li><a href="/">Inicio</a></li>
         <li><a href="/explore-campaigns">Campañas</a></li>
         <li><a href="#contacto">Contacto</a></li>
+        <li><a href="/explore-tasks">¿Como Ayudo?</a></li>
       </ul>
 
       <div className="auth-buttons">

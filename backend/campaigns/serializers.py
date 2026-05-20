@@ -2,14 +2,15 @@ from rest_framework import serializers
 from .models import Campaign, CampaignActivity, ActivityLocation, ActivitySkillRequirement, ActivityVolunteer
 from users.models import Skill
 from users.serializers import UserSerializer
+from .agent import CampaignRecommendationAgent
 
 # =========================
 # VOLUNTEER (DEBE IR PRIMERO)
 # =========================
 class ActivityVolunteerSerializer(serializers.ModelSerializer):
     user = UserSerializer(read_only=True)
-
     activity = serializers.SerializerMethodField()
+    agent_evaluation = serializers.SerializerMethodField()
 
     class Meta:
         model = ActivityVolunteer
@@ -20,6 +21,17 @@ class ActivityVolunteerSerializer(serializers.ModelSerializer):
             "id": obj.activity.id,
             "title": obj.activity.title
         }
+
+    def get_agent_evaluation(self, obj):
+        try:
+            agent = CampaignRecommendationAgent(activity=obj.activity, volunteer=obj.user)
+            return agent.evaluate()
+        except Exception as e:
+            return {
+                "score": 0,
+                "reasoning": "Error al evaluar con el agente.",
+                "is_recommended": False
+            }
 
 # =========================
 # SKILL REQUIREMENT

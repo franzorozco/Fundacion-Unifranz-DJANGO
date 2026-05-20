@@ -4,6 +4,7 @@ from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from django.http import HttpResponse
 
+
 from core.views import DonacionViewSet, social_login_success
 from core.views import MyActivityView
 
@@ -33,28 +34,48 @@ urlpatterns = [
     path('admin/', admin.site.urls),
 
     # JWT
-    path('api/token/', TokenObtainPairView.as_view()),
-    path('api/token/refresh/', TokenRefreshView.as_view()),
+    path(
+        'api/token/',
+        TokenObtainPairView.as_view()
+    ),
+
+    path(
+        'api/token/refresh/',
+        TokenRefreshView.as_view()
+    ),
 
     # Social login
-    path('social-login-success/', social_login_success),
+    path(
+        'social-login-success/',
+        social_login_success
+    ),
 
     # Users
-    path('api/users/me/', include('users.urls')),
+    path(
+        'api/users/me/',
+        include('users.urls')
+    ),
 
     # Apps
     path('api/', include(router.urls)),
     path('api/', include('campaigns.urls')),
     path('api/', include('donations.urls')),
     path('api/', include('volunteer.urls')),
+    path('api/', include('task.urls')),
 
-    # Dashboard test
-    path('dashboard/', lambda request: HttpResponse("OK")),
+    # Dashboard
+    path(
+        'dashboard/',
+        lambda request:
+        HttpResponse("OK")
+    ),
 
-    # Activity
-    path("api/my-activity/", MyActivityView.as_view()),
+    path(
+        "api/my-activity/",
+        MyActivityView.as_view()
+    ),
 ]
-
+ 
 # MEDIA FILES
 if settings.DEBUG:
     urlpatterns += static(
