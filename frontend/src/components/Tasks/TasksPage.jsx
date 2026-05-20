@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from "react";
 import { 
-    ClipboardList, Plus, Search, Edit3, Trash2, 
+    ClipboardList, Plus, Search, Edit3, Trash2, Eye,
     MapPin, Users, Calendar, AlertCircle, CheckCircle, Clock, Star
 } from "lucide-react";
 import { getTasks, createTask, updateTask, deleteTask } from "../../services/TaskService";
 import { getSkills } from "../../services/skillService";
 import TaskForm from "./TaskForm";
 import TaskVolunteersModal from "./TaskVolunteersModal";
+import TaskDetailModal from "./TaskDetailModal";
 import Sidebar from "../Sidebar";
 import "./TasksPage.css";
 
@@ -19,6 +20,8 @@ const TasksPage = () => {
     const [currentTask, setCurrentTask] = useState(null);
     const [isVolunteerModalOpen, setIsVolunteerModalOpen] = useState(false);
     const [currentVolunteerTask, setCurrentVolunteerTask] = useState(null);
+    const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+    const [detailTask, setDetailTask] = useState(null);
 
     useEffect(() => {
         loadData();
@@ -59,6 +62,16 @@ const TasksPage = () => {
     const handleCloseVolunteerModal = () => {
         setIsVolunteerModalOpen(false);
         setCurrentVolunteerTask(null);
+    };
+
+    const handleOpenDetailModal = (task) => {
+        setDetailTask(task);
+        setIsDetailModalOpen(true);
+    };
+
+    const handleCloseDetailModal = () => {
+        setIsDetailModalOpen(false);
+        setDetailTask(null);
     };
 
     const handleSaveTask = async (taskData) => {
@@ -164,6 +177,9 @@ const TasksPage = () => {
                                         <span>{getStatusText(task.status)}</span>
                                     </div>
                                     <div className="task-actions">
+                                        <button onClick={() => handleOpenDetailModal(task)} className="btn-icon view" title="Ver Detalles">
+                                            <Eye size={18} />
+                                        </button>
                                         <button onClick={() => handleOpenModal(task)} className="btn-icon edit" title="Editar">
                                             <Edit3 size={18} />
                                         </button>
@@ -247,6 +263,16 @@ const TasksPage = () => {
                     onClose={handleCloseVolunteerModal}
                     task={currentVolunteerTask}
                     onUpdate={loadData}
+                />
+
+                <TaskDetailModal
+                    isOpen={isDetailModalOpen}
+                    onClose={handleCloseDetailModal}
+                    task={detailTask}
+                    isAdminMode={true}
+                    onEdit={handleOpenModal}
+                    onDelete={handleDeleteTask}
+                    onViewVolunteers={handleOpenVolunteerModal}
                 />
             </div>
         </div>

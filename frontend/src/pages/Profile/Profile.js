@@ -20,6 +20,7 @@ const TABS = [
   { id: "volunteer", label: "Voluntariado",icon: Heart },
   { id: "skills",    label: "Habilidades", icon: Star },
   { id: "activity",  label: "Actividad",   icon: Activity },
+  
 ];
 
 const CIUDADES_BO = [
@@ -164,7 +165,7 @@ function Profile() {
     setUser(data);
     setForm(data);
     setEditing(false);
-    toast.success("✅ Perfil actualizado correctamente");
+    toast.success("Perfil actualizado correctamente");
   };
 
   const handleCancel = () => {

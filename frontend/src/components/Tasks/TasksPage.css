@@ -156,7 +156,8 @@
     color: #64748b;
 }
 
-.btn-icon.edit:hover { background: #e0f2fe; color: #0284c7; }
+.btn-icon.view:hover   { background: #f0fdf4; color: #10b981; }
+.btn-icon.edit:hover  { background: #e0f2fe; color: #0284c7; }
 .btn-icon.delete:hover { background: #fee2e2; color: #dc2626; }
 
 .task-card-body {

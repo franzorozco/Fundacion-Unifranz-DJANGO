@@ -12,6 +12,10 @@ from django.contrib.auth import get_user_model
 User = get_user_model()
 from users.models import Skill
 from .agent import VolunteerRecommendationAgent
+try:
+    from donations.models import Donation
+except Exception:
+    Donation = None
 
 
 # =========================================================
@@ -88,6 +92,30 @@ class TaskVolunteerSerializer(
 
 
 # =========================================================
+# DONATION (nested, for pickup info in task)
+# =========================================================
+
+class DonorContactSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["id", "username", "first_name", "last_name", "email", "telefono"]
+
+class DonationPickupSerializer(serializers.ModelSerializer):
+    donor = DonorContactSerializer(read_only=True)
+
+    class Meta:
+        if Donation:
+            model = Donation
+            fields = [
+                "id", "donor", "requires_pickup", "pickup_address",
+                "pickup_lat", "pickup_lng", "money_amount", "notes"
+            ]
+        else:
+            model = None
+            fields = []
+
+
+# =========================================================
 # TASK
 # =========================================================
 
@@ -109,6 +137,8 @@ class TaskSerializer(
             read_only=True
         )
     )
+
+    donation = DonationPickupSerializer(read_only=True)
 
     class Meta:
         model = Task

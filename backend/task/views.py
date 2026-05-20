@@ -19,6 +19,12 @@ from .permissions import (
     IsAdminOrCoordinator
 )
 
+from .agents import TaskRecommendationAgent, PickupAssignmentAgent
+
+from donations.models import Donation
+from django.contrib.auth import get_user_model
+User = get_user_model()
+
 
 class TaskViewSet(
     viewsets.ModelViewSet
@@ -284,4 +290,96 @@ class TaskViewSet(
         return Response({
             "message":
             "Tarea completada"
+        })
+
+    # =====================================================
+    # AGENTE: RECOMENDAR TAREAS
+    # GET /api/tasks/recommend/
+    # =====================================================
+
+    @action(
+        detail=False,
+        methods=["get"],
+        permission_classes=[permissions.IsAuthenticated]
+    )
+    def recommend(self, request):
+        volunteer = request.user
+
+        tasks = Task.objects.filter(
+            is_deleted=False,
+            status__in=["open", "in_progress"]
+        )
+
+        agent = TaskRecommendationAgent(volunteer=volunteer, tasks=tasks)
+        ranked = agent.recommend()
+
+        result = []
+        for r in ranked:
+            serialized = TaskSerializer(r["task"]).data
+            serialized["agent_score"] = r["score"]
+            serialized["agent_breakdown"] = r["breakdown"]
+            serialized["is_recommended"] = r["is_recommended"]
+            result.append(serialized)
+
+        return Response(result)
+
+    # =====================================================
+    # AGENTE: ASIGNAR VOLUNTARIO DE RECOJO
+    # GET /api/tasks/pickup-assign/?donation_id=<id>
+    # =====================================================
+
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path="pickup-assign",
+        permission_classes=[IsAdminOrCoordinator]
+    )
+    def pickup_assign(self, request):
+        donation_id = request.query_params.get("donation_id")
+
+        if not donation_id:
+            return Response(
+                {"error": "donation_id es requerido"},
+                status=400
+            )
+
+        try:
+            donation = Donation.objects.get(id=donation_id, requires_pickup=True)
+        except Donation.DoesNotExist:
+            return Response(
+                {"error": "Donación no encontrada o no requiere recojo"},
+                status=404
+            )
+
+        # Only volunteers that have at least one task application
+        volunteers = User.objects.filter(
+            is_active=True,
+            is_staff=False,
+        ).select_related('profile').prefetch_related('task_applications', 'skills')
+
+        agent = PickupAssignmentAgent(donation=donation, volunteers=volunteers)
+        ranked = agent.assign()
+
+        result = []
+        for r in ranked:
+            v = r["volunteer"]
+            result.append({
+                "id": v.id,
+                "username": v.username,
+                "email": v.email,
+                "telefono": getattr(v, 'telefono', None),
+                "city": getattr(getattr(v, 'profile', None), 'ciudad', None),
+                "experience_level": getattr(getattr(v, 'profile', None), 'experience_level', 1),
+                "completed_tasks": v.task_applications.filter(status="completed").count(),
+                "agent_score": r["score"],
+                "agent_reasoning": r["reasoning"],
+                "is_recommended": r["is_recommended"],
+            })
+
+        return Response({
+            "donation_id": donation.id,
+            "pickup_address": donation.pickup_address,
+            "pickup_lat": donation.pickup_lat,
+            "pickup_lng": donation.pickup_lng,
+            "candidates": result
         })

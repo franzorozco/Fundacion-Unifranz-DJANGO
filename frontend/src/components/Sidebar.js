@@ -10,10 +10,10 @@ import {
   Brain,
   ClipboardList,
   HandCoins,
-  tasks,
 } from "lucide-react";
 
 import "./Sidebar.css";
+import AdminChatbot from "./AdminChatbot/AdminChatbot";
 function Sidebar() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -114,6 +114,9 @@ const menu = [
           </button>
         </div>
       </aside>
+
+      {/* 🤖 Admin Chatbot - floating on all admin pages */}
+      <AdminChatbot />
     </>
   );
 }

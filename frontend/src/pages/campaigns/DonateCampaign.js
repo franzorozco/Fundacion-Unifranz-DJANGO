@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import {
   getCampaign,
 } from "../../services/campaignService";
+import { GoogleMap, LoadScript, Marker } from "@react-google-maps/api";
 
 import {
   createDonation,
@@ -50,6 +51,11 @@ function DonateCampaign() {
   const [campaign, setCampaign] = useState(null);
   const [moneyAmount, setMoneyAmount] = useState("");
   const [notes, setNotes] = useState("");
+  
+  const [requiresPickup, setRequiresPickup] = useState(false);
+  const [pickupAddress, setPickupAddress] = useState("");
+  const [pickupLat, setPickupLat] = useState(-17.3935); // Cochabamba default
+  const [pickupLng, setPickupLng] = useState(-66.1570);
 
   const [items, setItems] = useState([
     { name: "", quantity: 1, condition: "good" },
@@ -138,6 +144,11 @@ function DonateCampaign() {
       setLoading(false);
     }
   };
+  
+  const handleMapClick = (e) => {
+    setPickupLat(e.latLng.lat());
+    setPickupLng(e.latLng.lng());
+  };
 
   const handleItemChange = (index, field, value) => {
     const updated = [...items];
@@ -167,6 +178,12 @@ function DonateCampaign() {
       formData.append("campaign_id", id);
       formData.append("money_amount", moneyAmount || "");
       formData.append("notes", notes);
+      formData.append("requires_pickup", requiresPickup);
+      if (requiresPickup) {
+        formData.append("pickup_address", pickupAddress);
+        formData.append("pickup_lat", pickupLat);
+        formData.append("pickup_lng", pickupLng);
+      }
       formData.append("items", JSON.stringify(items));
 
       images.forEach((img) => {
@@ -238,6 +255,51 @@ function DonateCampaign() {
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
+              
+              <div className="pickup-section">
+                <label className="checkbox-label">
+                  <input 
+                    type="checkbox" 
+                    checked={requiresPickup}
+                    onChange={(e) => setRequiresPickup(e.target.checked)}
+                  />
+                  ¿Necesitas que un voluntario recoja esta donación en tu domicilio?
+                </label>
+                
+                {requiresPickup && (
+                  <div className="pickup-address-container animate-fade-in">
+                    <label>
+                      <MapPin size={16} /> Ubica tu domicilio en el mapa
+                    </label>
+                    <p style={{ fontSize: "0.85rem", color: "var(--muted)", margin: "4px 0 10px 0" }}>
+                      Haz clic en el mapa para colocar el marcador exacto de donde deberíamos recoger tu donación.
+                    </p>
+                    
+                    <div style={{ height: "300px", width: "100%", borderRadius: "12px", overflow: "hidden", marginBottom: "16px", border: "1px solid var(--border)" }}>
+                      <LoadScript googleMapsApiKey="AIzaSyD2GCanK5Gxm26zDyPrKc7MNy7WhAJZK7M">
+                        <GoogleMap
+                          mapContainerStyle={{ width: "100%", height: "100%" }}
+                          center={{ lat: -17.3935, lng: -66.1570 }}
+                          zoom={13}
+                          onClick={handleMapClick}
+                        >
+                          <Marker position={{ lat: pickupLat, lng: pickupLng }} />
+                        </GoogleMap>
+                      </LoadScript>
+                    </div>
+
+                    <label>
+                      <MapPin size={16} /> Detalles o referencias de la dirección (Opcional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ej. Casa verde con rejas negras, frente a un parque..."
+                      value={pickupAddress}
+                      onChange={(e) => setPickupAddress(e.target.value)}
+                    />
+                  </div>
+                )}
+              </div>
 
               <label>
                 <FileImage size={16} /> Imágenes de la donación

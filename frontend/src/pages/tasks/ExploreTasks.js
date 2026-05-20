@@ -6,16 +6,36 @@ import {
   Star,
   CheckCircle,
   AlertCircle,
-  Briefcase
+  Briefcase,
+  Search,
+  Filter,
+  Loader2,
+  Eye,
+  Sparkles,
+  SlidersHorizontal
 } from "lucide-react";
 import Navbar from "../../components/Navbar";
 import InteractiveBackground from "../../components/InteractiveBackground";
-import { getTasks, applyTask } from "../../services/TaskService";
+import { getTasks, applyTask, recommendTasks } from "../../services/TaskService";
+import TaskDetailModal from "../../components/Tasks/TaskDetailModal";
 import "./ExploreTasks.css";
 
 function ExploreTasks() {
-  const [tasks, setTasks] = useState([]);
-  const [toast, setToast] = useState(null);
+  const [tasks, setTasks]           = useState([]);
+  const [toast, setToast]           = useState(null);
+  const [isLoading, setIsLoading]   = useState(true);
+  const [selectedTask, setSelectedTask] = useState(null);
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
+
+  // Agent mode
+  const [agentMode, setAgentMode]     = useState(false);  // true = showing AI recommendations
+  const [agentLoading, setAgentLoading] = useState(false);
+
+  // Filters
+  const [searchQuery, setSearchQuery]     = useState("");
+  const [priorityFilter, setPriorityFilter] = useState("all");
+  const [cityFilter, setCityFilter]         = useState("all");
+  const [sortBy, setSortBy]                 = useState("default"); // default | score | date | volunteers
 
   useEffect(() => {
     loadTasks();
@@ -27,25 +47,38 @@ function ExploreTasks() {
   };
 
   const loadTasks = async () => {
+    setIsLoading(true);
+    setAgentMode(false);
     try {
       const data = await getTasks();
       const visible = data.filter(
         (t) => t.status === "open" || t.status === "in_progress"
       );
-
-      if (visible.length === 0) {
-        setTasks([]);
-        return;
-      }
-
-      // Colocamos como Hero la de mayor prioridad o la más reciente
-      const urgent = visible.find((t) => t.priority === "urgent" || t.priority === "high");
-      const hero = urgent || visible[0];
-      const others = visible.filter((t) => t.id !== hero.id);
-
-      setTasks([hero, ...others]);
+      setTasks(visible);
     } catch (error) {
       console.error("Error cargando tareas", error);
+      showToastMessage("Error al cargar las tareas", "error");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleRecommend = async () => {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      showToastMessage("Debes iniciar sesión para obtener recomendaciones personalizadas", "error");
+      return;
+    }
+    setAgentLoading(true);
+    try {
+      const data = await recommendTasks();
+      setTasks(data);
+      setAgentMode(true);
+      showToastMessage("🤖 ¡Tareas ordenadas por compatibilidad con tu perfil!", "success");
+    } catch (err) {
+      showToastMessage("Error al obtener recomendaciones. Verifica que hayas iniciado sesión.", "error");
+    } finally {
+      setAgentLoading(false);
     }
   };
 
@@ -61,11 +94,11 @@ function ExploreTasks() {
         showToastMessage(response.error, "error");
       } else {
         showToastMessage("¡Te has postulado con éxito!", "success");
-        loadTasks(); // recargar para ver cambios en cupos si es necesario
+        setIsDetailOpen(false);
+        loadTasks();
       }
     } catch (error) {
-      console.error(error);
-      if (error.response && error.response.data && error.response.data.error) {
+      if (error.response?.data?.error) {
         showToastMessage(error.response.data.error, "error");
       } else {
         showToastMessage("Error al postularte. Inténtalo de nuevo.", "error");
@@ -73,128 +106,250 @@ function ExploreTasks() {
     }
   };
 
+  const openDetail = (task) => {
+    setSelectedTask(task);
+    setIsDetailOpen(true);
+  };
+
+  // ── FILTER + SORT ──────────────────────────────────────────
+  const filteredTasks = tasks.filter((t) => {
+    const matchesSearch =
+      t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (t.description && t.description.toLowerCase().includes(searchQuery.toLowerCase()));
+    const matchesPriority = priorityFilter === "all" || t.priority === priorityFilter;
+    const taskCity = (t.city || "Remoto").toLowerCase();
+    const matchesCity = cityFilter === "all" || taskCity.includes(cityFilter.toLowerCase());
+    return matchesSearch && matchesPriority && matchesCity;
+  });
+
+  const sortedTasks = [...filteredTasks].sort((a, b) => {
+    if (sortBy === "score" && agentMode) return (b.agent_score || 0) - (a.agent_score || 0);
+    if (sortBy === "date") return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+    if (sortBy === "volunteers") return (b.current_volunteers || 0) - (a.current_volunteers || 0);
+    // default: keep original order (already sorted by priority if agent, or DB order)
+    return 0;
+  });
+
+  const uniqueCities = Array.from(new Set(tasks.map(t => t.city || "Remoto"))).sort();
+
+  const heroTask = sortedTasks.find(t => t.priority === "urgent" || t.priority === "high") || sortedTasks[0] || null;
+  const remainingTasks = heroTask ? sortedTasks.filter(t => t.id !== heroTask.id) : [];
+
+  const priorityLabel = { low: "Baja", medium: "Media", high: "Alta", urgent: "Urgente" };
+
   return (
     <div className="explore">
       <InteractiveBackground />
       <Navbar />
 
-      {/* 🔥 HERO TASK SIEMPRE VISIBLE */}
-      {tasks.length > 0 && (
-        <section
-          className="hero hero-task"
-          style={{
-            background: "linear-gradient(135deg, rgba(20, 184, 166, 0.9), rgba(236, 72, 153, 0.9))",
-          }}
-        >
-          <div className="hero-content">
-            <span className="badge">
-              {tasks[0].priority === "urgent" ? "Tarea Urgente" : "Tarea Destacada"}
+      {/* HERO */}
+      {!isLoading && heroTask && (
+        <section className="hero hero-task">
+          <div className="hero-content glass-hero">
+            {agentMode && heroTask.agent_score !== undefined && (
+              <div className="agent-hero-score">
+                <Sparkles size={16} />
+                {heroTask.agent_score}% compatibilidad
+              </div>
+            )}
+            <span className={`badge ${heroTask.priority === "urgent" ? "pulse-badge" : ""}`}>
+              {heroTask.priority === "urgent" ? "Tarea Urgente" : "Tarea Destacada"}
             </span>
-
-            <h1>{tasks[0].title}</h1>
-            <p>{tasks[0].description?.slice(0, 180)}...</p>
-
+            <h1>{heroTask.title}</h1>
+            <p>{heroTask.description?.slice(0, 180)}...</p>
             <div className="hero-info">
-              <span>
-                <MapPin size={16} /> {tasks[0].city || "Remoto"}
-              </span>
-              <span>
-                <Users size={16} /> {tasks[0].current_volunteers} / {tasks[0].required_volunteers} Voluntarios
-              </span>
-              {tasks[0].scheduled_date && (
-                <span>
-                  <Calendar size={16} /> {new Date(tasks[0].scheduled_date).toLocaleDateString()}
-                </span>
+              <span><MapPin size={18} /> {heroTask.city || "Remoto"}</span>
+              <span><Users size={18} /> {heroTask.current_volunteers} / {heroTask.required_volunteers} Voluntarios</span>
+              {heroTask.scheduled_date && (
+                <span><Calendar size={18} /> {new Date(heroTask.scheduled_date).toLocaleDateString()}</span>
               )}
             </div>
-
-            <button
-              onClick={() => handleApply(tasks[0].id)}
-              className="btn-primary"
-            >
-              <Briefcase size={18} />
-              Postularme
-            </button>
+            <div className="hero-cta-row">
+              <button onClick={() => handleApply(heroTask.id)} className="btn-primary apply-hero-btn">
+                <Briefcase size={20} /> Postularme Ahora
+              </button>
+              <button onClick={() => openDetail(heroTask)} className="btn-detail-hero">
+                <Eye size={18} /> Ver Detalles Completos
+              </button>
+            </div>
           </div>
         </section>
       )}
 
-      {/* 📦 LISTA DE TAREAS */}
+      {/* MAIN SECTION */}
       <section className="campaigns-section tasks-section">
-        <h2>Explorar tareas disponibles</h2>
+        <div className="section-header">
+          <div className="section-title-row">
+            <h2>
+              {agentMode ? (
+                <><Sparkles size={22} className="sparkle-icon" /> Tareas Recomendadas para ti</>
+              ) : "Explorar tareas disponibles"}
+            </h2>
+            {agentMode && (
+              <button className="btn-reset-agent" onClick={loadTasks}>
+                Ver todas las tareas
+              </button>
+            )}
+          </div>
 
-        <div className="campaign-grid">
-          {tasks.slice(1).map((t) => {
-            const progress = t.required_volunteers
-              ? (t.current_volunteers / t.required_volunteers) * 100
-              : 0;
+          {/* TOOLBAR */}
+          <div className="filters-container">
+            <div className="search-box">
+              <Search size={18} className="search-icon" />
+              <input
+                type="text"
+                placeholder="Buscar por título o descripción..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
 
-            return (
-              <div className="campaign-card" key={t.id}>
-                <div className="card-content">
-                  <div className="task-header-badge">
-                    <span className={`priority-badge ${t.priority}`}>
-                      {t.priority === "low" ? "Baja" : t.priority === "medium" ? "Media" : t.priority === "high" ? "Alta" : "Urgente"}
-                    </span>
-                  </div>
-                  
-                  <h3>{t.title}</h3>
-                  <p>{t.description?.slice(0, 100)}...</p>
+            <div className="filter-group">
+              <Filter size={18} className="filter-icon" />
+              <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className="filter-select">
+                <option value="all">Todas las prioridades</option>
+                <option value="urgent">Urgente</option>
+                <option value="high">Alta</option>
+                <option value="medium">Media</option>
+                <option value="low">Baja</option>
+              </select>
 
-                  {t.required_skills_data && t.required_skills_data.length > 0 && (
-                    <div className="skills-mini-list">
-                      <Star size={14} color="#14b8a6" />
-                      {t.required_skills_data.map((skill) => (
-                        <span key={skill.id}>{skill.name}</span>
-                      ))}
-                    </div>
-                  )}
+              <select value={cityFilter} onChange={(e) => setCityFilter(e.target.value)} className="filter-select">
+                <option value="all">Todas las ubicaciones</option>
+                {uniqueCities.map(city => (
+                  <option key={city} value={city}>{city}</option>
+                ))}
+              </select>
 
-                  <div className="card-bottom">
-                    <div className="meta">
-                      <span>
-                        <MapPin size={14} /> {t.city || "S/N"}
-                      </span>
-                      {t.scheduled_date && (
-                        <span>
-                          <Calendar size={14} /> {new Date(t.scheduled_date).toLocaleDateString()}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="progress-bar">
-                      <div
-                        className="progress"
-                        style={{ width: `${progress > 100 ? 100 : progress}%` }}
-                      />
-                    </div>
-
-                    <div className="progress-info">
-                      <span>Cupos llenos: {Math.round(progress)}%</span>
-                      <span>
-                        <Users size={14} style={{display:'inline', verticalAlign:'middle'}}/> {t.current_volunteers} / {t.required_volunteers}
-                      </span>
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={() => handleApply(t.id)}
-                    className="btn-secondary apply-btn"
-                  >
-                    <Briefcase size={18} />
-                    Postularme
-                  </button>
-                </div>
+              <div className="sort-group">
+                <SlidersHorizontal size={16} className="filter-icon" />
+                <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="filter-select">
+                  <option value="default">Orden por defecto</option>
+                  {agentMode && <option value="score">Mayor compatibilidad</option>}
+                  <option value="date">Más recientes</option>
+                  <option value="volunteers">Mayor demanda</option>
+                </select>
               </div>
-            );
-          })}
+            </div>
+
+            {/* AGENT BUTTON */}
+            <button
+              className={`btn-agent-recommend ${agentMode ? "active" : ""} ${agentLoading ? "loading" : ""}`}
+              onClick={agentMode ? loadTasks : handleRecommend}
+              disabled={agentLoading}
+            >
+              {agentLoading ? (
+                <><Loader2 size={16} className="spinner-icon" /> Analizando tu perfil...</>
+              ) : agentMode ? (
+                <><CheckCircle size={16} /> Modo IA Activo</>
+              ) : (
+                <><Sparkles size={16} /> Recomendar para mí</>
+              )}
+            </button>
+          </div>
         </div>
 
-        {tasks.length === 0 && (
-          <div className="no-tasks-found" style={{ textAlign: "center", padding: "64px", background: "white", borderRadius: "24px" }}>
-            <h3>No hay tareas abiertas en este momento</h3>
-            <p>Vuelve pronto para ayudar a la comunidad.</p>
+        {/* LOADING */}
+        {isLoading || agentLoading ? (
+          <div className="loading-state">
+            <Loader2 className="spinner" size={48} />
+            <p>{agentLoading ? "🤖 El agente está analizando tu perfil..." : "Cargando tareas disponibles..."}</p>
           </div>
+        ) : (
+          <>
+            {agentMode && (
+              <div className="agent-banner">
+                <Sparkles size={18} />
+                <p>Las tareas están ordenadas por compatibilidad con tu perfil. Las que tienen el badge <strong>⭐ Recomendada</strong> tienen más del 70% de compatibilidad.</p>
+              </div>
+            )}
+
+            <div className="campaign-grid">
+              {remainingTasks.map((t) => {
+                const progress = t.required_volunteers
+                  ? (t.current_volunteers / t.required_volunteers) * 100
+                  : 0;
+
+                return (
+                  <div className={`campaign-card glass-card ${agentMode && t.is_recommended ? "agent-recommended-card" : ""}`} key={t.id}>
+                    <div className="card-content">
+                      <div className="task-header-badge">
+                        <span className={`priority-badge priority-${t.priority}`}>
+                          {priorityLabel[t.priority] || "Media"}
+                        </span>
+                        {agentMode && t.agent_score !== undefined && (
+                          <span className={`agent-score-badge ${t.is_recommended ? "recommended" : ""}`}>
+                            {t.is_recommended && <Star size={12} />}
+                            {t.agent_score}%
+                          </span>
+                        )}
+                      </div>
+
+                      <h3>{t.title}</h3>
+                      <p className="task-desc">{t.description?.slice(0, 100)}...</p>
+
+                      {agentMode && t.agent_breakdown && (
+                        <div className="agent-breakdown-mini">
+                          {t.agent_breakdown.map((line, i) => (
+                            <span key={i} className="breakdown-line">{line}</span>
+                          ))}
+                        </div>
+                      )}
+
+                      {t.required_skills_data && t.required_skills_data.length > 0 && (
+                        <div className="skills-mini-list">
+                          <Star size={14} className="star-icon" />
+                          {t.required_skills_data.map((skill) => (
+                            <span key={skill.id}>{skill.name}</span>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="card-bottom">
+                        <div className="meta">
+                          <span><MapPin size={14} /> {t.city || "Remoto"}</span>
+                          {t.scheduled_date && (
+                            <span><Calendar size={14} /> {new Date(t.scheduled_date).toLocaleDateString()}</span>
+                          )}
+                        </div>
+                        <div className="progress-bar-container">
+                          <div className="progress-info">
+                            <span className="progress-label">Progreso</span>
+                            <span className="progress-stats"><Users size={12} /> {t.current_volunteers} / {t.required_volunteers}</span>
+                          </div>
+                          <div className="progress-bar">
+                            <div className="progress" style={{ width: `${progress > 100 ? 100 : progress}%` }} />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="card-action-row">
+                        <button onClick={() => openDetail(t)} className="btn-detail-sm">
+                          <Eye size={14} /> Ver más
+                        </button>
+                        <button onClick={() => handleApply(t.id)} className="btn-secondary apply-btn">
+                          <Briefcase size={16} /> Postularme
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {sortedTasks.length === 0 && (
+              <div className="no-tasks-found glass-empty-state">
+                <AlertCircle size={48} className="empty-icon" />
+                <h3>No encontramos tareas</h3>
+                <p>Intenta ajustar tus filtros de búsqueda o vuelve más tarde.</p>
+                {(searchQuery !== "" || priorityFilter !== "all" || cityFilter !== "all") && (
+                  <button className="clear-filters-btn" onClick={() => { setSearchQuery(""); setPriorityFilter("all"); setCityFilter("all"); }}>
+                    Limpiar filtros
+                  </button>
+                )}
+              </div>
+            )}
+          </>
         )}
       </section>
 
@@ -203,13 +358,19 @@ function ExploreTasks() {
         <p>Conectando ayuda con quienes más lo necesitan</p>
       </footer>
 
-      {/* Toast Notification */}
       {toast && (
         <div className={`toast-notification ${toast.type}`}>
-          {toast.type === "success" ? <CheckCircle size={18} style={{ color: "var(--success)" }} /> : <AlertCircle size={18} style={{ color: "var(--secondary)" }} />}
+          {toast.type === "success" ? <CheckCircle size={18} className="toast-icon success" /> : <AlertCircle size={18} className="toast-icon error" />}
           <span>{toast.message}</span>
         </div>
       )}
+
+      <TaskDetailModal
+        isOpen={isDetailOpen}
+        onClose={() => setIsDetailOpen(false)}
+        task={selectedTask}
+        isAdminMode={false}
+      />
     </div>
   );
 }

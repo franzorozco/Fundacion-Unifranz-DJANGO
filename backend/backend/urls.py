@@ -7,6 +7,7 @@ from django.http import HttpResponse
 
 from core.views import DonacionViewSet, social_login_success
 from core.views import MyActivityView
+from core.views import ChatbotView
 
 from django.conf import settings
 from django.conf.urls.static import static
@@ -73,6 +74,11 @@ urlpatterns = [
     path(
         "api/my-activity/",
         MyActivityView.as_view()
+    ),
+
+    path(
+        "api/chatbot/",
+        ChatbotView.as_view()
     ),
 ]
  

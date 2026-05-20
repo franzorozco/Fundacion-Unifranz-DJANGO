@@ -18,8 +18,26 @@
 /* ================= LAYOUT ================= */
 .layout {
   display: flex;
-  background: var(--bg);
   min-height: 100vh;
+  background-color: var(--bg);
+}
+
+.pickup-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(245, 158, 11, 0.15);
+  color: #d97706;
+  padding: 4px 8px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.no-pickup-badge {
+  color: #94a3b8;
+  font-size: 0.85rem;
 }
 
 .users-container {

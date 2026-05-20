@@ -59,4 +59,8 @@ class DonationSerializer(serializers.ModelSerializer):
             "items",
             "images",
             "tracking",
+            "requires_pickup",
+            "pickup_address",
+            "pickup_lat",
+            "pickup_lng",
         ]

@@ -76,3 +76,25 @@ export const rejectTaskVolunteer = async (taskId, volunteerId) => {
         throw error;
     }
 };
+
+// Obtener tareas recomendadas por el agente (ordenadas por compatibilidad)
+export const recommendTasks = async () => {
+    try {
+        const response = await api.get("/tasks/recommend/");
+        return response.data;
+    } catch (error) {
+        console.error("Error al obtener recomendaciones:", error);
+        throw error;
+    }
+};
+
+// Obtener voluntarios recomendados para recoger una donación
+export const getPickupAssignments = async (donationId) => {
+    try {
+        const response = await api.get(`/tasks/pickup-assign/?donation_id=${donationId}`);
+        return response.data;
+    } catch (error) {
+        console.error("Error al obtener candidatos de recojo:", error);
+        throw error;
+    }
+};

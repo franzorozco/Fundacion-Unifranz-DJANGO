@@ -6,6 +6,7 @@ from rest_framework.generics import RetrieveAPIView
 
 from .models import Donation, DonationItem, DonationImage
 from campaigns.models import ActivityVolunteer
+from task.models import Task
 from .serializers import DonationSerializer
 
 from .services import (
@@ -46,7 +47,11 @@ def api_create_donation(request):
             destination_type=data.get("destination_type"),
             campaign_id=data.get("campaign_id"),
             money_amount=data.get("money_amount") or 0,
-            notes=data.get("notes") or ""
+            notes=data.get("notes") or "",
+            requires_pickup=data.get("requires_pickup") == "true",
+            pickup_address=data.get("pickup_address") or "",
+            pickup_lat=float(data.get("pickup_lat")) if data.get("pickup_lat") else None,
+            pickup_lng=float(data.get("pickup_lng")) if data.get("pickup_lng") else None
         )
 
         for item in items:
@@ -61,6 +66,24 @@ def api_create_donation(request):
             DonationImage.objects.create(
                 donation=donation,
                 image=file
+            )
+            
+        if donation.requires_pickup:
+            map_url = f"https://www.google.com/maps?q={donation.pickup_lat},{donation.pickup_lng}" if donation.pickup_lat and donation.pickup_lng else ""
+            desc = f"Recoger donación en la siguiente dirección: {donation.pickup_address}\n\n"
+            if map_url:
+                desc += f"Ver en mapa: {map_url}\n\n"
+            desc += f"Notas adicionales: {donation.notes}"
+
+            Task.objects.create(
+                title=f"Recoger donación de {donation.donor.username if donation.donor else 'Anónimo'}",
+                description=desc,
+                location=donation.pickup_address,
+                city="Cochabamba", # Default for now
+                required_volunteers=1,
+                priority="high",
+                donation=donation,
+                campaign_id=data.get("campaign_id")
             )
 
         return Response(DonationSerializer(donation).data)

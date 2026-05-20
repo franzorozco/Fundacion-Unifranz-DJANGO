@@ -393,3 +393,45 @@
 .drop-zone input {
   display: none;
 }
+
+/* =========================
+   🚚 RECOJO DE DONACIONES
+========================= */
+.pickup-section {
+  background: rgba(20, 184, 166, 0.05);
+  border: 1px solid rgba(20, 184, 166, 0.3);
+  padding: 16px;
+  border-radius: 12px;
+  margin: 20px 0;
+}
+
+.checkbox-label {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  color: var(--text) !important;
+  cursor: pointer;
+  margin: 0 !important;
+}
+
+.checkbox-label input[type="checkbox"] {
+  width: auto;
+  transform: scale(1.3);
+  cursor: pointer;
+}
+
+.pickup-address-container {
+  margin-top: 15px;
+  padding-top: 15px;
+  border-top: 1px dashed rgba(20, 184, 166, 0.4);
+}
+
+.pickup-address-container label {
+  color: var(--primary) !important;
+  font-weight: 600;
+}
+
+.pickup-address-container input {
+  border-color: rgba(20, 184, 166, 0.4);
+}

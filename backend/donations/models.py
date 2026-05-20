@@ -53,6 +53,11 @@ class Donation(models.Model):
 
     notes = models.TextField(blank=True, null=True)
 
+    requires_pickup = models.BooleanField(default=False)
+    pickup_address = models.CharField(max_length=255, blank=True, null=True)
+    pickup_lat = models.FloatField(blank=True, null=True)
+    pickup_lng = models.FloatField(blank=True, null=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

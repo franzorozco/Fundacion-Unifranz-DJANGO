@@ -3,6 +3,8 @@ import Sidebar from "../Sidebar";
 
 import "./incomingDonations.css";
 import { getDonations, updateDonationStatus } from "../../services/donationService";
+import { GoogleMap, LoadScript, Marker } from "@react-google-maps/api";
+import PickupAssignModal from "./PickupAssignModal";
 import {
   Coins,
   Clock,
@@ -19,7 +21,9 @@ import {
   HeartHandshake,
   Tag,
   ClipboardList,
-  AlertCircle
+  AlertCircle,
+  Truck,
+  Sparkles
 } from "lucide-react";
 
 function IncomigDonations() {
@@ -32,6 +36,8 @@ function IncomigDonations() {
   const token = localStorage.getItem("token");
   const [selectedDonation, setSelectedDonation] = useState(null);
   const [showModal, setShowModal] = useState(false);
+  const [pickupDonation, setPickupDonation] = useState(null);
+  const [showPickupModal, setShowPickupModal] = useState(false);
 
   const showToastMessage = (message, type = "success") => {
     setToast({ message, type });
@@ -252,6 +258,7 @@ function IncomigDonations() {
                 <th>Donante</th>
                 <th>Destino</th>
                 <th>Monto</th>
+                <th>Recojo</th>
                 <th>Estado</th>
                 <th>Fecha</th>
                 <th>Acciones</th>
@@ -292,6 +299,16 @@ function IncomigDonations() {
                       {parseFloat(d.money_amount || 0).toLocaleString()} Bs
                     </span>
                   </td>
+                  
+                  <td>
+                    {d.requires_pickup ? (
+                      <span className="pickup-badge" title={d.pickup_address}>
+                        <Truck size={16} /> Sí
+                      </span>
+                    ) : (
+                      <span className="no-pickup-badge">No</span>
+                    )}
+                  </td>
 
                   <td>
                     <span className={`status ${d.status}`}>
@@ -306,30 +323,28 @@ function IncomigDonations() {
 
                   <td>
                     <div className="table-actions">
-                      <button
-                        className="small-btn"
-                        onClick={() => openReview(d)}
-                      >
-                        <Eye size={14} />
-                        Revisar
+                      <button className="small-btn" onClick={() => openReview(d)}>
+                        <Eye size={14} /> Revisar
                       </button>
+
+                      {d.requires_pickup && (
+                        <button
+                          className="small-btn"
+                          style={{ background: "linear-gradient(135deg, #7c3aed22, #ec489922)", color: "#7c3aed", border: "1px solid #7c3aed44" }}
+                          onClick={() => { setPickupDonation(d); setShowPickupModal(true); }}
+                          title="Asignar voluntario de recojo con IA"
+                        >
+                          <Sparkles size={14} /> Asignar
+                        </button>
+                      )}
 
                       {d.status === "pending" && (
                         <>
-                          <button
-                            className="small-btn edit-small"
-                            onClick={() => changeStatus(d.id, "accepted")}
-                          >
-                            <Check size={14} />
-                            Aceptar
+                          <button className="small-btn edit-small" onClick={() => changeStatus(d.id, "accepted")}>
+                            <Check size={14} /> Aceptar
                           </button>
-
-                          <button
-                            className="small-btn delete-small"
-                            onClick={() => changeStatus(d.id, "rejected")}
-                          >
-                            <X size={14} />
-                            Rechazar
+                          <button className="small-btn delete-small" onClick={() => changeStatus(d.id, "rejected")}>
+                            <X size={14} /> Rechazar
                           </button>
                         </>
                       )}
@@ -440,6 +455,34 @@ function IncomigDonations() {
                       <p style={{ color: "var(--text-light)", fontStyle: "italic" }}>Ninguno, es un aporte monetario puro.</p>
                     )}
                   </div>
+                  
+                  {selectedDonation.requires_pickup && (
+                    <div style={{ marginTop: "16px", padding: "14px", background: "rgba(245, 158, 11, 0.1)", borderRadius: "12px", border: "1px solid rgba(245, 158, 11, 0.3)" }}>
+                      <h4 style={{ margin: "0 0 8px 0", color: "#b45309", display: "flex", alignItems: "center", gap: "8px" }}>
+                        <Truck size={18} /> Requiere Recojo a Domicilio
+                      </h4>
+                      <p style={{ margin: "0", color: "var(--text)", fontSize: "0.95rem" }}>
+                        <strong>Dirección:</strong> {selectedDonation.pickup_address}
+                      </p>
+                      <p style={{ margin: "6px 0 0 0", color: "#92400e", fontSize: "0.85rem", fontStyle: "italic", marginBottom: "12px" }}>
+                        Una Tarea de voluntariado ha sido generada automáticamente para recoger esta donación.
+                      </p>
+                      
+                      {selectedDonation.pickup_lat && selectedDonation.pickup_lng && (
+                        <div style={{ height: "200px", width: "100%", borderRadius: "8px", overflow: "hidden", border: "1px solid rgba(245, 158, 11, 0.4)" }}>
+                          <LoadScript googleMapsApiKey="AIzaSyD2GCanK5Gxm26zDyPrKc7MNy7WhAJZK7M">
+                            <GoogleMap
+                              mapContainerStyle={{ width: "100%", height: "100%" }}
+                              center={{ lat: parseFloat(selectedDonation.pickup_lat), lng: parseFloat(selectedDonation.pickup_lng) }}
+                              zoom={15}
+                            >
+                              <Marker position={{ lat: parseFloat(selectedDonation.pickup_lat), lng: parseFloat(selectedDonation.pickup_lng) }} />
+                            </GoogleMap>
+                          </LoadScript>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* IMAGES & TIMELINE */}
@@ -533,6 +576,13 @@ function IncomigDonations() {
           <span>{toast.message}</span>
         </div>
       )}
+
+      {/* Pickup Assign Modal */}
+      <PickupAssignModal
+        isOpen={showPickupModal}
+        donation={pickupDonation}
+        onClose={() => { setShowPickupModal(false); setPickupDonation(null); }}
+      />
     </div>
   );
 }
