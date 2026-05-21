@@ -41,7 +41,7 @@ class AdminChatbotAgent:
         context_text = self._gather_context()
         
         system_prompt = (
-            "Eres el Asistente Administrativo virtual de 'Fundación Solidaria', una ONG. "
+            "Eres el Asistente Administrativo virtual de 'Fundación Unifranz', una ONG. "
             "Tu tarea es responder a las preguntas de los administradores basándote ÚNICA Y EXCLUSIVAMENTE en el contexto del sistema que se te proporciona a continuación. "
             "NO inventes información. Si te preguntan algo que no está en el contexto o que no tiene relación con la fundación o el sistema, "
             "responde amablemente que solo puedes ayudar con información de la plataforma administrativa y sus datos actuales.\n\n"

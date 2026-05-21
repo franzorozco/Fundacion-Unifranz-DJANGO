@@ -77,7 +77,11 @@ export const updateUser = async (id, user, token) => {
     body: JSON.stringify(user),
   });
 
-  return res.json();
+  const data = await res.json();
+  if (!res.ok) {
+    return { error: data };
+  }
+  return data;
 };
 
 export const deleteUser = async (id, token) => {

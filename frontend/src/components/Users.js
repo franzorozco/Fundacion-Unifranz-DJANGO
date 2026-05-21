@@ -378,7 +378,22 @@ function Users() {
 
     if (response.error || response.detail) {
       console.error(response);
-      alert("Error al guardar usuario");
+      let errorMsg = "Error al guardar usuario";
+      
+      const errData = response.error || response.detail;
+      if (typeof errData === "object") {
+        const firstKey = Object.keys(errData)[0];
+        const firstError = errData[firstKey];
+        if (Array.isArray(firstError)) {
+          errorMsg = `${firstKey}: ${firstError[0]}`;
+        } else {
+          errorMsg = `${firstKey}: ${firstError}`;
+        }
+      } else if (typeof errData === "string") {
+        errorMsg = errData;
+      }
+
+      alert(`No se pudo completar la acción:\n\n${errorMsg}`);
       return;
     }
 
