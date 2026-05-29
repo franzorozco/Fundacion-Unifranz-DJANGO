@@ -7,7 +7,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = 'django-insecure-...'
 DEBUG = True
 
-ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
+ALLOWED_HOSTS = ["*"]
 
 
 # --------------------
@@ -60,6 +60,7 @@ INSTALLED_APPS = [
     'donations',
     'volunteer',
     'task',
+    'aid_requests',
 ]
  
 
@@ -165,7 +166,7 @@ CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SECURE = False
 
 CSRF_TRUSTED_ORIGINS = [
-    "http://localhost:3000",
+    os.environ.get("FRONTEND_URL", "http://localhost:3000"),
 ]
  
 

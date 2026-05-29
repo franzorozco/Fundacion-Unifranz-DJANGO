@@ -19,6 +19,8 @@ import Skills from "../components/Skills";
 import Profile from "../pages/Profile/Profile";
 import MyActivity from "../pages/Profile/MyActivity";
 import Volunteers from "../pages/volunteers/Volunteers";
+import RequestHelp from "../pages/help_requests/RequestHelp";
+import HelpRequestsVerification from "../pages/coordinator/HelpRequestsVerification";
 
 import CampaignPage from "../components/campañas/CampaignPage";
 import ExploreCampaigns from "../pages/campaigns/ExploreCampaigns";
@@ -31,6 +33,9 @@ import VolunteerInterviews from "../components/RequestsVolunteers/VolunteerInter
 import Tasks from "../components/Tasks/TasksPage";
 import ExploreTasks from "../pages/tasks/ExploreTasks";
 import MyActiveTasks from "../pages/tasks/MyActiveTasks";
+import AttendancePage from "../pages/attendance/AttendancePage";
+import CompletionPage from "../pages/attendance/CompletionPage";
+import CoordinatorDashboard from "../pages/coordinator/CoordinatorDashboard";
 
 function AnimatedRoutes({ token }) {
   const location = useLocation();
@@ -53,6 +58,7 @@ function AnimatedRoutes({ token }) {
         <Route path="/profile" element={<Profile />} />
         <Route path="/skills" element={<Skills />} />
         <Route path="/volunteers" element={<Volunteers />} />
+        <Route path="/request-help" element={<RequestHelp />} />
         <Route path="/explore-campaigns" element={<ExploreCampaigns />} />
         <Route path="/explore-tasks" element={<ExploreTasks />} />
         <Route path="/campaigns" element={<CampaignPage />} />
@@ -63,6 +69,11 @@ function AnimatedRoutes({ token }) {
         <Route path="/volunteer-interviews" element={<VolunteerInterviews />} />
         <Route path="/Tasks" element={<Tasks />} />
         <Route path="/my-active-tasks" element={<MyActiveTasks />} />
+        <Route path="/attend/:token" element={<AttendancePage />} />
+        <Route path="/complete/:token" element={<CompletionPage />} />
+        <Route path="/supervisor/verifications" element={<Navigate to="/profile?tab=verifications" />} />
+        <Route path="/coordinator/help-requests" element={<HelpRequestsVerification />} />
+        <Route path="/coordinator" element={<CoordinatorDashboard />} />
         <Route
           path="/solicitudes"
           element={
@@ -115,9 +126,19 @@ function AnimatedRoutes({ token }) {
           path="/dashboard"
           element={
             token ? (
-              <PageTransition>
-                <Dashboard />
-              </PageTransition>
+              (() => {
+                try {
+                  const perms = JSON.parse(localStorage.getItem("userPermissions") || "[]");
+                  if (perms.includes("view_admin_dashboard")) {
+                    return (
+                      <PageTransition>
+                        <Dashboard />
+                      </PageTransition>
+                    );
+                  }
+                } catch (e) {}
+                return <Navigate to="/profile" />;
+              })()
             ) : (
               <Navigate to="/login" />
             )

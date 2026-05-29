@@ -17,10 +17,4 @@ class IsAdminOrCoordinator(
         if request.user.is_superuser:
             return True
 
-        if not request.user.role:
-            return False
-
-        return request.user.role.name in [
-            "Admin",
-            "Coordinador"
-        ]
+        return request.user.has_perm("manage_tasks")

@@ -10,6 +10,7 @@ import {
   Brain,
   ClipboardList,
   HandCoins,
+  HandHelping,
 } from "lucide-react";
 
 import "./Sidebar.css";
@@ -23,17 +24,167 @@ function Sidebar() {
 
 
 
-const menu = [
-  { name: "Dashboard", icon: LayoutDashboard, path: "/dashboard" },
-  { name: "Usuarios", icon: HeartHandshake, path: "/users" },
-  { name: "Roles", icon: Users, path: "/roles" },
-  { name: "Habilidades", icon: Brain, path: "/skills" },
-  { name: "Campañas", icon: Megaphone, path: "/campaigns" },
-  { name: "Postulantes a actividades", icon: ClipboardList, path: "/solicitudes" },
-  { name: "Donaciones entrantes", icon: HandCoins, path: "/Donation-Incoming" },
-  { name: "Solicitudes voluntarios", icon: Users, path: "/volunteer-requests" },
-  { name: "Tareas", icon: ClipboardList, path: "/tasks" }
-];
+  let permissions = [];
+  try {
+    permissions = JSON.parse(localStorage.getItem("userPermissions") || "[]");
+  } catch (e) {
+    permissions = [];
+  }
+
+  const hasDashboard = permissions.includes("view_admin_dashboard");
+  const hasUsers = permissions.includes("manage_users");
+  const hasRoles = permissions.includes("manage_roles");
+  const hasSkills = permissions.includes("manage_skills");
+  const hasCampaigns = permissions.includes("manage_campaigns");
+  const hasSolicitudes = permissions.includes("manage_solicitudes");
+  const hasVolunteers = permissions.includes("manage_volunteers");
+  const hasHelpRequests = permissions.includes("manage_help_requests");
+  const hasDonations = permissions.includes("manage_donations");
+  const hasTasks = permissions.includes("manage_tasks");
+  const hasActivities = permissions.includes("manage_activities");
+
+  let menuSections = [];
+
+  if (hasDashboard || hasActivities) {
+    // Admin / Coordinator sections
+    const principalItems = [];
+    if (hasDashboard) {
+      principalItems.push({
+        name: "Dashboard",
+        icon: LayoutDashboard,
+        path: "/dashboard",
+      });
+    }
+    if (hasActivities) {
+      principalItems.push({
+        name: "Panel Coordinador",
+        icon: ClipboardList,
+        path: "/coordinator",
+      });
+    }
+    if (principalItems.length > 0) {
+      menuSections.push({
+        section: "Principal",
+        items: principalItems,
+      });
+    }
+
+    const userMgmtItems = [];
+    if (hasUsers) {
+      userMgmtItems.push({
+        name: "Usuarios",
+        icon: HeartHandshake,
+        path: "/users",
+      });
+    }
+    if (hasRoles) {
+      userMgmtItems.push({
+        name: "Roles",
+        icon: Users,
+        path: "/roles",
+      });
+    }
+    if (hasSkills) {
+      userMgmtItems.push({
+        name: "Habilidades",
+        icon: Brain,
+        path: "/skills",
+      });
+    }
+    if (userMgmtItems.length > 0) {
+      menuSections.push({
+        section: "Gestión de Usuarios",
+        items: userMgmtItems,
+      });
+    }
+
+    const campItems = [];
+    if (hasCampaigns) {
+      campItems.push({
+        name: "Campañas",
+        icon: Megaphone,
+        path: "/campaigns",
+      });
+    }
+    if (hasSolicitudes) {
+      campItems.push({
+        name: "Postulantes a actividades",
+        icon: ClipboardList,
+        path: "/solicitudes",
+      });
+    }
+    if (hasVolunteers) {
+      campItems.push({
+        name: "Solicitudes voluntarios",
+        icon: Users,
+        path: "/volunteer-requests",
+      });
+    }
+    if (hasHelpRequests) {
+      campItems.push({
+        name: "Solicitudes de Ayuda",
+        icon: HandHelping,
+        path: "/coordinator/help-requests",
+      });
+    }
+    if (hasDonations) {
+      campItems.push({
+        name: "Donaciones entrantes",
+        icon: HandCoins,
+        path: "/Donation-Incoming",
+      });
+    }
+    if (campItems.length > 0) {
+      menuSections.push({
+        section: "Campañas y Voluntariado",
+        items: campItems,
+      });
+    }
+
+    const opsItems = [];
+    if (hasTasks) {
+      opsItems.push({
+        name: "Tareas",
+        icon: ClipboardList,
+        path: "/tasks",
+      });
+    }
+    if (opsItems.length > 0) {
+      menuSections.push({
+        section: "Operaciones",
+        items: opsItems,
+      });
+    }
+  } else {
+    // Normal volunteer / supervisor sections
+    menuSections = [
+      {
+        section: "Campañas",
+        items: [
+          {
+            name: "Explorar Campañas",
+            icon: Megaphone,
+            path: "/explore-campaigns",
+          },
+        ],
+      },
+      {
+        section: "Mi Actividad",
+        items: [
+          {
+            name: "Mis Tareas Activas",
+            icon: ClipboardList,
+            path: "/my-active-tasks",
+          },
+          {
+            name: "Mi Actividad",
+            icon: HeartHandshake,
+            path: "/my-activity",
+          },
+        ],
+      },
+    ];
+  }
 
   const logout = () => {
     if (!window.confirm("¿Cerrar sesión?")) return;
@@ -77,24 +228,35 @@ const menu = [
         </div>
 
         <nav className="sidebar-menu">
-          {menu.map((item) => {
-            const Icon = item.icon;
-            const active = location.pathname === item.path;
-
-            return (
-              <div
-                key={item.name}
-                className={`menu-item ${active ? "active" : ""}`}
-                onClick={() => {
-                  navigate(item.path);
-                  setOpen(false);
-                }}
-              >
-                <Icon size={20} />
-                <span>{item.name}</span>
+          {menuSections.map((section) => (
+            <div key={section.section} className="menu-section">
+              <div className="menu-section-title">
+                {section.section}
               </div>
-            );
-          })}
+
+              {section.items.map((item) => {
+                const Icon = item.icon;
+                const active =
+                  location.pathname === item.path;
+
+                return (
+                  <div
+                    key={item.name}
+                    className={`menu-item ${
+                      active ? "active" : ""
+                    }`}
+                    onClick={() => {
+                      navigate(item.path);
+                      setOpen(false);
+                    }}
+                  >
+                    <Icon size={20} />
+                    <span>{item.name}</span>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className="sidebar-footer">

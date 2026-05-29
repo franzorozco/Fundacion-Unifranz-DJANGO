@@ -49,6 +49,11 @@ class CampaignService:
         data.pop("campaign", None)
         skills = data.pop("skills", [])
         location_data = data.pop("location", None)
+        
+        # FIX: Evitar ValueError si el frontend manda un ID entero para responsable
+        responsable = data.pop("responsable", None)
+        if responsable is not None:
+            data["responsable_id"] = responsable
 
         activity = CampaignActivity.objects.create(
             campaign=campaign,

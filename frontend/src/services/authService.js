@@ -1,6 +1,8 @@
+import { API_URL } from "./api";
+
 export const loginUser = async (email, password) => {
   try {
-    const response = await fetch("http://127.0.0.1:8000/api/token/", {
+    const response = await fetch(`${API_URL}/api/token/`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
@@ -13,9 +15,21 @@ export const loginUser = async (email, password) => {
   }
 };
 
+export const getCurrentUser = async (token) => {
+  try {
+    const res = await fetch(`${API_URL}/api/users/me/`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (err) {
+    return null;
+  }
+};
+
 export const registerUser = async ({ username, email, password }) => {
   try {
-    const response = await fetch("http://127.0.0.1:8000/api/users/", {
+    const response = await fetch(`${API_URL}/api/users/`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username, email, password }),
@@ -35,7 +49,7 @@ export const registerUser = async ({ username, email, password }) => {
 };
 
 
-const API = "http://127.0.0.1:8000/api/users/";
+const API = `${API_URL}/api/users/`;
 
 export const getUsers = async (token) => {
   const res = await fetch(API, {
@@ -68,7 +82,7 @@ export const createUser = async (user, token) => {
 };
 
 export const updateUser = async (id, user, token) => {
-  const res = await fetch(`http://127.0.0.1:8000/api/users/${id}/`, {
+  const res = await fetch(`${API_URL}/api/users/${id}/`, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",

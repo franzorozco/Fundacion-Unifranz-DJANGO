@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Rocket, LayoutDashboard, Heart, Users, Star, ArrowRight, ChevronDown, Globe, Shield, Zap } from "lucide-react";
+import { Rocket, LayoutDashboard, Heart, Users, Star, ArrowRight, ChevronDown, Globe, Shield, Zap, HandHelping } from "lucide-react";
 import "./home.css";
 import Navbar from "../components/Navbar";
 import { motion, AnimatePresence } from "framer-motion";
@@ -194,6 +194,10 @@ function Home() {
               Cómo funciona
               <ChevronDown size={16} />
             </a>
+            <Link to="/request-help" className="btn-outline-help">
+              <HandHelping size={18} />
+              Solicitar Ayuda
+            </Link>
           </motion.div>
 
           {/* Mini stats */}
@@ -422,6 +426,10 @@ function Home() {
             <Link to="/explore-campaigns" className="btn-outline-lg">
               Ver campañas
               <ArrowRight size={18} />
+            </Link>
+            <Link to="/request-help" className="btn-secondary-lg" style={{ background: '#0d9488', color: 'white', border: 'none' }}>
+              <HandHelping size={20} />
+              Solicitar Ayuda
             </Link>
           </div>
         </motion.div>

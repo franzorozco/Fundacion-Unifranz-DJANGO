@@ -27,8 +27,11 @@ class DonacionViewSet(viewsets.ModelViewSet):
 
 
 # 🔹 REDIRECCIÓN AL FRONT
+import os
+
 def redirect_to_frontend(request):
-    return redirect("http://localhost:3000/social-success/")
+    frontend_url = os.environ.get("FRONTEND_URL", "http://localhost:3000")
+    return redirect(f"{frontend_url}/social-success/")
 
 
 # 🔹 LOGIN SOCIAL (JWT)
@@ -85,7 +88,10 @@ class MyActivityView(APIView):
                     "activity": a.activity.title,
                     "campaign": a.activity.campaign.title,
                     "status": a.status,
-                    "applied_at": a.applied_at
+                    "applied_at": a.applied_at,
+                    "arrived_at": a.arrived_at,
+                    "completed_at": a.completed_at,
+                    "hours_contributed": a.hours_contributed
                 }
                 for a in activities
             ],

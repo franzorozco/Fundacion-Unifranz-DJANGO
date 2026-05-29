@@ -1,17 +1,25 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { LogIn, LayoutDashboard, Menu, X } from "lucide-react";
-import { User } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { LogIn, LayoutDashboard, Menu, X, User } from "lucide-react";
 import "./navbar.css";
 
 function Navbar() {
   const [isLogged, setIsLogged] = useState(false);
+  const [userRole, setUserRole] = useState("");
+  const [userPermissions, setUserPermissions] = useState([]);
   const [menuOpen, setMenuOpen] = useState(false);
+  const location = useLocation();
 
   useEffect(() => {
     const checkAuth = () => {
       const token = localStorage.getItem("token");
       setIsLogged(!!token);
+      setUserRole(localStorage.getItem("userRole") || "");
+      try {
+        setUserPermissions(JSON.parse(localStorage.getItem("userPermissions") || "[]"));
+      } catch (e) {
+        setUserPermissions([]);
+      }
     };
 
     checkAuth();
@@ -22,6 +30,34 @@ function Navbar() {
     };
   }, []);
 
+  // Close menu when route changes
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location]);
+
+  const renderAuthButtons = () => {
+    if (isLogged) {
+      return (
+        <>
+          <Link to="/profile" className="profile-btn">
+            <User size={18} />
+            Mi perfil
+          </Link>
+          <Link to="/dashboard" className="dashboard-btn">
+            <LayoutDashboard size={18} />
+            Panel
+          </Link>
+        </>
+      );
+    }
+    return (
+      <Link to="/login" className="login-btn">
+        <LogIn size={18} />
+        Iniciar sesión
+      </Link>
+    );
+  };
+
   return (
     <nav className="navbar">
       <Link to="/" className="logo">
@@ -29,35 +65,21 @@ function Navbar() {
       </Link>
 
       <div className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)}>
-        {menuOpen ? <X /> : <Menu />}
+        {menuOpen ? <X size={24} /> : <Menu size={24} />}
       </div>
 
       <ul className={`menu ${menuOpen ? "active" : ""}`}>
-        <li><a href="/">Inicio</a></li>
-        <li><a href="/explore-campaigns">Campañas</a></li>
+        <li><Link to="/">Inicio</Link></li>
+        <li><Link to="/explore-campaigns">Campañas</Link></li>
+        <li><Link to="/explore-tasks">¿Como Ayudo?</Link></li>
         <li><a href="#contacto">Contacto</a></li>
-        <li><a href="/explore-tasks">¿Como Ayudo?</a></li>
+        <li className="mobile-auth">
+          {renderAuthButtons()}
+        </li>
       </ul>
 
-      <div className="auth-buttons">
-        {isLogged ? (
-          <>
-            <Link to="/profile" className="profile-btn">
-              <User size={18} />
-              Mi perfil
-            </Link>
-
-            <Link to="/dashboard" className="dashboard-btn">
-              <LayoutDashboard size={18} />
-              Panel
-            </Link>
-          </>
-        ) : (
-          <Link to="/login" className="login-btn">
-            <LogIn size={18} />
-            Iniciar sesión
-          </Link>
-        )}
+      <div className="auth-buttons desktop-auth">
+        {renderAuthButtons()}
       </div>
     </nav>
   );

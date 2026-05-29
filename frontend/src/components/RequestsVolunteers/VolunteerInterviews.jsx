@@ -37,6 +37,8 @@ import Sidebar from "../Sidebar";
 import "./VolunteerInterviews.css";
 import "../Users.css"; // Heredamos los estilos premium
 import api from "../../services/api";
+import LocationPicker from "../LocationPicker";
+
 
 function VolunteerInterviews() {
 
@@ -81,7 +83,9 @@ function VolunteerInterviews() {
       max_distance_km: "",
       experience_level: 1,
       is_available: true,
-      skills: []
+      skills: [],
+      lat: "",
+      lng: ""
     });
     
   const [selectedInterviewId, setSelectedInterviewId] =
@@ -304,6 +308,12 @@ function VolunteerInterviews() {
         is_available:
           existingProfile?.is_available ?? true,
 
+        lat:
+          existingProfile?.lat || "",
+
+        lng:
+          existingProfile?.lng || "",
+
         skills:
           selectedApplication?.skills?.map(
             (s) => ({
@@ -435,7 +445,10 @@ function VolunteerInterviews() {
                 ),
 
               is_available:
-                profileForm.is_available
+                profileForm.is_available,
+              
+              lat: profileForm.lat,
+              lng: profileForm.lng
             }
           }
         );
@@ -952,6 +965,43 @@ function VolunteerInterviews() {
                       type="text"
                       name="direccion"
                       value={profileForm.direccion}
+                      onChange={handleProfileChange}
+                    />
+                  </div>
+
+                  <div className="modal-card" style={{ gridColumn: "1 / -1" }}>
+                    <strong>Ubicación (Mapa)</strong>
+                    <LocationPicker 
+                      lat={profileForm.lat} 
+                      lng={profileForm.lng} 
+                      onChange={(location) => {
+                        setProfileForm(prev => ({
+                          ...prev,
+                          lat: location.lat,
+                          lng: location.lng,
+                          ...(location.ciudad && { ciudad: location.ciudad }),
+                          ...(location.direccion && { direccion: location.direccion })
+                        }));
+                      }} 
+                    />
+                  </div>
+
+                  <div className="modal-card">
+                    <strong>Latitud</strong>
+                    <input
+                      type="text"
+                      name="lat"
+                      value={profileForm.lat || ""}
+                      onChange={handleProfileChange}
+                    />
+                  </div>
+
+                  <div className="modal-card">
+                    <strong>Longitud</strong>
+                    <input
+                      type="text"
+                      name="lng"
+                      value={profileForm.lng || ""}
                       onChange={handleProfileChange}
                     />
                   </div>

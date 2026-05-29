@@ -1,18 +1,37 @@
+/* ═══════════════════════════════════════════════════════
+   NAVBAR Styles - Premium Design
+   ═══════════════════════════════════════════════════════ */
+
 .navbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 18px 70px;
-  background: white;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.05);
-  position: sticky;
+  padding: 0 70px;
+  height: 80px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+  position: fixed;
   top: 0;
+  left: 0;
+  right: 0;
   z-index: 1000;
+  transition: all 0.3s ease;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
 }
 
 .logo img {
-  height: 45px;
-  transition: 0.25s ease;
+  height: 48px;
+  width: auto;
+  object-fit: contain;
+  transition: transform 0.3s ease;
 }
 
 .logo img:hover {
@@ -23,17 +42,28 @@
   display: flex;
   list-style: none;
   gap: 35px;
+  margin: 0;
+  padding: 0;
+  align-items: center;
+}
+
+.menu li {
+  display: flex;
+  align-items: center;
 }
 
 .menu a {
   text-decoration: none;
-  color: var(--text-light);
+  color: var(--text-light, #64748b);
   font-weight: 600;
+  font-size: 0.95rem;
   position: relative;
+  transition: color 0.25s ease;
+  padding: 8px 0;
 }
 
 .menu a:hover {
-  color: var(--primary);
+  color: var(--primary, #3baad8);
 }
 
 .menu a::after {
@@ -41,70 +71,151 @@
   position: absolute;
   width: 0%;
   height: 2px;
-  bottom: -6px;
-  left: 0;
-  background: var(--secondary);
-  transition: 0.25s;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--primary, #3baad8);
+  transition: width 0.25s ease;
 }
 
 .menu a:hover::after {
   width: 100%;
 }
 
+/* Auth Buttons container */
 .auth-buttons {
   display: flex;
-  gap: 14px;
+  gap: 12px;
+  align-items: center;
 }
 
-.login-btn {
-  color: var(--primary);
-  padding: 8px 14px;
-  border-radius: var(--radius);
+/* Common style for auth buttons to ensure consistency */
+.navbar .profile-btn, 
+.navbar .dashboard-btn, 
+.navbar .login-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  height: 42px !important;
+  padding: 0 20px !important;
+  border-radius: 12px !important;
+  font-size: 0.92rem !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  box-sizing: border-box !important;
+  cursor: pointer !important;
 }
 
-.login-btn:hover {
-  color: var(--secondary);
-  background: rgba(0,0,0,0.03);
+/* Mi perfil button */
+.navbar .profile-btn {
+  background: var(--primary, #3baad8) !important;
+  color: white !important;
+  border: 1.5px solid transparent !important;
+  box-shadow: 0 4px 12px rgba(59, 170, 216, 0.2) !important;
 }
 
-.dashboard-btn {
-  padding: 10px 18px;
-  border-radius: var(--radius);
-  background: linear-gradient(135deg, var(--primary), var(--secondary));
-  color: white;
+.navbar .profile-btn:hover {
+  background: var(--primary-dark, #2f96bf) !important;
+  transform: translateY(-2px) !important;
+  box-shadow: 0 6px 20px rgba(59, 170, 216, 0.3) !important;
 }
 
+.navbar .profile-btn:active {
+  transform: translateY(0) !important;
+}
+
+/* Panel button */
+.navbar .dashboard-btn {
+  background: linear-gradient(135deg, var(--primary, #3baad8), var(--secondary, #ec3a8c)) !important;
+  color: white !important;
+  border: none !important;
+  box-shadow: 0 4px 12px rgba(236, 58, 140, 0.2) !important;
+}
+
+.navbar .dashboard-btn:hover {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 6px 20px rgba(236, 58, 140, 0.3) !important;
+}
+
+.navbar .dashboard-btn:active {
+  transform: translateY(0) !important;
+}
+
+/* Login button */
+.navbar .login-btn {
+  color: var(--primary, #3baad8) !important;
+  background: transparent !important;
+  border: 1.5px solid var(--primary, #3baad8) !important;
+}
+
+.navbar .login-btn:hover {
+  background: var(--primary, #3baad8) !important;
+  color: white !important;
+  box-shadow: 0 4px 12px rgba(59, 170, 216, 0.2) !important;
+  transform: translateY(-2px) !important;
+}
+
+.navbar .login-btn:active {
+  transform: translateY(0) !important;
+}
+
+/* Menu Toggle Button (Mobile) */
 .menu-toggle {
   display: none;
   cursor: pointer;
+  color: var(--text, #333333);
+  transition: color 0.2s ease;
 }
 
-/* RESPONSIVE */
+.menu-toggle:hover {
+  color: var(--primary, #3baad8);
+}
+
+.menu .mobile-auth {
+  display: none;
+}
+
+/* RESPONSIVE DESIGN */
 @media (max-width: 900px) {
   .navbar {
-    padding: 15px 20px;
+    padding: 0 24px;
+    height: 70px;
+  }
+
+  .logo img {
+    height: 40px;
   }
 
   .menu-toggle {
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     z-index: 1100;
   }
 
   .menu {
-    position: absolute;
+    position: fixed;
     top: 70px;
     left: 0;
     width: 100%;
-    background: white;
+    height: calc(100vh - 70px);
+    background: rgba(255, 255, 255, 0.98);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     flex-direction: column;
+    justify-content: flex-start;
     align-items: center;
-    gap: 20px;
-    padding: 20px 0;
+    gap: 25px;
+    padding: 40px 24px;
+    border-top: 1px solid rgba(0, 0, 0, 0.05);
+    box-shadow: 0 15px 30px rgba(0, 0, 0, 0.05);
 
     opacity: 0;
     pointer-events: none;
-    transform: translateY(-10px);
-    transition: 0.3s;
+    transform: translateY(-15px);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   .menu.active {
@@ -113,23 +224,31 @@
     transform: translateY(0);
   }
 
-  .auth-buttons {
+  .menu a {
+    font-size: 1.15rem;
+    padding: 10px 0;
+  }
+
+  .desktop-auth {
     display: none;
   }
-}
 
-.profile-btn {
-  background: var(--primary);
-  color: white;
-  padding: 8px 14px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  text-decoration: none;
-  transition: 0.2s;
-}
+  .menu .mobile-auth {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-width: 280px;
+    margin-top: 20px;
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+    padding-top: 25px;
+  }
 
-.profile-btn:hover {
-  background: var(--primary-dark);
+  .navbar .mobile-auth .profile-btn,
+  .navbar .mobile-auth .dashboard-btn,
+  .navbar .mobile-auth .login-btn {
+    width: 100% !important;
+    height: 46px !important;
+    font-size: 1rem !important;
+  }
 }

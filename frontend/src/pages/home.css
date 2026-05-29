@@ -168,6 +168,28 @@ section, footer, nav {
   transform: translateY(-2px);
 }
 
+.btn-outline-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  color: #14b8a6;
+  padding: 14px 24px;
+  border-radius: 14px;
+  font-weight: 600;
+  font-size: 0.97rem;
+  text-decoration: none;
+  border: 1.5px solid #14b8a6;
+  transition: all 0.22s;
+}
+
+.btn-outline-help:hover {
+  background: #14b8a6;
+  color: white;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(20, 184, 166, 0.25);
+}
+
 /* Mini stats */
 .hero-stats {
   display: flex;

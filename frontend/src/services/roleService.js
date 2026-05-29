@@ -1,5 +1,6 @@
-// services/roleService.js
-const API_ROLES = "http://127.0.0.1:8000/api/roles/";
+import { API_URL } from "./api";
+
+const API_ROLES = `${API_URL}/api/roles/`;
 
 export const getRoles = async (token) => {
   const res = await fetch(API_ROLES, {
@@ -35,4 +36,12 @@ export const deleteRole = async (id, token) => {
     method: "DELETE",
     headers: { Authorization: `Bearer ${token}` },
   });
+};
+
+export const getPermissions = async (token) => {
+  const res = await fetch(`${API_URL}/api/permissions/`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = await res.json();
+  return data.results || data;
 };

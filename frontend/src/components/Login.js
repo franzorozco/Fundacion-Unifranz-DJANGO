@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { loginUser, registerUser } from "../services/authService";
+import { loginUser, registerUser, getCurrentUser } from "../services/authService";
+import { API_URL } from "../services/api";
 import "./Login.css";
 import {
   ArrowLeft,
@@ -49,7 +50,7 @@ function Login() {
 
   // ─── SOCIAL LOGIN ──────────────────────────────────────
   const handleSocialLogin = (provider) => {
-    window.location.href = `http://127.0.0.1:8000/accounts/${provider}/login/?process=login`;
+    window.location.href = `${API_URL}/accounts/${provider}/login/?process=login`;
   };
 
   // ─── TOGGLE ────────────────────────────────────────────
@@ -75,13 +76,32 @@ function Login() {
 
     setLoading(true);
     const data = await loginUser(loginEmail, loginPassword);
-    setLoading(false);
 
     if (data.access) {
       localStorage.setItem("token", data.access);
+      
+      // Fetch user data right after login to store role and permissions
+      const userMe = await getCurrentUser(data.access);
+      if (userMe) {
+        localStorage.setItem("userRole", userMe.role?.name || "");
+        localStorage.setItem("userPermissions", JSON.stringify(userMe.permissions || []));
+      } else {
+        localStorage.setItem("userRole", "");
+        localStorage.setItem("userPermissions", "[]"); // Fallback
+      }
+
+      setLoading(false);
       window.dispatchEvent(new Event("storage"));
-      navigate("/dashboard");
+      
+      // Route based on permissions
+      const userPermissions = userMe?.permissions || [];
+      if (userPermissions.includes("view_admin_dashboard")) {
+        navigate("/dashboard");
+      } else {
+        navigate("/profile");
+      }
     } else {
+      setLoading(false);
       setServerError(data.error || "Credenciales incorrectas");
     }
   };

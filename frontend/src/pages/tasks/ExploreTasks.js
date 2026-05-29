@@ -12,38 +12,71 @@ import {
   Loader2,
   Eye,
   Sparkles,
-  SlidersHorizontal
+  SlidersHorizontal,
+  Lock,
+  Info,
+  Clock,
+  ThumbsUp,
+  Target,
+  X
 } from "lucide-react";
 import Navbar from "../../components/Navbar";
 import InteractiveBackground from "../../components/InteractiveBackground";
 import { getTasks, applyTask, recommendTasks } from "../../services/TaskService";
+import { getCurrentUser } from "../../services/authService";
 import TaskDetailModal from "../../components/Tasks/TaskDetailModal";
 import "./ExploreTasks.css";
 
 function ExploreTasks() {
-  const [tasks, setTasks]           = useState([]);
-  const [toast, setToast]           = useState(null);
-  const [isLoading, setIsLoading]   = useState(true);
+  const [tasks, setTasks] = useState([]);
+  const [toast, setToast] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [selectedTask, setSelectedTask] = useState(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
 
+  // User Profile & Skills comparison
+  const [userProfile, setUserProfile] = useState(null);
+
   // Agent mode
-  const [agentMode, setAgentMode]     = useState(false);  // true = showing AI recommendations
+  const [agentMode, setAgentMode] = useState(false); // true = showing AI recommendations
   const [agentLoading, setAgentLoading] = useState(false);
+  const [scanning, setScanning] = useState(false); // simulated scan animation
 
   // Filters
-  const [searchQuery, setSearchQuery]     = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("all");
-  const [cityFilter, setCityFilter]         = useState("all");
-  const [sortBy, setSortBy]                 = useState("default"); // default | score | date | volunteers
+  const [cityFilter, setCityFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("default"); // default | score | date | volunteers
+
+  const token = localStorage.getItem("token");
+  let permissions = [];
+  try {
+    permissions = JSON.parse(localStorage.getItem("userPermissions") || "[]");
+  } catch (e) {
+    permissions = [];
+  }
+  const canApplyTasks = permissions.includes("apply_tasks");
 
   useEffect(() => {
     loadTasks();
+    loadUserProfile();
   }, []);
 
   const showToastMessage = (message, type = "success") => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 4000);
+  };
+
+  const loadUserProfile = async () => {
+    if (!token) return;
+    try {
+      const data = await getCurrentUser(token);
+      if (data) {
+        setUserProfile(data);
+      }
+    } catch (error) {
+      console.error("Error al cargar perfil de usuario:", error);
+    }
   };
 
   const loadTasks = async () => {
@@ -64,36 +97,44 @@ function ExploreTasks() {
   };
 
   const handleRecommend = async () => {
-    const token = localStorage.getItem("token");
     if (!token) {
       showToastMessage("Debes iniciar sesión para obtener recomendaciones personalizadas", "error");
       return;
     }
+    setScanning(true);
     setAgentLoading(true);
-    try {
-      const data = await recommendTasks();
-      setTasks(data);
-      setAgentMode(true);
-      showToastMessage("🤖 ¡Tareas ordenadas por compatibilidad con tu perfil!", "success");
-    } catch (err) {
-      showToastMessage("Error al obtener recomendaciones. Verifica que hayas iniciado sesión.", "error");
-    } finally {
-      setAgentLoading(false);
-    }
+    
+    // Simulate smart profile scan animation for 1.2s for visual feedback
+    setTimeout(async () => {
+      try {
+        const data = await recommendTasks();
+        setTasks(data);
+        setAgentMode(true);
+        showToastMessage("🤖 ¡Tareas ordenadas por compatibilidad con tu perfil!", "success");
+      } catch (err) {
+        showToastMessage("Error al obtener recomendaciones. Verifica tu sesión.", "error");
+      } finally {
+        setAgentLoading(false);
+        setScanning(false);
+      }
+    }, 1200);
   };
 
   const handleApply = async (taskId) => {
     try {
-      const token = localStorage.getItem("token");
       if (!token) {
         showToastMessage("Debes iniciar sesión para postularte", "error");
+        return;
+      }
+      if (!canApplyTasks) {
+        showToastMessage("No tienes el permiso necesario ('apply_tasks') para postularte a tareas", "error");
         return;
       }
       const response = await applyTask(taskId);
       if (response.error) {
         showToastMessage(response.error, "error");
       } else {
-        showToastMessage("¡Te has postulado con éxito!", "success");
+        showToastMessage("¡Te has postulado con éxito a la tarea!", "success");
         setIsDetailOpen(false);
         loadTasks();
       }
@@ -111,6 +152,16 @@ function ExploreTasks() {
     setIsDetailOpen(true);
   };
 
+  // Helper to check if user has a skill
+  const userHasSkill = (skillId, skillName) => {
+    if (!userProfile || !userProfile.skills) return false;
+    return userProfile.skills.some(
+      (us) =>
+        us.skill === skillId ||
+        (us.skill_name && us.skill_name.toLowerCase().trim() === skillName.toLowerCase().trim())
+    );
+  };
+
   // ── FILTER + SORT ──────────────────────────────────────────
   const filteredTasks = tasks.filter((t) => {
     const matchesSearch =
@@ -126,7 +177,6 @@ function ExploreTasks() {
     if (sortBy === "score" && agentMode) return (b.agent_score || 0) - (a.agent_score || 0);
     if (sortBy === "date") return new Date(b.created_at || 0) - new Date(a.created_at || 0);
     if (sortBy === "volunteers") return (b.current_volunteers || 0) - (a.current_volunteers || 0);
-    // default: keep original order (already sorted by priority if agent, or DB order)
     return 0;
   });
 
@@ -137,26 +187,32 @@ function ExploreTasks() {
 
   const priorityLabel = { low: "Baja", medium: "Media", high: "Alta", urgent: "Urgente" };
 
+  // Calculate statistics for tasks
+  const urgentCount = tasks.filter(t => t.priority === "urgent").length;
+  const openCount = tasks.length;
+  const recommendedCount = tasks.filter(t => t.is_recommended || (t.agent_score && t.agent_score >= 70)).length;
+
   return (
     <div className="explore">
       <InteractiveBackground />
       <Navbar />
 
-      {/* HERO */}
+      {/* HERO SECTION */}
       {!isLoading && heroTask && (
-        <section className="hero hero-task">
-          <div className="hero-content glass-hero">
+        <section className="hero hero-task animate-fade-in">
+          <div className="hero-content glass-hero-task-card">
             {agentMode && heroTask.agent_score !== undefined && (
-              <div className="agent-hero-score">
+              <div className="agent-hero-score glow-purple">
                 <Sparkles size={16} />
-                {heroTask.agent_score}% compatibilidad
+                <span>{heroTask.agent_score}% de compatibilidad IA</span>
               </div>
             )}
-            <span className={`badge ${heroTask.priority === "urgent" ? "pulse-badge" : ""}`}>
+            <span className={`badge-highlight ${heroTask.priority === "urgent" ? "pulse-badge" : "featured-badge"}`}>
               {heroTask.priority === "urgent" ? "Tarea Urgente" : "Tarea Destacada"}
             </span>
             <h1>{heroTask.title}</h1>
-            <p>{heroTask.description?.slice(0, 180)}...</p>
+            <p className="hero-task-desc">{heroTask.description?.slice(0, 180)}...</p>
+            
             <div className="hero-info">
               <span><MapPin size={18} /> {heroTask.city || "Remoto"}</span>
               <span><Users size={18} /> {heroTask.current_volunteers} / {heroTask.required_volunteers} Voluntarios</span>
@@ -164,12 +220,28 @@ function ExploreTasks() {
                 <span><Calendar size={18} /> {new Date(heroTask.scheduled_date).toLocaleDateString()}</span>
               )}
             </div>
+
             <div className="hero-cta-row">
-              <button onClick={() => handleApply(heroTask.id)} className="btn-primary apply-hero-btn">
-                <Briefcase size={20} /> Postularme Ahora
-              </button>
+              {token && !canApplyTasks ? (
+                <div className="lock-tooltip-container">
+                  <button className="btn-primary apply-hero-btn disabled-lock">
+                    <Lock size={18} /> Sin Permiso para Postular
+                  </button>
+                  <span className="lock-tooltip-bubble">
+                    <Info size={14} style={{ marginRight: 6 }} />
+                    Requiere el permiso 'apply_tasks' para postularse.
+                  </span>
+                </div>
+              ) : (
+                <button
+                  onClick={() => handleApply(heroTask.id)}
+                  className="btn-primary apply-hero-btn"
+                >
+                  <Briefcase size={20} /> Postularme Ahora
+                </button>
+              )}
               <button onClick={() => openDetail(heroTask)} className="btn-detail-hero">
-                <Eye size={18} /> Ver Detalles Completos
+                <Eye size={18} /> Detalles de Tarea
               </button>
             </div>
           </div>
@@ -178,11 +250,42 @@ function ExploreTasks() {
 
       {/* MAIN SECTION */}
       <section className="campaigns-section tasks-section">
+        {/* STATS OVERVIEW CARDS */}
+        <div className="stats-row animate-fade-in">
+          <div className="stat-card">
+            <div className="stat-icon-wrapper blue">
+              <Briefcase size={20} />
+            </div>
+            <div className="stat-info">
+              <span className="stat-val">{openCount}</span>
+              <span className="stat-lbl">Tareas Disponibles</span>
+            </div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-icon-wrapper red">
+              <AlertCircle size={20} />
+            </div>
+            <div className="stat-info">
+              <span className="stat-val">{urgentCount}</span>
+              <span className="stat-lbl">Tareas Urgentes</span>
+            </div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-icon-wrapper purple">
+              <Sparkles size={20} />
+            </div>
+            <div className="stat-info">
+              <span className="stat-val">{token ? recommendedCount : "-"}</span>
+              <span className="stat-lbl">Compatibles con tu Perfil</span>
+            </div>
+          </div>
+        </div>
+
         <div className="section-header">
           <div className="section-title-row">
             <h2>
               {agentMode ? (
-                <><Sparkles size={22} className="sparkle-icon" /> Tareas Recomendadas para ti</>
+                <><Sparkles size={22} className="sparkle-icon" /> Tareas Recomendadas por IA</>
               ) : "Explorar tareas disponibles"}
             </h2>
             {agentMode && (
@@ -198,31 +301,41 @@ function ExploreTasks() {
               <Search size={18} className="search-icon" />
               <input
                 type="text"
-                placeholder="Buscar por título o descripción..."
+                placeholder="Buscar por título, descripción o habilidad..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
+              {searchQuery && (
+                <button className="clear-search" onClick={() => setSearchQuery("")}>
+                  <X size={16} />
+                </button>
+              )}
             </div>
 
             <div className="filter-group">
-              <Filter size={18} className="filter-icon" />
-              <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className="filter-select">
-                <option value="all">Todas las prioridades</option>
-                <option value="urgent">Urgente</option>
-                <option value="high">Alta</option>
-                <option value="medium">Media</option>
-                <option value="low">Baja</option>
-              </select>
+              <div className="select-wrapper">
+                <Filter size={15} className="select-icon" />
+                <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className="filter-select">
+                  <option value="all">Todas las prioridades</option>
+                  <option value="urgent">Urgente</option>
+                  <option value="high">Alta</option>
+                  <option value="medium">Media</option>
+                  <option value="low">Baja</option>
+                </select>
+              </div>
 
-              <select value={cityFilter} onChange={(e) => setCityFilter(e.target.value)} className="filter-select">
-                <option value="all">Todas las ubicaciones</option>
-                {uniqueCities.map(city => (
-                  <option key={city} value={city}>{city}</option>
-                ))}
-              </select>
+              <div className="select-wrapper">
+                <MapPin size={15} className="select-icon" />
+                <select value={cityFilter} onChange={(e) => setCityFilter(e.target.value)} className="filter-select">
+                  <option value="all">Todas las ubicaciones</option>
+                  {uniqueCities.map(city => (
+                    <option key={city} value={city}>{city}</option>
+                  ))}
+                </select>
+              </div>
 
-              <div className="sort-group">
-                <SlidersHorizontal size={16} className="filter-icon" />
+              <div className="select-wrapper">
+                <SlidersHorizontal size={15} className="select-icon" />
                 <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="filter-select">
                   <option value="default">Orden por defecto</option>
                   {agentMode && <option value="score">Mayor compatibilidad</option>}
@@ -239,7 +352,7 @@ function ExploreTasks() {
               disabled={agentLoading}
             >
               {agentLoading ? (
-                <><Loader2 size={16} className="spinner-icon" /> Analizando tu perfil...</>
+                <><Loader2 size={16} className="spinner-icon animate-spin" /> Analizando perfil...</>
               ) : agentMode ? (
                 <><CheckCircle size={16} /> Modo IA Activo</>
               ) : (
@@ -249,18 +362,27 @@ function ExploreTasks() {
           </div>
         </div>
 
-        {/* LOADING */}
-        {isLoading || agentLoading ? (
+        {/* SCANNING LOADING VIEW */}
+        {scanning ? (
+          <div className="scanning-view glass-card animate-fade-in">
+            <div className="scan-radar-wrapper">
+              <div className="radar-circle" />
+              <Sparkles className="radar-ai-icon" size={32} />
+            </div>
+            <h3>Agente IA analizando habilidades</h3>
+            <p>Cruzando ubicaciones, experiencia y habilidades registradas en tu perfil con la base de datos de voluntariados...</p>
+          </div>
+        ) : isLoading ? (
           <div className="loading-state">
             <Loader2 className="spinner" size={48} />
-            <p>{agentLoading ? "🤖 El agente está analizando tu perfil..." : "Cargando tareas disponibles..."}</p>
+            <p>Cargando tareas de ayuda disponibles...</p>
           </div>
         ) : (
           <>
             {agentMode && (
-              <div className="agent-banner">
+              <div className="agent-banner animate-fade-in">
                 <Sparkles size={18} />
-                <p>Las tareas están ordenadas por compatibilidad con tu perfil. Las que tienen el badge <strong>⭐ Recomendada</strong> tienen más del 70% de compatibilidad.</p>
+                <p>Las tareas se han ordenado con algoritmos inteligentes de emparejamiento. Las que muestran el badge <strong>⭐ Recomendada</strong> tienen alta compatibilidad.</p>
               </div>
             )}
 
@@ -269,9 +391,12 @@ function ExploreTasks() {
                 const progress = t.required_volunteers
                   ? (t.current_volunteers / t.required_volunteers) * 100
                   : 0;
+                
+                const isUrgent = t.priority === "urgent";
+                const isRecommended = agentMode && t.is_recommended;
 
                 return (
-                  <div className={`campaign-card glass-card ${agentMode && t.is_recommended ? "agent-recommended-card" : ""}`} key={t.id}>
+                  <div className={`campaign-card glass-card task-card-item ${isRecommended ? "agent-recommended-card glow-glow" : ""}`} key={t.id}>
                     <div className="card-content">
                       <div className="task-header-badge">
                         <span className={`priority-badge priority-${t.priority}`}>
@@ -279,29 +404,43 @@ function ExploreTasks() {
                         </span>
                         {agentMode && t.agent_score !== undefined && (
                           <span className={`agent-score-badge ${t.is_recommended ? "recommended" : ""}`}>
-                            {t.is_recommended && <Star size={12} />}
-                            {t.agent_score}%
+                            {t.is_recommended && <Star size={11} style={{ marginRight: 3 }} />}
+                            {t.agent_score}% Match
                           </span>
                         )}
                       </div>
 
                       <h3>{t.title}</h3>
-                      <p className="task-desc">{t.description?.slice(0, 100)}...</p>
+                      <p className="task-desc">{t.description?.slice(0, 110)}...</p>
 
+                      {/* CHATBOT DIALOG STYLE AI REASONING */}
                       {agentMode && t.agent_breakdown && (
-                        <div className="agent-breakdown-mini">
-                          {t.agent_breakdown.map((line, i) => (
-                            <span key={i} className="breakdown-line">{line}</span>
-                          ))}
+                        <div className="agent-reasoning-bubble animate-fade-in">
+                          <div className="bot-avatar-badge">🤖 IA</div>
+                          <div className="bubble-text">
+                            {t.agent_breakdown.map((line, i) => (
+                              <span key={i} className="breakdown-text-line">{line}</span>
+                            ))}
+                          </div>
                         </div>
                       )}
 
+                      {/* SKILLS CHIPS - HIGHLIGHT MATCHES IN GREEN */}
                       {t.required_skills_data && t.required_skills_data.length > 0 && (
                         <div className="skills-mini-list">
-                          <Star size={14} className="star-icon" />
-                          {t.required_skills_data.map((skill) => (
-                            <span key={skill.id}>{skill.name}</span>
-                          ))}
+                          {t.required_skills_data.map((skill) => {
+                            const match = userHasSkill(skill.id, skill.name);
+                            return (
+                              <span
+                                key={skill.id}
+                                className={`skill-badge-item ${match ? "matched-skill-glow" : ""}`}
+                              >
+                                {match && <ThumbsUp size={10} style={{ marginRight: 3 }} />}
+                                {skill.name}
+                                {match && " ✓"}
+                              </span>
+                            );
+                          })}
                         </div>
                       )}
 
@@ -312,24 +451,44 @@ function ExploreTasks() {
                             <span><Calendar size={14} /> {new Date(t.scheduled_date).toLocaleDateString()}</span>
                           )}
                         </div>
+                        
                         <div className="progress-bar-container">
                           <div className="progress-info">
-                            <span className="progress-label">Progreso</span>
+                            <span className="progress-label">Llenado de Cupos</span>
                             <span className="progress-stats"><Users size={12} /> {t.current_volunteers} / {t.required_volunteers}</span>
                           </div>
                           <div className="progress-bar">
-                            <div className="progress" style={{ width: `${progress > 100 ? 100 : progress}%` }} />
+                            <div className="progress" style={{ width: `${Math.min(progress, 100)}%` }} />
                           </div>
                         </div>
                       </div>
 
                       <div className="card-action-row">
                         <button onClick={() => openDetail(t)} className="btn-detail-sm">
-                          <Eye size={14} /> Ver más
+                          <Eye size={14} /> Ver Más
                         </button>
-                        <button onClick={() => handleApply(t.id)} className="btn-secondary apply-btn">
-                          <Briefcase size={16} /> Postularme
-                        </button>
+                        
+                        {token && !canApplyTasks ? (
+                          <div className="lock-tooltip-container btn-full-width">
+                            <button
+                              className="btn-secondary apply-btn disabled-lock"
+                              disabled={true}
+                            >
+                              <Lock size={14} /> Sin Permiso
+                            </button>
+                            <span className="lock-tooltip-bubble card-tooltip">
+                              <Info size={12} style={{ marginRight: 4 }} />
+                              Permiso 'apply_tasks' requerido
+                            </span>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => handleApply(t.id)}
+                            className="btn-secondary apply-btn"
+                          >
+                            <Briefcase size={16} /> Postularme
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -340,8 +499,8 @@ function ExploreTasks() {
             {sortedTasks.length === 0 && (
               <div className="no-tasks-found glass-empty-state">
                 <AlertCircle size={48} className="empty-icon" />
-                <h3>No encontramos tareas</h3>
-                <p>Intenta ajustar tus filtros de búsqueda o vuelve más tarde.</p>
+                <h3>No se encontraron tareas</h3>
+                <p>Prueba a limpiar tus filtros o cambiar la búsqueda.</p>
                 {(searchQuery !== "" || priorityFilter !== "all" || cityFilter !== "all") && (
                   <button className="clear-filters-btn" onClick={() => { setSearchQuery(""); setPriorityFilter("all"); setCityFilter("all"); }}>
                     Limpiar filtros
@@ -356,6 +515,7 @@ function ExploreTasks() {
       <footer className="footer">
         <h3>Fundación Solidaria</h3>
         <p>Conectando ayuda con quienes más lo necesitan</p>
+        <span className="copyright">© 2026 Fundación Solidaria Bolivia. Todos los derechos reservados.</span>
       </footer>
 
       {toast && (

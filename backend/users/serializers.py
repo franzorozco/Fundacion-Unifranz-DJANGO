@@ -1,5 +1,11 @@
 from rest_framework import serializers
-from .models import User, Role, Skill, UserSkill, VolunteerProfile
+from .models import User, Role, Permission, Skill, UserSkill, VolunteerProfile
+
+
+class PermissionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Permission
+        fields = '__all__'
 
 
 class RoleSerializer(serializers.ModelSerializer):
@@ -121,6 +127,11 @@ class UserSerializer(serializers.ModelSerializer):
         data = super().to_representation(instance)
 
         data['role'] = RoleSerializer(instance.role).data if instance.role else None
+        if instance.is_superuser:
+            from .models import Permission
+            data['permissions'] = list(Permission.objects.values_list('codename', flat=True))
+        else:
+            data['permissions'] = list(instance.role.permissions.values_list('codename', flat=True)) if (instance.role and hasattr(instance.role, 'permissions')) else []
 
         profile = getattr(instance, 'profile', None)
         data['profile'] = (

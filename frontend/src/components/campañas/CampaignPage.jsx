@@ -6,6 +6,8 @@ import ActivityMap from "../ActivityMap";
 import "./Campaigns.css";
 import "../Users.css"; // Heredamos los estilos generales premium
 import ActivityMapSelectable from "../ActivityMapSelectable";
+import { getRoles } from "../../services/roleService";
+import { API_URL } from "../../services/api";
 import { getSkills } from "../../services/skillService";
 import EventForm from "../EventForm";
 import SkillsForm from "../SkillsForm";
@@ -32,8 +34,11 @@ import {
   Calendar,
   X,
   Target,
-  User
+  User,
+  QrCode
 } from "lucide-react";
+
+import QRCode from "react-qr-code";
 
 import {
   getActivitiesByCampaign
@@ -68,6 +73,10 @@ function Campaigns() {
   const [createEventModalOpen, setCreateEventModalOpen] = useState(false);
   const [editSkillsModal, setEditSkillsModal] = useState(false);
   const [toast, setToast] = useState(null);
+
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [selectedQrToken, setSelectedQrToken] = useState(null);
+  const [qrType, setQrType] = useState("attendance"); // "attendance" or "completion"
 
   const [locationForm, setLocationForm] = useState({
     address: "",
@@ -385,7 +394,7 @@ function Campaigns() {
               <button onClick={closeModal} className="cancel-btn" style={{ background: "transparent", border: "none", fontSize: "1.2rem", cursor: "pointer" }}>✕</button>
             </div>
 
-            <div style={{ overflowY: "auto", flex: 1, paddingRight: "4px" }}>
+            <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
               <CampaignForm
                 initialData={editing}
                 onSuccess={() => {
@@ -505,6 +514,30 @@ function Campaigns() {
                         >
                           <Pencil size={14} /> Configurar Skills
                         </button>
+                        <div style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
+                          <button
+                            className="small-btn"
+                            style={{ flex: 1, justifyContent: "center", background: "#f0fdf4", color: "#166534", borderColor: "#bbf7d0" }}
+                            onClick={() => {
+                              setSelectedQrToken(a.attendance_token);
+                              setQrType("attendance");
+                              setQrModalOpen(true);
+                            }}
+                          >
+                            <QrCode size={14} /> Check-in
+                          </button>
+                          <button
+                            className="small-btn"
+                            style={{ flex: 1, justifyContent: "center", background: "#eff6ff", color: "#1e40af", borderColor: "#bfdbfe" }}
+                            onClick={() => {
+                              setSelectedQrToken(a.completion_token);
+                              setQrType("completion");
+                              setQrModalOpen(true);
+                            }}
+                          >
+                            <CheckCircle size={14} /> Check-out
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -595,7 +628,7 @@ function Campaigns() {
                 onClick={async () => {
                   try {
                     await fetch(
-                      `http://127.0.0.1:8000/api/activities/${selectedActivity.id}/location/`,
+                      `${API_URL}/api/activities/${selectedActivity.id}/location/`,
                       {
                         method: "PUT",
                         headers: {
@@ -639,7 +672,7 @@ function Campaigns() {
                 onClick={async () => {
                   try {
                     await fetch(
-                      `http://127.0.0.1:8000/api/activities/${selectedActivity.id}/skills/`,
+                      `${API_URL}/api/activities/${selectedActivity.id}/skills/`,
                       {
                         method: "POST",
                         headers: {
@@ -683,6 +716,36 @@ function Campaigns() {
                 openEventsModal(selectedCampaign);
               }}
             />
+          </div>
+        </div>
+      )}
+
+      {/* MODAL QR */}
+      {qrModalOpen && (
+        <div className="modal-overlay" onClick={() => setQrModalOpen(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()} style={{ width: '400px', textAlign: 'center', borderRadius: '16px' }}>
+            <h2 style={{ marginBottom: '10px' }}>
+              {qrType === "attendance" ? "Código QR de LLegada" : "Código QR de Salida"}
+            </h2>
+            <p style={{ color: 'var(--text-light)', marginBottom: '24px' }}>
+              {qrType === "attendance" 
+                ? "Pide a los voluntarios que escaneen este código al llegar para registrar su asistencia."
+                : "Pide a los voluntarios que escaneen este código al terminar para registrar su salida y sumar sus horas."}
+            </p>
+            
+            <div style={{ background: 'white', padding: '16px', display: 'inline-block', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+              {selectedQrToken ? (
+                 <QRCode value={`http://localhost:3000/${qrType === "attendance" ? "attend" : "complete"}/${selectedQrToken}`} size={250} />
+              ) : (
+                 <p>Error generando token</p>
+              )}
+            </div>
+            
+            <div style={{ marginTop: '30px' }}>
+              <button className="primary-btn" style={{ width: '100%', justifyContent: 'center' }} onClick={() => setQrModalOpen(false)}>
+                Cerrar
+              </button>
+            </div>
           </div>
         </div>
       )}

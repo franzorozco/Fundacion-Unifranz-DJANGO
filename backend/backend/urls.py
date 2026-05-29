@@ -15,6 +15,7 @@ from django.conf.urls.static import static
 from users.views import (
     UserViewSet,
     RoleViewSet,
+    PermissionViewSet,
     SkillViewSet,
     UserSkillViewSet,
     VolunteerProfileViewSet
@@ -26,6 +27,7 @@ router = DefaultRouter()
 router.register(r'donaciones', DonacionViewSet)
 router.register(r'users', UserViewSet)
 router.register(r'roles', RoleViewSet)
+router.register(r'permissions', PermissionViewSet)
 router.register(r'skills', SkillViewSet)
 router.register(r'user-skills', UserSkillViewSet)
 router.register(r'profiles', VolunteerProfileViewSet)
@@ -63,6 +65,7 @@ urlpatterns = [
     path('api/', include('donations.urls')),
     path('api/', include('volunteer.urls')),
     path('api/', include('task.urls')),
+    path('api/', include('aid_requests.urls')),
 
     # Dashboard
     path(

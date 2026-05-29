@@ -26,7 +26,8 @@ import {
   Package,
   Sparkles,
   CheckCircle,
-  Loader2
+  Loader2,
+  Lock
 } from "lucide-react";
 
 import "./DonateCampaign.css";
@@ -42,6 +43,13 @@ function DonateCampaign() {
   const [isDragging, setIsDragging] = useState(false);
   
   let currentUserId = null;
+  let permissions = [];
+  try {
+    permissions = JSON.parse(localStorage.getItem("userPermissions") || "[]");
+  } catch (e) {
+    permissions = [];
+  }
+  const canDonate = permissions.includes("make_donations");
 
   if (token) {
     const decoded = jwtDecode(token);
@@ -231,7 +239,33 @@ function DonateCampaign() {
       <div className="donate-container">
 
         {/* 💰 FORMULARIO */}
-        {!submitted && (
+        {!token ? (
+          <div className="donate-formBox text-center" style={{ padding: "40px 20px" }}>
+            <div style={{ color: "var(--primary)", marginBottom: "16px" }}>
+              <Lock size={48} style={{ margin: "0 auto" }} />
+            </div>
+            <h2 style={{ fontSize: "1.5rem", color: "var(--text)" }}>Inicia sesión</h2>
+            <p style={{ color: "var(--text-light)", marginTop: "8px" }}>
+              Debes iniciar sesión con una cuenta autorizada para realizar una donación.
+            </p>
+            <button className="primary-btn" onClick={() => navigate("/login")} style={{ marginTop: "20px", display: "inline-flex", marginInline: "auto" }}>
+              Iniciar Sesión
+            </button>
+          </div>
+        ) : !canDonate ? (
+          <div className="donate-formBox text-center" style={{ padding: "40px 20px" }}>
+            <div style={{ color: "#f59e0b", marginBottom: "16px" }}>
+              <Lock size={48} style={{ margin: "0 auto" }} />
+            </div>
+            <h2 style={{ fontSize: "1.5rem", color: "var(--text)" }}>Acceso Restringido</h2>
+            <p style={{ color: "var(--text-light)", marginTop: "8px", fontSize: "0.95rem" }}>
+              No cuentas con los permisos necesarios (`make_donations`) para registrar y realizar donaciones a las campañas.
+            </p>
+            <button className="primary-btn" onClick={() => navigate("/explore-campaigns")} style={{ marginTop: "20px", display: "inline-flex", marginInline: "auto" }}>
+              Explorar Campañas
+            </button>
+          </div>
+        ) : !submitted && (
           <div className="donate-formBox animate-form">
             <h2><Heart size={18} /> Realizar donación</h2>
             

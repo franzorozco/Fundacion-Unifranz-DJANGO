@@ -1,5 +1,8 @@
+// Force webpack refresh
 import { useEffect, useState } from "react";
 import Navbar from "../../components/Navbar";
+import Sidebar from "../../components/Sidebar";
+import { API_URL } from "../../services/api";
 import InteractiveBackground from "../../components/InteractiveBackground";
 import { createVolunteerApplication } from "../../services/volunteerService";
 import { motion } from "framer-motion";
@@ -7,6 +10,7 @@ import "../home.css";
 import "./Volunteers.css";
 import Tilt from "react-parallax-tilt";
 import { useNavigate } from "react-router-dom";
+import { Check, X } from "lucide-react";
 
 function Volunteers() {
     const [volunteers, setVolunteers] = useState([]);
@@ -493,10 +497,16 @@ const handleSubmit = async (e) => {
     }, [showModal]);
 
     useEffect(() => {
-      fetch("http://localhost:8000/api/users/?role=Voluntario")
+      const token = localStorage.getItem("token") || localStorage.getItem("access");
+      const headers = {};
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
+      fetch("http://localhost:8000/api/users/?role=Voluntario", { headers })
           .then(res => res.json())
           .then(data => {
-          setVolunteers(data);
+            setVolunteers(Array.isArray(data) ? data : (data.results || []));
           })
           .catch(err => console.error("ERROR:", err));
       }, []);
@@ -540,7 +550,7 @@ const handleSubmit = async (e) => {
         // VALIDAR SI YA TIENE SOLICITUD
         // =====================================
 
-        fetch("http://127.0.0.1:8000/api/volunteer-applications/", {
+        fetch(`${API_URL}/api/volunteer-applications/`, {
           headers: {
             Authorization: `Bearer ${token}`
           }
@@ -585,13 +595,13 @@ const handleSubmit = async (e) => {
   };
 
   return (
-    <div className="home">
+    <div className="volunteers-page">
       <InteractiveBackground />
       <Navbar />
 
       {/* HERO SIMPLE */}
       <motion.section
-        className="hero"
+        className="volunteers-hero"
         initial={{ opacity: 0, y: 50 }}
         animate={{ opacity: 1, y: 0 }}
       >
@@ -604,7 +614,7 @@ const handleSubmit = async (e) => {
       </motion.section>
 
       {/* LISTA DE VOLUNTARIOS */}
-      <section className="about">
+      <section className="volunteers-section">
         <h2>Lista de voluntarios</h2>
 
         <motion.div
@@ -686,7 +696,7 @@ const handleSubmit = async (e) => {
       </section>
 
       {/* CTA IGUAL QUE HOME */}
-        <section className="cta">
+        <section className="volunteers-cta">
           <h2>¿Quieres unirte como voluntario?</h2>
           <p>Forma parte del cambio.</p>
 
@@ -724,7 +734,7 @@ const handleSubmit = async (e) => {
         </section>
 
       {/* FOOTER */}
-      <footer className="footer">
+      <footer className="volunteers-footer">
         <div>
           <h3>Fundación Solidaria</h3>
           <p>Ayudando a comunidades vulnerables con tecnología.</p>
@@ -740,7 +750,7 @@ const handleSubmit = async (e) => {
             exit={{ opacity: 0 }}
           >
             <button className="close-btn" onClick={() => setShowModal(false)}>
-              ✖
+              <X size={20} />
             </button>
 
             {/* HEADER */}
@@ -784,7 +794,7 @@ const handleSubmit = async (e) => {
             <div className="request-success-container">
 
               <div className="success-check">
-                ✓
+                <Check size={48} />
               </div>
 
               <h2>Solicitud enviada</h2>

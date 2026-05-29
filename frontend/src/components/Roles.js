@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from "react";
 import Sidebar from "./Sidebar";
 import "./Users.css"; // Reutilizamos los estilos de Users para consistencia
+import "./Roles.css"; // Estilos avanzados para permisos y modal extendido
 import {
   getRoles,
   createRole,
   updateRole,
   deleteRole,
+  getPermissions,
 } from "../services/roleService";
 import {
   Plus,
@@ -14,11 +16,17 @@ import {
   Trash2,
   Shield,
   CheckCircle,
-  AlertCircle
+  AlertCircle,
+  Lock,
+  Check,
+  X
 } from "lucide-react";
 
 function Roles() {
   const [roles, setRoles] = useState([]);
+  const [allPermissions, setAllPermissions] = useState([]);
+  const [selectedPermissions, setSelectedPermissions] = useState([]);
+  const [permissionSearch, setPermissionSearch] = useState("");
   const [form, setForm] = useState({ name: "" });
   const [editingRole, setEditingRole] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -45,8 +53,18 @@ function Roles() {
     }
   };
 
+  const loadPermissions = async () => {
+    try {
+      const data = await getPermissions(token);
+      setAllPermissions(Array.isArray(data) ? data : data.results || []);
+    } catch (error) {
+      console.error("Error al cargar permisos:", error);
+    }
+  };
+
   useEffect(() => {
     loadRoles();
+    loadPermissions();
   }, []);
 
   /* ---------------- VALIDACIONES EN TIEMPO REAL ---------------- */
@@ -115,10 +133,15 @@ function Roles() {
 
     try {
       let response;
+      const payload = {
+        name: form.name,
+        permissions: selectedPermissions,
+      };
+
       if (editingRole) {
-        response = await updateRole(editingRole.id, form, token);
+        response = await updateRole(editingRole.id, payload, token);
       } else {
-        response = await createRole(form, token);
+        response = await createRole(payload, token);
       }
 
       if (response.error || response.detail) {
@@ -152,10 +175,43 @@ function Roles() {
     }
   };
 
+  /* ---------------- PERMISSIONS SELECTION HELPERS ---------------- */
+  const handleTogglePermission = (permId) => {
+    setSelectedPermissions((prev) =>
+      prev.includes(permId)
+        ? prev.filter((id) => id !== permId)
+        : [...prev, permId]
+    );
+  };
+
+  const handleSelectAll = () => {
+    const filteredPermIds = getFilteredPermissions().map((p) => p.id);
+    setSelectedPermissions((prev) => {
+      const merged = new Set([...prev, ...filteredPermIds]);
+      return Array.from(merged);
+    });
+  };
+
+  const handleDeselectAll = () => {
+    const filteredPermIds = getFilteredPermissions().map((p) => p.id);
+    setSelectedPermissions((prev) => prev.filter((id) => !filteredPermIds.includes(id)));
+  };
+
+  const getFilteredPermissions = () => {
+    if (!permissionSearch) return allPermissions;
+    return allPermissions.filter(
+      (p) =>
+        p.name.toLowerCase().includes(permissionSearch.toLowerCase()) ||
+        p.codename.toLowerCase().includes(permissionSearch.toLowerCase())
+    );
+  };
+
   /* ---------------- MODAL CONTROL ---------------- */
   const openCreate = () => {
     setEditingRole(null);
     setForm({ name: "" });
+    setSelectedPermissions([]);
+    setPermissionSearch("");
     setErrors({ name: "" });
     setModalOpen(true);
   };
@@ -163,6 +219,8 @@ function Roles() {
   const openEdit = (role) => {
     setEditingRole(role);
     setForm({ name: role.name });
+    setSelectedPermissions(role.permissions || []);
+    setPermissionSearch("");
     setErrors({ name: "" });
     setModalOpen(true);
   };
@@ -171,6 +229,8 @@ function Roles() {
     setModalOpen(false);
     setEditingRole(null);
     setForm({ name: "" });
+    setSelectedPermissions([]);
+    setPermissionSearch("");
     setErrors({ name: "" });
   };
 
@@ -235,6 +295,7 @@ function Roles() {
               <tr>
                 <th style={{ width: "80px" }}>ID</th>
                 <th>Nombre del Rol</th>
+                <th>Permisos Asignados</th>
                 <th style={{ width: "240px" }}>Acciones</th>
               </tr>
             </thead>
@@ -243,7 +304,7 @@ function Roles() {
                 <React.Fragment key={group}>
                   {groupByInitial && (
                     <tr className="group-header">
-                      <td colSpan="3">{group}</td>
+                      <td colSpan="4">{group}</td>
                     </tr>
                   )}
 
@@ -257,6 +318,22 @@ function Roles() {
                             <Shield size={16} />
                           </div>
                           <span className="user-name">{r.name}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="permissions-badges-list">
+                          {r.permissions && r.permissions.length > 0 ? (
+                            r.permissions.map((permId) => {
+                              const perm = allPermissions.find((p) => p.id === permId);
+                              return perm ? (
+                                <span key={permId} className="permission-badge" title={perm.name}>
+                                  {perm.codename}
+                                </span>
+                              ) : null;
+                            })
+                          ) : (
+                            <span className="no-permissions-badge">Ningún permiso asignado</span>
+                          )}
                         </div>
                       </td>
                       <td>
@@ -297,7 +374,7 @@ function Roles() {
       {/* MODAL */}
       {modalOpen && (
         <div className="modal-overlay">
-          <div className="modal">
+          <div className="modal role-modal">
             <h3>
               <Shield size={20} style={{ marginRight: 6, color: "var(--primary)" }} />
               {editingRole ? "Editar rol" : "Crear rol"}
@@ -311,6 +388,60 @@ function Roles() {
                 onChange={(e) => handleChange("name", e.target.value)}
               />
               {errors.name && <p className="form-error">{errors.name}</p>}
+            </div>
+
+            {/* SELECCIÓN DE PERMISOS */}
+            <div className="permissions-selector-wrapper">
+              <div className="permissions-selector-header">
+                <h4>Asignar Permisos</h4>
+                <div style={{ display: "flex", gap: "8px" }}>
+                  <button type="button" className="small-btn" onClick={handleSelectAll} style={{ padding: "4px 8px", fontSize: "0.75rem" }}>
+                    Marcar todos
+                  </button>
+                  <button type="button" className="small-btn" onClick={handleDeselectAll} style={{ padding: "4px 8px", fontSize: "0.75rem" }}>
+                    Desmarcar todos
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ marginBottom: "12px" }}>
+                <input
+                  type="text"
+                  className="permissions-search"
+                  placeholder="Filtrar permisos..."
+                  value={permissionSearch}
+                  onChange={(e) => setPermissionSearch(e.target.value)}
+                  style={{ width: "100%" }}
+                />
+              </div>
+
+              <div className="permissions-grid">
+                {getFilteredPermissions().map((perm) => {
+                  const isSelected = selectedPermissions.includes(perm.id);
+                  return (
+                    <div
+                      key={perm.id}
+                      className={`permission-checkbox-card ${isSelected ? "selected" : ""}`}
+                      onClick={() => handleTogglePermission(perm.id)}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => {}} // Manejado por el click en el card
+                      />
+                      <div className="permission-text">
+                        <span className="permission-codename">{perm.codename}</span>
+                        <span className="permission-name">{perm.name}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+                {getFilteredPermissions().length === 0 && (
+                  <div style={{ gridColumn: "span 2", textAlign: "center", padding: "16px", color: "var(--text-light)" }}>
+                    No se encontraron permisos que coincidan con la búsqueda
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="modal-actions" style={{ marginTop: "24px" }}>

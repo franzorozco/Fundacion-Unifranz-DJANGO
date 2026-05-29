@@ -1,4 +1,6 @@
-const BASE_URL = "http://127.0.0.1:8000/api/skills/";
+import { API_URL } from "./api";
+
+const BASE_URL = `${API_URL}/api/skills/`;
 
 export const getSkills = async (token) => {
   const res = await fetch(BASE_URL, {

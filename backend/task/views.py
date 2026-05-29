@@ -122,6 +122,8 @@ class TaskViewSet(
         request,
         pk=None
     ):
+        if not (request.user.is_superuser or request.user.has_perm("apply_tasks")):
+            return Response({"error": "No tienes el permiso necesario para postularte a tareas."}, status=403)
 
         task = self.get_object()
 

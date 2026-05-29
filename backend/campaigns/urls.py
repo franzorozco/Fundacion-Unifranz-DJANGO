@@ -12,7 +12,11 @@ from .views import (
     activities_map,
     CampaignActivityViewSet,
     activity_location, 
-    activity_skills 
+    activity_skills,
+    record_attendance,
+    record_completion,
+    coordinator_activities,
+    coordinator_mark_attendance
 )
 from .views import ActivityVolunteerViewSet
 router = DefaultRouter()
@@ -29,6 +33,10 @@ urlpatterns = [
     path("activities-map/", activities_map),
     path("activities/<int:pk>/location/", activity_location),
     path("activities/<int:pk>/skills/", activity_skills),
+    path("activities/attend/<str:token>/", record_attendance),
+    path("activities/complete/<str:token>/", record_completion),
+    path("coordinator/activities/", coordinator_activities),
+    path("coordinator/attendance/<int:pk>/", coordinator_mark_attendance),
     path("activity-volunteers/<int:pk>/", views.api_cancel_application),
 ]
 

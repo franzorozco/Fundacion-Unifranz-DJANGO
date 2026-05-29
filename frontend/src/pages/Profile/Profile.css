@@ -876,20 +876,32 @@
   font-size: 0.72rem;
   font-weight: 700;
   text-transform: capitalize;
-  padding: 3px 10px;
+  padding: 4px 12px;
   border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.status-dot.approved, .status-dot.accepted {
-  background: rgba(16,185,129,0.12);
-  color: #059669;
-}
-.status-dot.pending {
-  background: rgba(245,158,11,0.12);
+/* 🎨 NUEVOS ESTADOS RICOS */
+.status-dot.applied {
+  background: rgba(245, 158, 11, 0.12); /* Naranja/Ámbar */
   color: #d97706;
 }
+.status-dot.approved {
+  background: rgba(59, 130, 246, 0.12); /* Azul */
+  color: #2563eb;
+}
+.status-dot.present {
+  background: rgba(139, 92, 246, 0.12); /* Morado */
+  color: #7c3aed;
+}
+.status-dot.completed {
+  background: rgba(16, 185, 129, 0.12); /* Verde */
+  color: #059669;
+}
 .status-dot.rejected {
-  background: rgba(239,68,68,0.12);
+  background: rgba(239, 68, 68, 0.12); /* Rojo */
   color: #dc2626;
 }
 
@@ -926,29 +938,139 @@
 
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ═══ RESPONSIVE ════════════════════════════════════════ */
+/* ═══ RESPONSIVE MOBILE REDESIGN ════════════════════════ */
 @media (max-width: 900px) {
-  .profile-layout {
-    grid-template-columns: 1fr;
-    padding: 70px 16px 40px;
-    gap: 20px;
+  .profile-page {
+    overflow-x: hidden;
   }
 
+  .profile-layout {
+    display: flex;
+    flex-direction: column;
+    padding: 80px 16px 40px;
+    gap: 20px;
+    width: 100%;
+    max-width: 100vw;
+    box-sizing: border-box;
+    overflow-x: hidden;
+  }
+
+  /* SIDEBAR EN MÓVIL */
   .profile-sidebar {
     position: static;
+    padding: 20px;
+    gap: 16px;
+    width: 100%;
+    box-sizing: border-box;
   }
 
+  /* Avatar y nombre en fila */
+  .sidebar-avatar-wrap {
+    flex-direction: column;
+    text-align: center;
+    align-items: center;
+    width: 100%;
+  }
+  .sidebar-avatar {
+    width: 80px;
+    height: 80px;
+    font-size: 1.8rem;
+    margin-bottom: 10px;
+  }
+  .sidebar-name {
+    font-size: 1.25rem;
+    word-break: break-word;
+  }
+  .sidebar-email {
+    word-break: break-all;
+  }
+
+  /* Stats horizontales */
+  .sidebar-stats {
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    gap: 12px;
+    width: 100%;
+    /* Ocultar barra de scroll estéticamente */
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .sidebar-stats::-webkit-scrollbar { display: none; }
+  
+  .stat-badge {
+    flex-shrink: 0;
+    min-width: 140px;
+    padding: 10px 12px;
+  }
+
+  /* Navegación tipo TABS deslizables */
+  .sidebar-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 8px;
+    padding: 12px 0;
+    width: 100%;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-nav::-webkit-scrollbar { display: none; }
+
+  .sidebar-nav-btn {
+    white-space: nowrap;
+    padding: 8px 16px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .sidebar-nav-btn.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+  }
+
+  /* Acciones en grid de 2 columnas */
+  .sidebar-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding-top: 4px;
+    border: none;
+    width: 100%;
+  }
+  .sidebar-actions button {
+    padding: 10px;
+    font-size: 0.8rem;
+    width: 100%;
+  }
+
+  /* Otros ajustes de grid general */
   .fields-grid {
     grid-template-columns: 1fr;
   }
-
   .metrics-grid {
     grid-template-columns: 1fr 1fr;
+  }
+  
+  .profile-main {
+    width: 100%;
+    box-sizing: border-box;
+    overflow-x: hidden;
+  }
+  
+  .welcome-banner {
+    flex-direction: column;
+    text-align: center;
+  }
+  .welcome-banner::before {
+    display: none;
   }
 }
 
 @media (max-width: 500px) {
   .metrics-grid { grid-template-columns: 1fr; }
   .skills-grid  { grid-template-columns: 1fr; }
-  .welcome-banner { flex-direction: column; text-align: center; }
+  .sidebar-actions { grid-template-columns: 1fr; } /* Todo apilado si es muy pequeño */
 }

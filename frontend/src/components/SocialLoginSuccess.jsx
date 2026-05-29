@@ -1,17 +1,19 @@
-import { useEffect } from "react";
+import React, { useEffect } from "react";
+import { API_URL } from "../services/api";
 import { useNavigate } from "react-router-dom";
+import { getCurrentUser } from "../services/authService";
 
 function SocialLoginSuccess() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    fetch("http://127.0.0.1:8000/api/auth/user/", {
+    fetch(`${API_URL}/api/auth/user/`, {
       method: "GET",
       credentials: "include",
     })
       .then(res => {
         if (!res.ok) throw new Error("No autenticado");
-        return fetch("http://127.0.0.1:8000/social-login-success/", {
+        return fetch(`${API_URL}/social-login-success/`, {
           credentials: "include",
         });
       })
@@ -20,9 +22,23 @@ function SocialLoginSuccess() {
         if (data.access) {
           localStorage.setItem("token", data.access);
 
-          window.dispatchEvent(new Event("storage"));
-
-          navigate("/dashboard");
+          getCurrentUser(data.access).then(userMe => {
+            if (userMe) {
+              localStorage.setItem("userRole", userMe.role?.name || "");
+              localStorage.setItem("userPermissions", JSON.stringify(userMe.permissions || []));
+              
+              window.dispatchEvent(new Event("storage"));
+              
+              if (userMe.permissions?.includes("view_admin_dashboard")) {
+                navigate("/dashboard");
+              } else {
+                navigate("/profile");
+              }
+            } else {
+              window.dispatchEvent(new Event("storage"));
+              navigate("/profile");
+            }
+          });
         } else {
           throw new Error("Token no recibido");
         }
@@ -32,7 +48,7 @@ function SocialLoginSuccess() {
         alert("Error durante el inicio de sesión: " + err.message);
         navigate("/login");
       });
-  }, []);
+  }, [navigate]);
 
   return <p>Iniciando sesión...</p>;
 }

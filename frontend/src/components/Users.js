@@ -2,12 +2,15 @@ import React, { useEffect, useState } from "react";
 import Sidebar from "./Sidebar";
 import "./Users.css";
 import { getRoles } from "../services/roleService";
+import { API_URL } from "../services/api";
 import {
   getUsers,
   createUser,
   deleteUser,
   updateUser,
 } from "../services/authService";
+import LocationPicker from "./LocationPicker";
+
 
 import {
   Plus,
@@ -134,7 +137,7 @@ function Users() {
       }
 
       const res = await fetch(
-        `http://127.0.0.1:8000/api/users/${profileUser.id}/`,
+        `${API_URL}/api/users/${profileUser.id}/`,
         {
           method: "PATCH",
           headers: {
@@ -163,7 +166,7 @@ function Users() {
 
   const openProfile = async (user) => {
     try {
-      const res = await fetch(`http://127.0.0.1:8000/api/users/${user.id}/`, {
+      const res = await fetch(`${API_URL}/api/users/${user.id}/`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -217,7 +220,7 @@ function Users() {
   };
 
   const loadSkills = async () => {
-    const res = await fetch("http://127.0.0.1:8000/api/skills/", {
+    const res = await fetch(`${API_URL}/api/skills/`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     const data = await res.json();
@@ -885,6 +888,28 @@ function Users() {
                     />
                   </div>
 
+                  <div className="form-group" style={{ gridColumn: "1 / -1" }}>
+                    <label>Ubicación (Mapa)</label>
+                    <LocationPicker 
+                      lat={volunteerForm.lat} 
+                      lng={volunteerForm.lng} 
+                      onChange={(location) => {
+                        setVolunteerForm(prev => ({
+                          ...prev,
+                          lat: location.lat,
+                          lng: location.lng,
+                          ...(location.ciudad && { ciudad: location.ciudad })
+                        }));
+                        if (location.direccion) {
+                          setProfileForm(prev => ({
+                            ...prev,
+                            direccion: location.direccion
+                          }));
+                        }
+                      }} 
+                    />
+                  </div>
+
                   <div className="form-group">
                     <label>Latitud</label>
                     <input
@@ -906,6 +931,7 @@ function Users() {
                       }
                     />
                   </div>
+
 
                   <div className="form-group">
                     <label>Distancia máxima (km)</label>

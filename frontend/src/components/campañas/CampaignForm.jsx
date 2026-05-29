@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { createCampaign, updateCampaign } from "../../services/campaignService";
+import { Info, Image as ImageIcon, MapPin, Target, Calendar, Settings, FileText, CheckCircle2 } from "lucide-react";
+import toast, { Toaster } from "react-hot-toast";
 
 export default function CampaignForm({ initialData, onSuccess }) {
 
@@ -25,8 +27,13 @@ const [form, setForm] = useState({
     if (initialData) {
       setForm({
         ...initialData,
+        start_date: initialData.start_date ? initialData.start_date.split('T')[0] : "",
+        end_date: initialData.end_date ? initialData.end_date.split('T')[0] : "",
         image: null // no precargues archivo
       });
+      if (initialData.image) {
+        setImagePreview(initialData.image);
+      }
     }
   }, [initialData]);
   const isEditing = !!initialData;
@@ -118,20 +125,23 @@ const [form, setForm] = useState({
       if (form[key]) formData.append(key, form[key]);
     });
 
-    let res;
+    try {
+      let res;
+      if (isEditing) {
+        res = await updateCampaign(initialData.id, formData);
+      } else {
+        res = await createCampaign(formData);
+      }
+      
+      toast.success("¡Campaña guardada con éxito!");
+      setTimeout(() => {
+        onSuccess();
+      }, 1000);
 
-    if (isEditing) {
-      res = await updateCampaign(initialData.id, formData, token);
-    } else {
-      res = await createCampaign(formData, token);
+    } catch (error) {
+      console.error("Error al guardar campaña:", error);
+      toast.error("Hubo un error al guardar. Verifica los campos e inténtalo de nuevo.");
     }
-
-    if (res.error) {
-      alert("Error al guardar campaña");
-      return;
-    }
-
-    onSuccess();
   };
 
   const categories = [
@@ -212,219 +222,228 @@ const handleDrop = (e) => {
     };
   }, [imagePreview]);
 
-
-return (
-    <div className="campaign-form-container">
+  return (
+  <div className="campaign-form-container">
+    <Toaster position="top-center" />
     <form onSubmit={handleSubmit} className="campaign-form">
-      
       <div className="form-scroll">
-        
-          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-
-          {/* TITULO */}
-          <div className="input-group">
-            <label>Título de la campaña</label>
-            <input
-              name="title"
-              value={form.title}
-              onChange={handleChange}
-              className={errors.title ? "input-error" : ""}
-            />
-            {errors.title && <span className="error-text">{errors.title}</span>}
-          </div>
-
-          {/* DESCRIPCIÓN */}
-          <div className="form-group">
-            <label>Descripción</label>
-            <textarea
-              name="description"
-              value={form.description}
-              onChange={handleChange}
-              className={errors.description ? "input-error" : ""}
-            />
-            {errors.description && (
-              <span className="error-text">{errors.description}</span>
-            )}
-          </div>
-
-          {/* IMAGEN */}
-          <div
-            className={`dropzone ${dragActive ? "active" : ""}`}
-            onClick={openFileDialog}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              name="image"
-              onChange={handleChange}
-              hidden
-            />
-
-            {/* PREVIEW */}
-            {imagePreview ? (
-              <img
-                src={imagePreview}
-                alt="preview"
-                className="image-preview"
-              />
-            ) : (
-              <p> Arrastra una imagen aquí o haz click</p>
-            )}
-          </div>
-
-          {/* FECHAS */}
-        <div className="form-group">
-          <label>Fecha inicio</label>
-          <input
-            type="date"
-            name="start_date"
-            value={form.start_date}
-            onChange={handleChange}
-            className={errors.start_date ? "input-error" : ""}
-          />
-          {errors.start_date && (
-            <span className="error-text">{errors.start_date}</span>
-          )}
-          </div>
-
-          <div className="form-group">
-            <label>Fecha fin</label>
-            <input
-              type="date"
-              name="end_date"
-              value={form.end_date}
-              onChange={handleChange}
-              className={errors.end_date ? "input-error" : ""}
-            />
-            {errors.end_date && (
-              <span className="error-text">{errors.end_date}</span>
-            )}
-          </div>
-
-          {/* ESTADO */}
-          <div className="form-group">
-            <label>Estado</label>
-            <select name="status" value={form.status} onChange={handleChange}>
-              <option value="draft">Borrador</option>
-              <option value="active">Activa</option>
-              <option value="paused">Pausada</option>
-              <option value="finished">Finalizada</option>
-            </select>
-          </div>
-
-          {/* META */}
-          <div className="form-group">
-            <label>Descripción de la meta</label>
-            <textarea
-              name="goal_description"
-              value={form.goal_description}
-              onChange={handleChange}
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Monto objetivo (Bs)</label>
-            <input
-              name="goal_amount"
-              value={form.goal_amount}
-              onChange={handleChange}
-              className={errors.goal_amount ? "input-error" : ""}
-            />
-            {errors.goal_amount && (
-              <span className="error-text">{errors.goal_amount}</span>
-            )}
-          </div>
+        <div className="campaign-form-modern">
           
+          {/* SECCIÓN 1: INFORMACIÓN PRINCIPAL */}
+          <div className="form-section">
+            <h3 className="form-section-title"><FileText size={20} /> Información Principal</h3>
+            
+            <div className="input-group-modern" style={{ marginBottom: '15px' }}>
+              <label>Título de la campaña</label>
+              <input
+                name="title"
+                value={form.title}
+                onChange={handleChange}
+                className={errors.title ? "input-error-modern" : ""}
+                placeholder="Ej. Dona un juguete, regala una sonrisa"
+              />
+              {errors.title && <span className="error-text-modern">{errors.title}</span>}
+            </div>
 
+            <div className="input-group-modern" style={{ marginBottom: '15px' }}>
+              <label>Descripción detallada</label>
+              <textarea
+                name="description"
+                value={form.description}
+                onChange={handleChange}
+                className={errors.description ? "input-error-modern" : ""}
+                placeholder="Explica de qué trata la campaña, a quién beneficia y por qué es importante..."
+              />
+              {errors.description && (
+                <span className="error-text-modern">{errors.description}</span>
+              )}
+            </div>
 
+            <div className="form-grid-2">
+              <div className="input-group-modern">
+                <label>Categoría</label>
+                <select name="category" value={form.category} onChange={handleChange}>
+                  <option value="">Seleccionar categoría</option>
+                  {categories.map((cat) => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
+              </div>
 
-          {/* CATEGORÍA */}
-<div className="form-group">
-  <label>Categoría</label>
-  <select name="category" value={form.category} onChange={handleChange}>
-    <option value="">Seleccionar categoría</option>
-    {categories.map((cat) => (
-      <option key={cat} value={cat}>
-        {cat}
-      </option>
-    ))}
-  </select>
-</div>
-
-          {/* TAGS */}
-<div className="form-group">
-  <label>Tags</label>
-  <select
-    multiple
-    value={form.tags ? form.tags.split(",") : []}
-    onChange={(e) => {
-      const selected = Array.from(e.target.selectedOptions).map(
-        (opt) => opt.value
-      );
-
-      setForm({
-        ...form,
-        tags: selected.join(","), // 🔥 backend format
-      });
-    }}
-  >
-    {tagsList.map((tag) => (
-      <option key={tag} value={tag}>
-        {tag}
-      </option>
-    ))}
-  </select>
-</div>
-
-          {/* VISIBILIDAD */}
-          <div className="form-group">
-            <label>Pública</label>
-            <select name="is_public" value={form.is_public} onChange={handleChange}>
-              <option value={true}>Sí</option>
-              <option value={false}>No</option>
-            </select>
-          </div>
-
-          {/* PRIORIDAD */}
-          <div className="form-group">
-            <label>Prioridad</label>
-            <select name="priority" value={form.priority} onChange={handleChange}>
-              <option value={1}>1 - Baja</option>
-              <option value={2}>2</option>
-              <option value={3}>3 - Media</option>
-              <option value={4}>4</option>
-              <option value={5}>5 - Alta</option>
-            </select>
-          </div>
-
-
-          {/* UBICACIÓN */}
-          <div className="form-group">
-            <label>Ciudad</label>
-            <input name="city" value={form.city} onChange={handleChange} />
-          </div>
-
-          <div className="form-group">
-            <label>País</label>
-            <input name="country" value={form.country} onChange={handleChange} />
-          </div>
-
-          {/* BOTONES */}
-            <div className="form-actions">
-              <button type="button" onClick={onSuccess} className="cancel-btn">
-                Cancelar
-              </button>
-
-            <button type="submit" className="primary-btn">
-              {initialData ? "Actualizar campaña" : "Crear campaña"}
-            </button>
+              <div className="input-group-modern">
+                <label>Etiquetas (Múltiple)</label>
+                <select
+                  multiple
+                  value={form.tags ? form.tags.split(",") : []}
+                  onChange={(e) => {
+                    const selected = Array.from(e.target.selectedOptions).map((opt) => opt.value);
+                    setForm({ ...form, tags: selected.join(",") });
+                  }}
+                >
+                  {tagsList.map((tag) => (
+                    <option key={tag} value={tag}>{tag}</option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
+
+          {/* SECCIÓN 2: IMAGEN Y DISEÑO */}
+          <div className="form-section">
+            <h3 className="form-section-title"><ImageIcon size={20} /> Imagen de Portada</h3>
+            
+            <div
+              className={`dropzone-modern ${dragActive ? "active" : ""}`}
+              onClick={openFileDialog}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                name="image"
+                onChange={handleChange}
+                hidden
+                accept="image/*"
+              />
+
+              {imagePreview ? (
+                <img src={imagePreview} alt="preview" className="image-preview-modern" />
+              ) : (
+                <>
+                  <div className="dropzone-icon">
+                    <ImageIcon size={32} />
+                  </div>
+                  <p>Arrastra una imagen aquí o haz click para seleccionar</p>
+                  <p style={{ fontSize: '12px', color: '#94a3b8' }}>PNG, JPG hasta 5MB recomendados</p>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* SECCIÓN 3: METAS Y FECHAS */}
+          <div className="form-section">
+            <h3 className="form-section-title"><Target size={20} /> Objetivos y Fechas</h3>
+            
+            <div className="form-grid-2" style={{ marginBottom: '15px' }}>
+              <div className="input-group-modern">
+                <label>Monto objetivo (Bs)</label>
+                <input
+                  name="goal_amount"
+                  value={form.goal_amount}
+                  onChange={handleChange}
+                  className={errors.goal_amount ? "input-error-modern" : ""}
+                  placeholder="Ej. 5000"
+                />
+                {errors.goal_amount && <span className="error-text-modern">{errors.goal_amount}</span>}
+              </div>
+
+              <div className="input-group-modern">
+                <label>¿Qué se hará con lo recaudado?</label>
+                <input
+                  name="goal_description"
+                  value={form.goal_description}
+                  onChange={handleChange}
+                  placeholder="Ej. Comprar medicamentos y víveres"
+                />
+              </div>
+            </div>
+
+            <div className="form-grid-2">
+              <div className="input-group-modern">
+                <label><Calendar size={14}/> Fecha inicio</label>
+                <input
+                  type="date"
+                  name="start_date"
+                  value={form.start_date}
+                  onChange={handleChange}
+                  className={errors.start_date ? "input-error-modern" : ""}
+                />
+                {errors.start_date && <span className="error-text-modern">{errors.start_date}</span>}
+              </div>
+
+              <div className="input-group-modern">
+                <label><Calendar size={14}/> Fecha fin</label>
+                <input
+                  type="date"
+                  name="end_date"
+                  value={form.end_date}
+                  onChange={handleChange}
+                  className={errors.end_date ? "input-error-modern" : ""}
+                />
+                {errors.end_date && <span className="error-text-modern">{errors.end_date}</span>}
+              </div>
+            </div>
+          </div>
+
+          {/* SECCIÓN 4: UBICACIÓN Y ESTADO */}
+          <div className="form-section">
+            <h3 className="form-section-title"><Settings size={20} /> Configuración Final</h3>
+            
+            <div className="form-grid-2" style={{ marginBottom: '15px' }}>
+              <div className="input-group-modern">
+                <label><MapPin size={14}/> Ciudad</label>
+                <input name="city" value={form.city} onChange={handleChange} placeholder="Ej. Santa Cruz"/>
+              </div>
+
+              <div className="input-group-modern">
+                <label><MapPin size={14}/> País</label>
+                <input name="country" value={form.country} onChange={handleChange} />
+              </div>
+            </div>
+
+            <div className="form-grid-2">
+              <div className="input-group-modern">
+                <label>Estado inicial</label>
+                <select name="status" value={form.status} onChange={handleChange}>
+                  <option value="draft">Borrador</option>
+                  <option value="active">Activa</option>
+                  <option value="paused">Pausada</option>
+                  <option value="finished">Finalizada</option>
+                </select>
+              </div>
+
+              <div className="input-group-modern">
+                <label>Prioridad de importancia</label>
+                <select name="priority" value={form.priority} onChange={handleChange}>
+                  <option value={1}>1 - Baja</option>
+                  <option value={2}>2</option>
+                  <option value={3}>3 - Media</option>
+                  <option value={4}>4</option>
+                  <option value={5}>5 - Urgente</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="input-group-modern" style={{ marginTop: '15px' }}>
+              <label style={{ display: 'flex', alignItems: 'center', cursor: 'pointer', gap: '8px' }}>
+                <input 
+                  type="checkbox" 
+                  name="is_public" 
+                  checked={form.is_public} 
+                  onChange={(e) => setForm({ ...form, is_public: e.target.checked })}
+                  style={{ width: 'auto', accentColor: '#14b8a6' }}
+                />
+                Hacer campaña visible para el público
+              </label>
+            </div>
+          </div>
+
         </div>
-  </form>
+      </div>
+
+      <div className="form-actions" style={{ display: 'flex', gap: '15px', justifyContent: 'flex-end', boxShadow: '0 -4px 10px rgba(0,0,0,0.05)' }}>
+        <button type="button" onClick={onSuccess} className="cancel-btn" style={{ padding: '12px 24px', borderRadius: '8px', fontWeight: '600' }}>
+          Cancelar
+        </button>
+
+        <button type="submit" className="primary-btn" style={{ padding: '12px 24px', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '600' }}>
+          <CheckCircle2 size={18} />
+          {initialData ? "Guardar cambios" : "Publicar campaña"}
+        </button>
+      </div>
+    </form>
   </div>
 );
 }

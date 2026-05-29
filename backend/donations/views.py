@@ -1,8 +1,9 @@
 from rest_framework.response import Response
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.generics import RetrieveAPIView
+from users.permissions import HasDonationsPermission
 
 from .models import Donation, DonationItem, DonationImage
 from campaigns.models import ActivityVolunteer
@@ -32,7 +33,10 @@ class DonationDetailView(RetrieveAPIView):
 # CREATE DONATION
 # =========================
 @api_view(["POST"])
+@permission_classes([IsAuthenticated])
 def api_create_donation(request):
+    if not (request.user.is_superuser or request.user.has_perm("make_donations")):
+        return Response({"error": "No tienes el permiso necesario para realizar donaciones."}, status=403)
 
     try:
         data = request.data
@@ -96,6 +100,7 @@ def api_create_donation(request):
 # ALL DONATIONS
 # =========================
 @api_view(["GET"])
+@permission_classes([IsAuthenticated, HasDonationsPermission])
 def api_all_donations(request):
 
     donations = Donation.objects.all().order_by("-created_at")
@@ -126,6 +131,7 @@ def api_campaign_donations(request, campaign_id):
 # UPDATE STATUS
 # =========================
 @api_view(["PATCH"])
+@permission_classes([IsAuthenticated, HasDonationsPermission])
 def api_update_status(request, donation_id):
 
     donation = update_donation_status(

@@ -1,3 +1,4 @@
+import uuid
 from django.db import models
 from django.conf import settings
 from users.models import Skill
@@ -167,6 +168,17 @@ class CampaignActivity(models.Model):
     # 🧾 ADMIN
     notes_admin = models.TextField(blank=True, null=True)
 
+    # 📱 QR Y ASISTENCIA
+    attendance_token = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    completion_token = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    responsable = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="supervised_activities"
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -233,6 +245,7 @@ class ActivityVolunteer(models.Model):
     class Status(models.TextChoices):
         APPLIED = "applied", "Postulado"
         APPROVED = "approved", "Aprobado"
+        PRESENT = "present", "Presente"
         REJECTED = "rejected", "Rechazado"
         COMPLETED = "completed", "Completado"
 
@@ -261,6 +274,7 @@ class ActivityVolunteer(models.Model):
 
     applied_at = models.DateTimeField(auto_now_add=True)
     approved_at = models.DateTimeField(null=True, blank=True)
+    arrived_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):

@@ -1,17 +1,19 @@
 import { useEffect, useState, useRef } from "react";
 import Navbar from "../../components/Navbar";
+import { API_URL } from "../../services/api";
 import { motion, AnimatePresence } from "framer-motion";
 import toast, { Toaster } from "react-hot-toast";
 import "./Profile.css";
 import InteractiveBackground from "../../components/InteractiveBackground";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import api from "../../services/api";
 import {
   User, Mail, Phone, MapPin, Calendar, Globe,
   Briefcase, Clock, Star, Shield, Edit3, Save,
   X, Activity, Heart, Award, Camera, CheckCircle,
-  TrendingUp, BookOpen, LogOut, ClipboardList
+  TrendingUp, BookOpen, LogOut, ClipboardList, ShieldCheck
 } from "lucide-react";
+import AssignedVerifications from "../volunteers/AssignedVerifications";
 
 // ─── CONSTANTES ──────────────────────────────────────────
 const TABS = [
@@ -76,9 +78,18 @@ function Profile() {
   const [user, setUser]       = useState(null);
   const [form, setForm]       = useState({});
   const [editing, setEditing] = useState(false);
-  const [activeTab, setActiveTab] = useState("overview");
+  const location = useLocation();
+  const [activeTab, setActiveTab] = useState(() => {
+    const params = new URLSearchParams(location.search);
+    const tabParam = params.get("tab");
+    if (tabParam) return tabParam;
+    if (location.state?.activeTab) return location.state.activeTab;
+    return "overview";
+  });
   const [activity, setActivity]   = useState({ donations: [], activities: [] });
+  const [coordData, setCoordData] = useState([]);
   const [loadingActivity, setLoadingActivity] = useState(false);
+  const [loadingCoordData, setLoadingCoordData] = useState(false);
   const [saving, setSaving]   = useState(false);
   const [imgPreview, setImgPreview] = useState(null);
   const fileRef = useRef();
@@ -89,7 +100,7 @@ function Profile() {
   // ── LOAD ─────────────────────────────────────────────
   const loadProfile = async () => {
     try {
-      const res = await fetch("http://127.0.0.1:8000/api/users/me/", {
+      const res = await fetch(`${API_URL}/api/users/me/`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
@@ -109,10 +120,34 @@ function Profile() {
     finally { setLoadingActivity(false); }
   };
 
+  const loadCoordData = async () => {
+    setLoadingCoordData(true);
+    try {
+      const res = await fetch(`${API_URL}/api/coordinator/activities/`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setCoordData(data);
+      }
+    } catch { /* silencioso */ }
+    finally { setLoadingCoordData(false); }
+  };
+
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { loadProfile(); }, []);
   useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const tabParam = params.get("tab");
+    if (tabParam) {
+      setActiveTab(tabParam);
+    } else if (location.state?.activeTab) {
+      setActiveTab(location.state.activeTab);
+    }
+  }, [location]);
+  useEffect(() => {
     if (activeTab === "activity") loadActivity();
+    if (activeTab === "coordination") loadCoordData();
   }, [activeTab]);
 
   // ── FORM HELPERS ─────────────────────────────────────
@@ -147,7 +182,7 @@ function Profile() {
     };
     if (form.role?.id) payload.role = form.role.id;
 
-    const res = await fetch("http://127.0.0.1:8000/api/users/me/", {
+    const res = await fetch(`${API_URL}/api/users/me/`, {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
@@ -188,6 +223,32 @@ function Profile() {
   );
 
   const userAge = age(user.fecha_nacimiento);
+
+  const totalHoras = activity.activities
+    .filter(a => a.status === 'completed')
+    .reduce((acc, curr) => acc + (curr.hours_contributed || 0), 0);
+    
+  const getStatusData = (status) => {
+    switch (status) {
+      case 'applied': return { text: 'Postulado', icon: Clock };
+      case 'approved': return { text: 'Aprobado', icon: CheckCircle };
+      case 'present': return { text: 'En progreso', icon: Activity };
+      case 'completed': return { text: 'Completado', icon: Award };
+      case 'rejected': return { text: 'Rechazado', icon: X };
+      default: return { text: status, icon: CheckCircle };
+    }
+  };
+
+  const isCoordinator = user.permissions?.includes("manage_activities") || user.permissions?.includes("manage_tasks");
+  const isSupervisor = user.permissions?.includes("verify_help_request");
+  
+  const visibleTabs = [...TABS];
+  if (isCoordinator) {
+    visibleTabs.push({ id: "coordination", label: "Coordinación", icon: ClipboardList });
+  }
+  if (isSupervisor) {
+    visibleTabs.push({ id: "verifications", label: "Visitas de Verificación", icon: ShieldCheck });
+  }
 
   // ── RENDER ────────────────────────────────────────────
   return (
@@ -262,6 +323,12 @@ function Profile() {
               color="#14b8a6"
             />
             <StatBadge
+              icon={Clock}
+              value={totalHoras > 0 ? totalHoras.toFixed(1) : "0"}
+              label="Horas Aportadas"
+              color="#8b5cf6"
+            />
+            <StatBadge
               icon={Star}
               value={user.skills?.length || 0}
               label="Habilidades"
@@ -279,7 +346,7 @@ function Profile() {
 
           {/* Navegación de tabs */}
           <nav className="sidebar-nav">
-            {TABS.map(({ id, label, icon: Icon }) => (
+            {visibleTabs.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 className={`sidebar-nav-btn ${activeTab === id ? "active" : ""}`}
@@ -671,7 +738,14 @@ function Profile() {
                                 </div>
                                 <div className="activity-item-meta">
                                   <span className="money-badge">{d.money_amount || 0} Bs</span>
-                                  <span className={`status-dot ${d.status}`}>{d.status}</span>
+                                  {(() => {
+                                    const { text, icon: StatusIcon } = getStatusData(d.status);
+                                    return (
+                                      <span className={`status-dot ${d.status}`}>
+                                        <StatusIcon size={12} /> {text}
+                                      </span>
+                                    );
+                                  })()}
                                 </div>
                               </motion.div>
                             ))}
@@ -703,8 +777,21 @@ function Profile() {
                                 <div className="activity-item-info">
                                   <strong>{a.activity}</strong>
                                   <span>{a.campaign} · {new Date(a.applied_at).toLocaleDateString("es-ES")}</span>
+                                  {a.status === 'completed' && (
+                                    <span style={{color: '#10b981', fontSize: '0.8rem', fontWeight: 600, display: 'flex', alignItems: 'center', marginTop: '4px'}}>
+                                      <Clock size={12} style={{marginRight: '4px'}}/>
+                                      {a.hours_contributed} horas aportadas
+                                    </span>
+                                  )}
                                 </div>
-                                <span className={`status-dot ${a.status}`}>{a.status}</span>
+                                {(() => {
+                                  const { text, icon: StatusIcon } = getStatusData(a.status);
+                                  return (
+                                    <span className={`status-dot ${a.status}`}>
+                                      <StatusIcon size={12} /> {text}
+                                    </span>
+                                  );
+                                })()}
                               </motion.div>
                             ))}
                           </div>
@@ -712,6 +799,126 @@ function Profile() {
                       </div>
                     </>
                   )}
+                </div>
+              )}
+
+              {/* ── TAB: COORDINACIÓN ──────────────────────── */}
+              {activeTab === "coordination" && isCoordinator && (
+                <div className="tab-content">
+                  <div className="tab-header">
+                    <h2>Panel de Coordinación</h2>
+                    <p>Resumen analítico de las actividades a tu cargo</p>
+                  </div>
+
+                  {loadingCoordData ? (
+                    <div className="loading-state"><div className="loading-spinner small" /></div>
+                  ) : coordData.length === 0 ? (
+                    <div className="empty-state-card">
+                      <ClipboardList size={40} opacity={0.3} />
+                      <h3>Sin actividades asignadas</h3>
+                      <p>No tienes actividades bajo tu coordinación actualmente.</p>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Métricas Globales */}
+                      <div className="metrics-grid" style={{ marginBottom: "20px" }}>
+                        <motion.div className="metric-card" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+                          <div className="metric-icon" style={{ background: "#e0f2fe", color: "#0ea5e9" }}><ClipboardList size={18} /></div>
+                          <div>
+                            <span className="metric-label">Actividades</span>
+                            <strong className="metric-val">{coordData.length}</strong>
+                          </div>
+                        </motion.div>
+                        <motion.div className="metric-card" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+                          <div className="metric-icon" style={{ background: "#fce7f3", color: "#ec4899" }}><User size={18} /></div>
+                          <div>
+                            <span className="metric-label">Voluntarios</span>
+                            <strong className="metric-val">
+                              {coordData.reduce((acc, curr) => acc + (curr.volunteers?.length || 0), 0)}
+                            </strong>
+                          </div>
+                        </motion.div>
+                        <motion.div className="metric-card" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
+                          <div className="metric-icon" style={{ background: "#dcfce7", color: "#10b981" }}><Clock size={18} /></div>
+                          <div>
+                            <span className="metric-label">En Progreso</span>
+                            <strong className="metric-val">
+                              {coordData.reduce((acc, curr) => acc + (curr.volunteers?.filter(v => v.status === "present").length || 0), 0)}
+                            </strong>
+                          </div>
+                        </motion.div>
+                        <motion.div className="metric-card" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
+                          <div className="metric-icon" style={{ background: "#fef3c7", color: "#f59e0b" }}><Award size={18} /></div>
+                          <div>
+                            <span className="metric-label">Finalizados</span>
+                            <strong className="metric-val">
+                              {coordData.reduce((acc, curr) => acc + (curr.volunteers?.filter(v => v.status === "completed").length || 0), 0)}
+                            </strong>
+                          </div>
+                        </motion.div>
+                      </div>
+
+                      {/* Lista Analítica de Actividades */}
+                      <div className="card">
+                        <h3 className="card-section-title"><Activity size={16} /> Desglose por Actividad</h3>
+                        <div className="skills-grid">
+                          {coordData.map((activity, i) => {
+                            const total = activity.volunteers?.length || 0;
+                            const completed = activity.volunteers?.filter(v => v.status === "completed").length || 0;
+                            const progress = total > 0 ? (completed / total) * 100 : 0;
+                            
+                            return (
+                              <motion.div key={activity.id} className="skill-card" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: i * 0.1 }}>
+                                <div className="skill-card-header">
+                                  <span className="skill-name">{activity.title}</span>
+                                  <span className="certified-badge" style={{ background: "#f1f5f9", color: "#475569" }}>
+                                    {new Date(activity.date).toLocaleDateString()}
+                                  </span>
+                                </div>
+                                <p style={{ fontSize: "0.85rem", color: "var(--text-light)", marginBottom: "12px", marginTop: "-4px" }}>
+                                  {activity.campaign_title}
+                                </p>
+                                
+                                <div className="skill-bar-wrap">
+                                  <div className="skill-bar-bg">
+                                    <motion.div 
+                                      className="skill-bar-fill" 
+                                      initial={{ width: 0 }} 
+                                      animate={{ width: `${progress}%` }} 
+                                      style={{ background: progress === 100 ? "linear-gradient(90deg, #10b981, #059669)" : "linear-gradient(90deg, #3b82f6, #2563eb)" }}
+                                    />
+                                  </div>
+                                  <span className="skill-pct">{Math.round(progress)}% Listo</span>
+                                </div>
+                                
+                                <div className="skill-meta" style={{ marginTop: "12px", display: "flex", justifyContent: "space-between" }}>
+                                  <span><User size={12} /> {total} Inscritos</span>
+                                  <span><CheckCircle size={12} /> {completed} Logrados</span>
+                                </div>
+                              </motion.div>
+                            );
+                          })}
+                        </div>
+                        <div style={{ marginTop: "20px", textAlign: "right" }}>
+                          <button className="btn-primary" onClick={() => navigate("/coordinator")} style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                            <MapPin size={16} />
+                            Ir al Panel de QRs
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* ── TAB: VISITAS DE VERIFICACIÓN ────────────── */}
+              {activeTab === "verifications" && isSupervisor && (
+                <div className="tab-content">
+                  <div className="tab-header">
+                    <h2>Visitas de Verificación</h2>
+                    <p>Gestiona y reporta sobre tus visitas de inspección asignadas en terreno.</p>
+                  </div>
+                  <AssignedVerifications isEmbed={true} />
                 </div>
               )}
 

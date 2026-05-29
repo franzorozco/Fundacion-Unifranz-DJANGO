@@ -12,8 +12,10 @@ import {
   CheckCircle,
   Clock,
   XCircle,
-  AlertCircle
+  AlertCircle,
+  HandHelping
 } from "lucide-react";
+import helpRequestService from "../../services/helpRequestService";
 
 function MyActivity() {
   const [data, setData] = useState({
@@ -21,7 +23,8 @@ function MyActivity() {
     activities: [],
     volunteer_applications: [],
     task_applications: [],
-    verifications: []
+    verifications: [],
+    help_requests: []
   });
   
   const [loading, setLoading] = useState(true);
@@ -36,12 +39,16 @@ function MyActivity() {
     setLoading(true);
     try {
       const res = await api.get("/my-activity/");
-      setData(res.data || { 
-        donations: [], 
-        activities: [], 
-        volunteer_applications: [], 
-        task_applications: [],
-        verifications: []
+      const helpRequests = await helpRequestService.getMyRequests();
+      setData({
+        ...(res.data || { 
+          donations: [], 
+          activities: [], 
+          volunteer_applications: [], 
+          task_applications: [],
+          verifications: []
+        }),
+        help_requests: helpRequests || []
       });
     } catch (err) {
       console.error(err);
@@ -147,6 +154,15 @@ function MyActivity() {
                 <Heart size={20} />
                 <span>Mis Donaciones</span>
                 <span className="count-badge">{data.donations?.length || 0}</span>
+              </button>
+
+              <button 
+                className={`nav-item ${activeTab === "help_requests" ? "active" : ""}`}
+                onClick={() => setActiveTab("help_requests")}
+              >
+                <HandHelping size={20} />
+                <span>Solicitudes de Ayuda</span>
+                <span className="count-badge">{data.help_requests?.length || 0}</span>
               </button>
             </nav>
           </aside>
@@ -312,6 +328,83 @@ function MyActivity() {
                           <button className="btn-secondary-outline" onClick={() => navigate(`/donations/${d.id}`)}>
                             Ver detalle
                           </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* TABS CONTENT: HELP REQUESTS */}
+            {activeTab === "help_requests" && (
+              <div className="tab-pane animate-fade-in">
+                <h2>Mis Solicitudes de Ayuda</h2>
+                <div className="card-grid">
+                  {data.help_requests.length === 0 ? (
+                    <div className="empty-dashboard-state">
+                      <HandHelping size={48} className="empty-icon" />
+                      <h3>No has realizado solicitudes de ayuda</h3>
+                      <button className="btn-primary" onClick={() => navigate("/request-help")}>Solicitar Ayuda</button>
+                    </div>
+                  ) : (
+                    data.help_requests.map((hr) => (
+                      <div key={hr.id} className="dashboard-card help-request-card">
+                        <div className="card-header">
+                          <div>
+                            <h3>{hr.title}</h3>
+                            <span className="request-type-badge">{hr.request_type_display}</span>
+                          </div>
+                          {renderStatusBadge(hr.status)}
+                        </div>
+                        
+                        <div className="card-body">
+                          <p className="description-text">{hr.description}</p>
+                          
+                          <div className="request-details-grid">
+                            <p><strong>Contacto:</strong> {hr.contact_name} ({hr.contact_phone})</p>
+                            <p><strong>Ubicación:</strong> {hr.ciudad} - {hr.direccion}</p>
+                            <p><strong>Solicitado el:</strong> {new Date(hr.created_at).toLocaleDateString()}</p>
+                          </div>
+
+                          {hr.items && hr.items.length > 0 && (
+                            <div className="requested-items-box">
+                              <strong>Víveres Solicitados:</strong>
+                              <ul>
+                                {hr.items.map((item) => (
+                                  <li key={item.id}>
+                                    • {item.item_name} (x{item.quantity} {item.unit})
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+
+                          {hr.verification_report && (
+                            <div className="verification-report-box">
+                              <h4><ShieldCheck size={16} /> Reporte de Verificación Presencial</h4>
+                              <p><strong>Supervisor:</strong> {hr.verification_report.verifier_details?.first_name || hr.verification_report.verifier_details?.username} ({hr.verification_report.verifier_details?.email})</p>
+                              <p><strong>¿Quién recibe?:</strong> {hr.verification_report.who_receives}</p>
+                              <p><strong>¿Dónde es?:</strong> {hr.verification_report.where_is_it}</p>
+                              <p><strong>¿Por qué donar?:</strong> {hr.verification_report.why_donate}</p>
+                              {hr.verification_report.notes && (
+                                <p><strong>Notas adicionales:</strong> {hr.verification_report.notes}</p>
+                              )}
+                              
+                              {hr.verification_report.photos && hr.verification_report.photos.length > 0 && (
+                                <div className="report-gallery">
+                                  <strong>Fotos de respaldo:</strong>
+                                  <div className="gallery-grid">
+                                    {hr.verification_report.photos.map((p) => (
+                                      <a key={p.id} href={`http://localhost:8000${p.image}`} target="_blank" rel="noopener noreferrer">
+                                        <img src={`http://localhost:8000${p.image}`} alt="respaldo" />
+                                      </a>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                     ))

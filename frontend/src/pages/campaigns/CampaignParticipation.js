@@ -28,6 +28,13 @@ function CampaignParticipation() {
   const token = localStorage.getItem("token");
 
     let currentUserId = null;
+    let permissions = [];
+    try {
+      permissions = JSON.parse(localStorage.getItem("userPermissions") || "[]");
+    } catch (e) {
+      permissions = [];
+    }
+    const canParticipate = permissions.includes("participate_activities");
 
     if (token) {
     const decoded = jwtDecode(token);
@@ -85,10 +92,13 @@ function CampaignParticipation() {
 const handleApply = async (e) => {
   e.preventDefault();
 
-  const token = localStorage.getItem("token");
-
   if (!token) {
     showToast("Debes iniciar sesión para postularte", "error");
+    return;
+  }
+
+  if (!canParticipate) {
+    showToast("No tienes el permiso necesario ('participate_activities') para participar en las actividades", "error");
     return;
   }
 
@@ -234,15 +244,18 @@ const handleApply = async (e) => {
 
               <button
               type="submit"
-              disabled={!selectedActivity || isAlreadyApplied}
+              disabled={!selectedActivity || isAlreadyApplied || (!canParticipate && token)}
               className={`cp-btn ${
-                  isAlreadyApplied ? "cp-btn-disabled" : ""
+                  isAlreadyApplied || (!canParticipate && token) ? "cp-btn-disabled" : ""
               }`}
+              style={(!canParticipate && token) ? { background: "#64748b", cursor: "not-allowed" } : {}}
               >
               <Send size={18} />
 
               {!selectedActivity
                   ? "Selecciona una actividad"
+                  : !canParticipate && token
+                  ? "Sin Permiso"
                   : isAlreadyApplied
                   ? "Ya estás postulado"
                   : "Confirmar postulación"}
