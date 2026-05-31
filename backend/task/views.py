@@ -46,6 +46,13 @@ class TaskViewSet(
 
     def get_permissions(self):
 
+        # Public read-only: anyone can browse and view tasks
+        if self.action in ["list", "retrieve"]:
+            return [
+                permissions.AllowAny()
+            ]
+
+        # Only admins/coordinators can create, edit or delete
         if self.action in [
             "create",
             "update",
@@ -56,6 +63,7 @@ class TaskViewSet(
                 IsAdminOrCoordinator()
             ]
 
+        # Everything else (apply, recommend, my_active_tasks, etc.) requires login
         return [
             permissions.IsAuthenticated()
         ]

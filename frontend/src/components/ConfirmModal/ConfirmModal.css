@@ -1,0 +1,169 @@
+/* =============================================
+   ConfirmModal — Premium Confirmation Dialog
+   ============================================= */
+
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: confirmFadeIn 0.18s ease;
+}
+
+@keyframes confirmFadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes confirmSlideUp {
+  from { opacity: 0; transform: translateY(20px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0)    scale(1);    }
+}
+
+.confirm-card {
+  background: #ffffff;
+  border-radius: 22px;
+  padding: 36px 32px 28px;
+  width: 420px;
+  max-width: calc(100vw - 40px);
+  box-shadow: 0 32px 64px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(255,255,255,0.06);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0;
+  animation: confirmSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ── Icon Ring ── */
+.confirm-icon-ring {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20px;
+  flex-shrink: 0;
+}
+
+.confirm-icon-danger  { background: #fef2f2; color: #dc2626; border: 2px solid #fecaca; }
+.confirm-icon-warning { background: #fffbeb; color: #d97706; border: 2px solid #fde68a; }
+.confirm-icon-info    { background: #eff6ff; color: #2563eb; border: 2px solid #bfdbfe; }
+.confirm-icon-success { background: #f0fdf4; color: #16a34a; border: 2px solid #bbf7d0; }
+
+/* ── Content ── */
+.confirm-body {
+  margin-bottom: 28px;
+}
+
+.confirm-title {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0 0 10px;
+  line-height: 1.3;
+  letter-spacing: -0.3px;
+  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.confirm-message {
+  font-size: 0.92rem;
+  color: #64748b;
+  margin: 0;
+  line-height: 1.6;
+  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+/* ── Buttons ── */
+.confirm-actions {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+}
+
+.confirm-btn-cancel,
+.confirm-btn-ok {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 12px 18px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  transition: all 0.22s cubic-bezier(0.25, 0.8, 0.25, 1);
+  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.confirm-btn-cancel {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1.5px solid #e2e8f0;
+}
+
+.confirm-btn-cancel:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+/* Variant OK buttons */
+.confirm-btn-ok-danger {
+  background: linear-gradient(135deg, #dc2626, #ef4444);
+  color: white;
+  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.3);
+}
+.confirm-btn-ok-danger:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(220, 38, 38, 0.4);
+}
+
+.confirm-btn-ok-warning {
+  background: linear-gradient(135deg, #d97706, #f59e0b);
+  color: white;
+  box-shadow: 0 4px 14px rgba(217, 119, 6, 0.3);
+}
+.confirm-btn-ok-warning:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(217, 119, 6, 0.4);
+}
+
+.confirm-btn-ok-info {
+  background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+  color: white;
+  box-shadow: 0 4px 14px rgba(29, 78, 216, 0.3);
+}
+.confirm-btn-ok-info:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(29, 78, 216, 0.4);
+}
+
+.confirm-btn-ok-success {
+  background: linear-gradient(135deg, #15803d, #22c55e);
+  color: white;
+  box-shadow: 0 4px 14px rgba(21, 128, 61, 0.3);
+}
+.confirm-btn-ok-success:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(21, 128, 61, 0.4);
+}
+
+/* ── Responsive ── */
+@media (max-width: 480px) {
+  .confirm-card {
+    padding: 28px 22px 22px;
+    border-radius: 18px;
+  }
+  .confirm-actions {
+    flex-direction: column-reverse;
+  }
+}

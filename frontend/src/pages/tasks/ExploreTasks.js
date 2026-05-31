@@ -13,13 +13,14 @@ import {
   Eye,
   Sparkles,
   SlidersHorizontal,
-  Lock,
   Info,
-  Clock,
   ThumbsUp,
-  Target,
-  X
+  X,
+  LogIn,
+  UserPlus,
+  Lock,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import InteractiveBackground from "../../components/InteractiveBackground";
 import { getTasks, applyTask, recommendTasks } from "../../services/TaskService";
@@ -28,27 +29,35 @@ import TaskDetailModal from "../../components/Tasks/TaskDetailModal";
 import "./ExploreTasks.css";
 
 function ExploreTasks() {
+  const navigate = useNavigate();
+
   const [tasks, setTasks] = useState([]);
   const [toast, setToast] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedTask, setSelectedTask] = useState(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
 
+  // Auth guard modal (shown when unauth user tries to interact)
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authModalContext, setAuthModalContext] = useState("apply"); // "apply" | "recommend"
+
   // User Profile & Skills comparison
   const [userProfile, setUserProfile] = useState(null);
 
   // Agent mode
-  const [agentMode, setAgentMode] = useState(false); // true = showing AI recommendations
+  const [agentMode, setAgentMode] = useState(false);
   const [agentLoading, setAgentLoading] = useState(false);
-  const [scanning, setScanning] = useState(false); // simulated scan animation
+  const [scanning, setScanning] = useState(false);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("all");
   const [cityFilter, setCityFilter] = useState("all");
-  const [sortBy, setSortBy] = useState("default"); // default | score | date | volunteers
+  const [sortBy, setSortBy] = useState("default");
 
   const token = localStorage.getItem("token");
+  const isLoggedIn = !!token;
+
   let permissions = [];
   try {
     permissions = JSON.parse(localStorage.getItem("userPermissions") || "[]");
@@ -59,8 +68,8 @@ function ExploreTasks() {
 
   useEffect(() => {
     loadTasks();
-    loadUserProfile();
-  }, []);
+    if (isLoggedIn) loadUserProfile();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const showToastMessage = (message, type = "success") => {
     setToast({ message, type });
@@ -68,14 +77,11 @@ function ExploreTasks() {
   };
 
   const loadUserProfile = async () => {
-    if (!token) return;
     try {
       const data = await getCurrentUser(token);
-      if (data) {
-        setUserProfile(data);
-      }
+      if (data) setUserProfile(data);
     } catch (error) {
-      console.error("Error al cargar perfil de usuario:", error);
+      console.error("Error al cargar perfil:", error);
     }
   };
 
@@ -97,14 +103,13 @@ function ExploreTasks() {
   };
 
   const handleRecommend = async () => {
-    if (!token) {
-      showToastMessage("Debes iniciar sesión para obtener recomendaciones personalizadas", "error");
+    if (!isLoggedIn) {
+      setAuthModalContext("recommend");
+      setShowAuthModal(true);
       return;
     }
     setScanning(true);
     setAgentLoading(true);
-    
-    // Simulate smart profile scan animation for 1.2s for visual feedback
     setTimeout(async () => {
       try {
         const data = await recommendTasks();
@@ -112,7 +117,7 @@ function ExploreTasks() {
         setAgentMode(true);
         showToastMessage("🤖 ¡Tareas ordenadas por compatibilidad con tu perfil!", "success");
       } catch (err) {
-        showToastMessage("Error al obtener recomendaciones. Verifica tu sesión.", "error");
+        showToastMessage("Error al obtener recomendaciones.", "error");
       } finally {
         setAgentLoading(false);
         setScanning(false);
@@ -121,15 +126,19 @@ function ExploreTasks() {
   };
 
   const handleApply = async (taskId) => {
+    if (!isLoggedIn) {
+      setAuthModalContext("apply");
+      setShowAuthModal(true);
+      return;
+    }
+    if (!canApplyTasks) {
+      showToastMessage(
+        "Necesitas el permiso 'apply_tasks' para postularte. Contacta al coordinador.",
+        "error"
+      );
+      return;
+    }
     try {
-      if (!token) {
-        showToastMessage("Debes iniciar sesión para postularte", "error");
-        return;
-      }
-      if (!canApplyTasks) {
-        showToastMessage("No tienes el permiso necesario ('apply_tasks') para postularte a tareas", "error");
-        return;
-      }
       const response = await applyTask(taskId);
       if (response.error) {
         showToastMessage(response.error, "error");
@@ -152,13 +161,13 @@ function ExploreTasks() {
     setIsDetailOpen(true);
   };
 
-  // Helper to check if user has a skill
   const userHasSkill = (skillId, skillName) => {
     if (!userProfile || !userProfile.skills) return false;
     return userProfile.skills.some(
       (us) =>
         us.skill === skillId ||
-        (us.skill_name && us.skill_name.toLowerCase().trim() === skillName.toLowerCase().trim())
+        (us.skill_name &&
+          us.skill_name.toLowerCase().trim() === skillName.toLowerCase().trim())
     );
   };
 
@@ -180,22 +189,123 @@ function ExploreTasks() {
     return 0;
   });
 
-  const uniqueCities = Array.from(new Set(tasks.map(t => t.city || "Remoto"))).sort();
-
-  const heroTask = sortedTasks.find(t => t.priority === "urgent" || t.priority === "high") || sortedTasks[0] || null;
-  const remainingTasks = heroTask ? sortedTasks.filter(t => t.id !== heroTask.id) : [];
-
+  const uniqueCities = Array.from(new Set(tasks.map((t) => t.city || "Remoto"))).sort();
+  const heroTask = sortedTasks.find((t) => t.priority === "urgent" || t.priority === "high") || sortedTasks[0] || null;
+  const remainingTasks = heroTask ? sortedTasks.filter((t) => t.id !== heroTask.id) : [];
   const priorityLabel = { low: "Baja", medium: "Media", high: "Alta", urgent: "Urgente" };
-
-  // Calculate statistics for tasks
-  const urgentCount = tasks.filter(t => t.priority === "urgent").length;
+  const urgentCount = tasks.filter((t) => t.priority === "urgent").length;
   const openCount = tasks.length;
-  const recommendedCount = tasks.filter(t => t.is_recommended || (t.agent_score && t.agent_score >= 70)).length;
+  const recommendedCount = tasks.filter((t) => t.is_recommended || (t.agent_score && t.agent_score >= 70)).length;
+
+  // Render apply button — smart flow based on auth state
+  const renderApplyButton = (task, variant = "card") => {
+    const isHero = variant === "hero";
+    const btnClass = isHero ? "btn-primary apply-hero-btn" : "btn-secondary apply-btn";
+
+    if (!isLoggedIn) {
+      return (
+        <button
+          onClick={() => { setAuthModalContext("apply"); setShowAuthModal(true); }}
+          className={`${btnClass} auth-cta-btn`}
+        >
+          <LogIn size={isHero ? 20 : 16} />
+          {isHero ? "Iniciar sesión para postularme" : "Iniciar sesión"}
+        </button>
+      );
+    }
+
+    if (!canApplyTasks) {
+      return (
+        <div className="lock-tooltip-container">
+          <button className={`${btnClass} disabled-lock`} disabled>
+            <Lock size={isHero ? 18 : 14} /> Sin Permiso
+          </button>
+          <span className={`lock-tooltip-bubble ${isHero ? "" : "card-tooltip"}`}>
+            <Info size={12} style={{ marginRight: 4 }} />
+            Contacta al coordinador para obtener acceso.
+          </span>
+        </div>
+      );
+    }
+
+    return (
+      <button onClick={() => handleApply(task.id)} className={btnClass}>
+        <Briefcase size={isHero ? 20 : 16} />
+        {isHero ? "Postularme Ahora" : "Postularme"}
+      </button>
+    );
+  };
 
   return (
     <div className="explore">
       <InteractiveBackground />
       <Navbar />
+
+      {/* AUTH MODAL */}
+      {showAuthModal && (
+        <div className="auth-modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) setShowAuthModal(false); }}>
+          <div className="auth-modal-card">
+            <button className="auth-modal-close" onClick={() => setShowAuthModal(false)}>
+              <X size={20} />
+            </button>
+
+            <div className="auth-modal-icon-ring">
+              {authModalContext === "apply" ? <Briefcase size={28} /> : <Sparkles size={28} />}
+            </div>
+
+            <h2>
+              {authModalContext === "apply"
+                ? "¡Únete como voluntario!"
+                : "Personaliza tus recomendaciones"}
+            </h2>
+            <p>
+              {authModalContext === "apply"
+                ? "Para postularte a esta tarea de voluntariado necesitas tener una cuenta. Es gratis y solo toma un minuto."
+                : "Inicia sesión para que nuestra IA analice tu perfil y te recomiende las tareas más afines a tus habilidades."}
+            </p>
+
+            <div className="auth-modal-actions">
+              <button
+                className="auth-modal-btn-primary"
+                onClick={() => navigate("/login")}
+              >
+                <LogIn size={18} /> Iniciar Sesión
+              </button>
+              <button
+                className="auth-modal-btn-secondary"
+                onClick={() => navigate("/register")}
+              >
+                <UserPlus size={18} /> Crear Cuenta Gratis
+              </button>
+            </div>
+
+            <p className="auth-modal-note">
+              ¿Solo quieres explorar? Puedes seguir viendo las tareas sin iniciar sesión.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* PUBLIC WELCOME BANNER — only for guests */}
+      {!isLoggedIn && !isLoading && tasks.length > 0 && (
+        <div className="public-welcome-banner">
+          <div className="public-welcome-inner">
+            <span className="public-welcome-emoji">🌟</span>
+            <div>
+              <strong>Explora nuestras oportunidades de voluntariado</strong>
+              <span>Puedes ver todas las tareas libremente. Para participar, necesitas crear una cuenta.</span>
+            </div>
+            <div className="public-welcome-actions">
+              <button className="welcome-btn-login" onClick={() => navigate("/login")}>
+                <LogIn size={15} /> Iniciar sesión
+              </button>
+              <button className="welcome-btn-register" onClick={() => navigate("/register")}>
+                <UserPlus size={15} /> Registrarse
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* HERO SECTION */}
       {!isLoading && heroTask && (
@@ -212,7 +322,7 @@ function ExploreTasks() {
             </span>
             <h1>{heroTask.title}</h1>
             <p className="hero-task-desc">{heroTask.description?.slice(0, 180)}...</p>
-            
+
             <div className="hero-info">
               <span><MapPin size={18} /> {heroTask.city || "Remoto"}</span>
               <span><Users size={18} /> {heroTask.current_volunteers} / {heroTask.required_volunteers} Voluntarios</span>
@@ -222,24 +332,7 @@ function ExploreTasks() {
             </div>
 
             <div className="hero-cta-row">
-              {token && !canApplyTasks ? (
-                <div className="lock-tooltip-container">
-                  <button className="btn-primary apply-hero-btn disabled-lock">
-                    <Lock size={18} /> Sin Permiso para Postular
-                  </button>
-                  <span className="lock-tooltip-bubble">
-                    <Info size={14} style={{ marginRight: 6 }} />
-                    Requiere el permiso 'apply_tasks' para postularse.
-                  </span>
-                </div>
-              ) : (
-                <button
-                  onClick={() => handleApply(heroTask.id)}
-                  className="btn-primary apply-hero-btn"
-                >
-                  <Briefcase size={20} /> Postularme Ahora
-                </button>
-              )}
+              {renderApplyButton(heroTask, "hero")}
               <button onClick={() => openDetail(heroTask)} className="btn-detail-hero">
                 <Eye size={18} /> Detalles de Tarea
               </button>
@@ -250,33 +343,29 @@ function ExploreTasks() {
 
       {/* MAIN SECTION */}
       <section className="campaigns-section tasks-section">
-        {/* STATS OVERVIEW CARDS */}
+        {/* STATS */}
         <div className="stats-row animate-fade-in">
           <div className="stat-card">
-            <div className="stat-icon-wrapper blue">
-              <Briefcase size={20} />
-            </div>
+            <div className="stat-icon-wrapper blue"><Briefcase size={20} /></div>
             <div className="stat-info">
               <span className="stat-val">{openCount}</span>
               <span className="stat-lbl">Tareas Disponibles</span>
             </div>
           </div>
           <div className="stat-card">
-            <div className="stat-icon-wrapper red">
-              <AlertCircle size={20} />
-            </div>
+            <div className="stat-icon-wrapper red"><AlertCircle size={20} /></div>
             <div className="stat-info">
               <span className="stat-val">{urgentCount}</span>
               <span className="stat-lbl">Tareas Urgentes</span>
             </div>
           </div>
           <div className="stat-card">
-            <div className="stat-icon-wrapper purple">
-              <Sparkles size={20} />
-            </div>
+            <div className="stat-icon-wrapper purple"><Sparkles size={20} /></div>
             <div className="stat-info">
-              <span className="stat-val">{token ? recommendedCount : "-"}</span>
-              <span className="stat-lbl">Compatibles con tu Perfil</span>
+              <span className="stat-val">{isLoggedIn && agentMode ? recommendedCount : isLoggedIn ? "—" : "—"}</span>
+              <span className="stat-lbl">
+                {isLoggedIn ? "Compatibles con tu Perfil" : "Inicia sesión para ver tu match"}
+              </span>
             </div>
           </div>
         </div>
@@ -328,7 +417,7 @@ function ExploreTasks() {
                 <MapPin size={15} className="select-icon" />
                 <select value={cityFilter} onChange={(e) => setCityFilter(e.target.value)} className="filter-select">
                   <option value="all">Todas las ubicaciones</option>
-                  {uniqueCities.map(city => (
+                  {uniqueCities.map((city) => (
                     <option key={city} value={city}>{city}</option>
                   ))}
                 </select>
@@ -345,7 +434,7 @@ function ExploreTasks() {
               </div>
             </div>
 
-            {/* AGENT BUTTON */}
+            {/* AI RECOMMEND BUTTON */}
             <button
               className={`btn-agent-recommend ${agentMode ? "active" : ""} ${agentLoading ? "loading" : ""}`}
               onClick={agentMode ? loadTasks : handleRecommend}
@@ -355,6 +444,8 @@ function ExploreTasks() {
                 <><Loader2 size={16} className="spinner-icon animate-spin" /> Analizando perfil...</>
               ) : agentMode ? (
                 <><CheckCircle size={16} /> Modo IA Activo</>
+              ) : !isLoggedIn ? (
+                <><Sparkles size={16} /> Recomendaciones IA</>
               ) : (
                 <><Sparkles size={16} /> Recomendar para mí</>
               )}
@@ -362,7 +453,7 @@ function ExploreTasks() {
           </div>
         </div>
 
-        {/* SCANNING LOADING VIEW */}
+        {/* SCANNING VIEW */}
         {scanning ? (
           <div className="scanning-view glass-card animate-fade-in">
             <div className="scan-radar-wrapper">
@@ -382,7 +473,7 @@ function ExploreTasks() {
             {agentMode && (
               <div className="agent-banner animate-fade-in">
                 <Sparkles size={18} />
-                <p>Las tareas se han ordenado con algoritmos inteligentes de emparejamiento. Las que muestran el badge <strong>⭐ Recomendada</strong> tienen alta compatibilidad.</p>
+                <p>Las tareas se han ordenado con algoritmos inteligentes. Las que muestran el badge <strong>⭐ Recomendada</strong> tienen alta compatibilidad.</p>
               </div>
             )}
 
@@ -391,12 +482,13 @@ function ExploreTasks() {
                 const progress = t.required_volunteers
                   ? (t.current_volunteers / t.required_volunteers) * 100
                   : 0;
-                
-                const isUrgent = t.priority === "urgent";
                 const isRecommended = agentMode && t.is_recommended;
 
                 return (
-                  <div className={`campaign-card glass-card task-card-item ${isRecommended ? "agent-recommended-card glow-glow" : ""}`} key={t.id}>
+                  <div
+                    className={`campaign-card glass-card task-card-item ${isRecommended ? "agent-recommended-card glow-glow" : ""}`}
+                    key={t.id}
+                  >
                     <div className="card-content">
                       <div className="task-header-badge">
                         <span className={`priority-badge priority-${t.priority}`}>
@@ -413,7 +505,6 @@ function ExploreTasks() {
                       <h3>{t.title}</h3>
                       <p className="task-desc">{t.description?.slice(0, 110)}...</p>
 
-                      {/* CHATBOT DIALOG STYLE AI REASONING */}
                       {agentMode && t.agent_breakdown && (
                         <div className="agent-reasoning-bubble animate-fade-in">
                           <div className="bot-avatar-badge">🤖 IA</div>
@@ -425,7 +516,6 @@ function ExploreTasks() {
                         </div>
                       )}
 
-                      {/* SKILLS CHIPS - HIGHLIGHT MATCHES IN GREEN */}
                       {t.required_skills_data && t.required_skills_data.length > 0 && (
                         <div className="skills-mini-list">
                           {t.required_skills_data.map((skill) => {
@@ -451,7 +541,7 @@ function ExploreTasks() {
                             <span><Calendar size={14} /> {new Date(t.scheduled_date).toLocaleDateString()}</span>
                           )}
                         </div>
-                        
+
                         <div className="progress-bar-container">
                           <div className="progress-info">
                             <span className="progress-label">Llenado de Cupos</span>
@@ -467,28 +557,7 @@ function ExploreTasks() {
                         <button onClick={() => openDetail(t)} className="btn-detail-sm">
                           <Eye size={14} /> Ver Más
                         </button>
-                        
-                        {token && !canApplyTasks ? (
-                          <div className="lock-tooltip-container btn-full-width">
-                            <button
-                              className="btn-secondary apply-btn disabled-lock"
-                              disabled={true}
-                            >
-                              <Lock size={14} /> Sin Permiso
-                            </button>
-                            <span className="lock-tooltip-bubble card-tooltip">
-                              <Info size={12} style={{ marginRight: 4 }} />
-                              Permiso 'apply_tasks' requerido
-                            </span>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={() => handleApply(t.id)}
-                            className="btn-secondary apply-btn"
-                          >
-                            <Briefcase size={16} /> Postularme
-                          </button>
-                        )}
+                        {renderApplyButton(t, "card")}
                       </div>
                     </div>
                   </div>
@@ -502,7 +571,10 @@ function ExploreTasks() {
                 <h3>No se encontraron tareas</h3>
                 <p>Prueba a limpiar tus filtros o cambiar la búsqueda.</p>
                 {(searchQuery !== "" || priorityFilter !== "all" || cityFilter !== "all") && (
-                  <button className="clear-filters-btn" onClick={() => { setSearchQuery(""); setPriorityFilter("all"); setCityFilter("all"); }}>
+                  <button
+                    className="clear-filters-btn"
+                    onClick={() => { setSearchQuery(""); setPriorityFilter("all"); setCityFilter("all"); }}
+                  >
                     Limpiar filtros
                   </button>
                 )}
@@ -520,7 +592,9 @@ function ExploreTasks() {
 
       {toast && (
         <div className={`toast-notification ${toast.type}`}>
-          {toast.type === "success" ? <CheckCircle size={18} className="toast-icon success" /> : <AlertCircle size={18} className="toast-icon error" />}
+          {toast.type === "success"
+            ? <CheckCircle size={18} className="toast-icon success" />
+            : <AlertCircle size={18} className="toast-icon error" />}
           <span>{toast.message}</span>
         </div>
       )}

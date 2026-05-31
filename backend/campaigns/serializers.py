@@ -77,6 +77,7 @@ class CampaignSerializer(serializers.ModelSerializer):
     class Meta:
         model = Campaign
         fields = "__all__"
+        read_only_fields = ['created_by', 'manager']
 
     def get_total_volunteers(self, obj):
         return ActivityVolunteer.objects.filter(

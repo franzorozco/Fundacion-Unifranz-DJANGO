@@ -388,13 +388,13 @@ function Campaigns() {
       {/* MODAL CREAR / EDITAR CAMPAÑA */}
       {modalOpen && (
         <div className="modal-overlay" onClick={closeModal}>
-          <div onClick={(e) => e.stopPropagation()} className="modal" style={{ width: "650px", maxWidth: "90%", maxHeight: "90vh", display: "flex", flexDirection: "column" }}>
+          <div onClick={(e) => e.stopPropagation()} className="modal" style={{ width: "650px", maxWidth: "90%", maxHeight: "90vh", display: "flex", flexDirection: "column", overflowY: "auto" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
               <h3 style={{ margin: 0 }}>{editing ? "Editar Campaña" : "Crear Campaña"}</h3>
               <button onClick={closeModal} className="cancel-btn" style={{ background: "transparent", border: "none", fontSize: "1.2rem", cursor: "pointer" }}>✕</button>
             </div>
 
-            <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+            <div style={{ flex: 1, overflow: "visible", display: "flex", flexDirection: "column" }}>
               <CampaignForm
                 initialData={editing}
                 onSuccess={() => {

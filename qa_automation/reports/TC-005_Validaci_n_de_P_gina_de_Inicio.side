@@ -1,0 +1,36 @@
+{
+  "id": "f283ab71-8552-4967-aaff-5fb648b5fc06",
+  "version": "2.0",
+  "name": "Validaci\u00f3n de P\u00e1gina de Inicio",
+  "url": "http://localhost:3000",
+  "tests": [
+    {
+      "id": "5938daae-bce7-4241-8039-e3c1eabe47bf",
+      "name": "Validaci\u00f3n de P\u00e1gina de Inicio",
+      "commands": [
+        {
+          "id": "47c13beb-0dbe-4840-b753-7da1f49e9dc8",
+          "command": "open",
+          "target": "/",
+          "value": ""
+        }
+      ]
+    }
+  ],
+  "suites": [
+    {
+      "id": "2e7bec9a-33f3-4af5-ad2d-4763538a0e4b",
+      "name": "Default Suite",
+      "persistSession": false,
+      "parallel": false,
+      "timeout": 300,
+      "tests": [
+        "5938daae-bce7-4241-8039-e3c1eabe47bf"
+      ]
+    }
+  ],
+  "urls": [
+    "http://localhost:3000"
+  ],
+  "plugins": []
+}

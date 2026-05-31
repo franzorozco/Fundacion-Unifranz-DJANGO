@@ -45,26 +45,28 @@ const [form, setForm] = useState({
   const validate = (name, value) => {
     let error = "";
 
-    if (name === "title" && value.length < 3) {
+    if (name === "title" && (!value || value.length < 3)) {
       error = "El título debe tener al menos 3 caracteres";
     }
 
-    if (name === "description" && value.length < 10) {
+    if (name === "description" && (!value || value.length < 10)) {
       error = "La descripción debe ser más detallada";
     }
 
-    if (name === "goal_amount") {
+    if (name === "goal_amount" && value !== "" && value !== null) {
       if (isNaN(value)) error = "Solo números";
-      else if (value <= 0) error = "Debe ser mayor a 0";
+      else if (Number(value) <= 0) error = "Debe ser mayor a 0";
     }
 
     if (name === "start_date") {
-      if (form.end_date && value > form.end_date) {
+      if (!value) {
+        error = "La fecha de inicio es requerida";
+      } else if (form.end_date && value > form.end_date) {
         error = "La fecha inicio no puede ser mayor al fin";
       }
     }
 
-    if (name === "end_date") {
+    if (name === "end_date" && value) {
       if (form.start_date && value < form.start_date) {
         error = "La fecha fin no puede ser menor al inicio";
       }
@@ -115,6 +117,17 @@ const [form, setForm] = useState({
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
+      toast.error("Por favor, revisa los campos en rojo.");
+      
+      // Hacer scroll automático al primer error
+      setTimeout(() => {
+        const firstError = document.querySelector(".input-error-modern");
+        if (firstError) {
+          firstError.scrollIntoView({ behavior: "smooth", block: "center" });
+          firstError.focus();
+        }
+      }, 100);
+
       return;
     }
 
@@ -122,7 +135,12 @@ const [form, setForm] = useState({
 
     const formData = new FormData();
     Object.keys(form).forEach((key) => {
-      if (form[key]) formData.append(key, form[key]);
+      const val = form[key];
+      if (val !== null && val !== undefined && val !== "") {
+        formData.append(key, val);
+      } else if (val === false || val === 0) {
+        formData.append(key, val);
+      }
     });
 
     try {
@@ -140,6 +158,7 @@ const [form, setForm] = useState({
 
     } catch (error) {
       console.error("Error al guardar campaña:", error);
+      console.error("Detalles del servidor:", error.response?.data);
       toast.error("Hubo un error al guardar. Verifica los campos e inténtalo de nuevo.");
     }
   };
@@ -224,7 +243,6 @@ const handleDrop = (e) => {
 
   return (
   <div className="campaign-form-container">
-    <Toaster position="top-center" />
     <form onSubmit={handleSubmit} className="campaign-form">
       <div className="form-scroll">
         <div className="campaign-form-modern">
@@ -262,7 +280,7 @@ const handleDrop = (e) => {
             <div className="form-grid-2">
               <div className="input-group-modern">
                 <label>Categoría</label>
-                <select name="category" value={form.category} onChange={handleChange}>
+                <select name="category" value={form.category || ""} onChange={handleChange}>
                   <option value="">Seleccionar categoría</option>
                   {categories.map((cat) => (
                     <option key={cat} value={cat}>{cat}</option>

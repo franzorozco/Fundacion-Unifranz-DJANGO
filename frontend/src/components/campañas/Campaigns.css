@@ -1,26 +1,21 @@
 .campaign-form-container {
-  height: 100%;
   display: flex;
   justify-content: center;
   align-items: stretch;
   padding: 10px 0;
+  box-sizing: border-box;
 }
 
 .campaign-form {
   width: 100%;
   max-width: 600px;
-  height: 100%;
   display: flex;
   flex-direction: column;
   background: #fff;
   border-radius: 12px;
-  overflow: hidden; /* importante */
 }
 
-/* 🔥 AQUÍ ESTÁ LA MAGIA */
 .form-scroll {
-  flex: 1;
-  overflow-y: auto;
   padding: 20px;
 }
 

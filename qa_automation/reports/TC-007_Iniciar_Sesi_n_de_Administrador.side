@@ -1,0 +1,102 @@
+{
+  "id": "b01e3ddd-f092-4335-804f-92f67f8fb1ce",
+  "version": "2.0",
+  "name": "Iniciar Sesi\u00f3n de Administrador",
+  "url": "http://localhost:3000",
+  "tests": [
+    {
+      "id": "269d7105-c7d4-443e-a983-0fae92812294",
+      "name": "Iniciar Sesi\u00f3n de Administrador",
+      "commands": [
+        {
+          "id": "e61e4e32-27c2-4f2e-a824-19ee30d562b6",
+          "command": "open",
+          "target": "/",
+          "value": ""
+        },
+        {
+          "id": "1e340688-26a4-4e8f-bbb3-82c8ced92c2d",
+          "command": "click",
+          "target": "css=[data-qa-id='qa-el-6']",
+          "value": ""
+        },
+        {
+          "id": "c584b084-42b3-4e65-8b98-d9fed448eb04",
+          "command": "type",
+          "target": "css=[data-qa-id='qa-el-5']",
+          "value": "admin@gmail.com"
+        },
+        {
+          "id": "cb147c21-7938-4e4c-ad5a-5d32b2f023c1",
+          "command": "type",
+          "target": "css=[data-qa-id='qa-el-6']",
+          "value": "123456"
+        },
+        {
+          "id": "a165dd61-e70a-4402-9b5c-fd3bc59ce814",
+          "command": "click",
+          "target": "css=[data-qa-id='qa-el-8']",
+          "value": ""
+        },
+        {
+          "id": "5bc38e81-6b1e-4457-906a-1debfc72f9b9",
+          "command": "click",
+          "target": "css=[data-qa-id='qa-el-2']",
+          "value": ""
+        },
+        {
+          "id": "6a2e507d-38dd-4174-b6a1-c1647f2df0bd",
+          "command": "click",
+          "target": "css=",
+          "value": ""
+        },
+        {
+          "id": "d1009c9b-8cd1-43f1-90fe-db45835303aa",
+          "command": "click",
+          "target": "css=",
+          "value": ""
+        },
+        {
+          "id": "c342764b-c1ef-4785-b08c-6f9a30982daf",
+          "command": "click",
+          "target": "css=[data-qa-id='qa-el-1']",
+          "value": ""
+        },
+        {
+          "id": "57637a9e-ce5e-430d-90e5-6271781cc0b3",
+          "command": "click",
+          "target": "css=",
+          "value": ""
+        },
+        {
+          "id": "1d28ef0e-7377-493f-af92-daaada9efa41",
+          "command": "click",
+          "target": "css=[data-qa-id='qa-el-20']",
+          "value": ""
+        },
+        {
+          "id": "9213f8ed-a50a-4c28-a997-39b216556c66",
+          "command": "click",
+          "target": "css=[data-qa-id='qa-el-2']",
+          "value": ""
+        }
+      ]
+    }
+  ],
+  "suites": [
+    {
+      "id": "6b6fda58-6b68-4ff3-8c86-8ad991339085",
+      "name": "Default Suite",
+      "persistSession": false,
+      "parallel": false,
+      "timeout": 300,
+      "tests": [
+        "269d7105-c7d4-443e-a983-0fae92812294"
+      ]
+    }
+  ],
+  "urls": [
+    "http://localhost:3000"
+  ],
+  "plugins": []
+}
