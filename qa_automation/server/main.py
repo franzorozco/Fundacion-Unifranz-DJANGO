@@ -246,6 +246,35 @@ async def stop_test():
         return {"status": "ok", "message": "Señal enviada"}
     return {"status": "error", "message": "No hay prueba corriendo"}
 
+@app.post("/api/pause")
+async def pause_test():
+    global pause_control
+    if current_task and current_task.is_alive():
+        pause_control["is_paused"] = True
+        sync_log("[SYSTEM] Solicitud de pausa recibida.")
+        return {"status": "ok", "message": "Prueba pausada"}
+    return {"status": "error", "message": "No hay prueba corriendo para pausar"}
+
+@app.post("/api/resume")
+async def resume_test():
+    global pause_control
+    if current_task and current_task.is_alive():
+        pause_control["is_paused"] = False
+        pause_control["step_by_step"] = False
+        sync_log("[SYSTEM] Solicitud de reanudación recibida.")
+        return {"status": "ok", "message": "Prueba reanudada"}
+    return {"status": "error", "message": "No hay prueba corriendo para reanudar"}
+
+@app.post("/api/step")
+async def step_test():
+    global pause_control
+    if current_task and current_task.is_alive():
+        pause_control["is_paused"] = False
+        pause_control["step_by_step"] = True
+        sync_log("[SYSTEM] Solicitud de ejecutar un paso recibida.")
+        return {"status": "ok", "message": "Ejecutando un paso"}
+    return {"status": "error", "message": "No hay prueba corriendo para avanzar paso"}
+
 @app.get("/api/download/{filename}")
 async def download_report(filename: str):
     # Validar que el filename sea seguro (no directory traversal)
@@ -254,4 +283,9 @@ async def download_report(filename: str):
         
     filepath = os.path.join(reports_dir, filename)
     if os.path.exists(filepath):
-        return FileResponse(path=filepath, filename=filename, media_type="applicatio
+        return FileResponse(path=filepath, filename=filename, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    return {"error": "Reporte no encontrado"}
+
+@app.get("/")
+async def serve_index():
+    return FileResponse(os.path.join(static_dir, "index.html"))

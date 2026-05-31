@@ -68,12 +68,12 @@ class QAAgent:
                 api_key=api_key,
                 base_url="https://api.groq.com/openai/v1"
             )
-            # Usamos Qwen 3 32B (Muy inteligente, activo en 2026 y con cuota de tokens nueva)
+
             self.model_name = "qwen/qwen3-32b"
             
         elif self.provider == "ollama":
             self.client = OpenAI(
-                api_key="ollama", # Requerido por la librería, pero ignorado por Ollama local
+                api_key="ollama",
                 base_url="http://localhost:11434/v1"
             )
             self.model_name = "llama3.2:1b"
@@ -85,22 +85,22 @@ class QAAgent:
             self.client = OpenAI(api_key=api_key)
             self.model_name = "gpt-4o"
         
-    def get_next_action(self, dom_elements, page_text, last_action_result):
+    def get_next_action(self, dom_elements, page_text, last_action_result, log_callback=None):
         dom_json = json.dumps(dom_elements, ensure_ascii=False)
         
         user_message = f"""
-OBJETIVO PRINCIPAL: {self.main_objective}
+            OBJETIVO PRINCIPAL: {self.main_objective}
 
-RESULTADO DE TU ACCIÓN ANTERIOR: {last_action_result}
+            RESULTADO DE TU ACCIÓN ANTERIOR: {last_action_result}
 
-TEXTO PLANO DE LA PÁGINA ACTUAL (Úsalo para verificar errores o éxitos):
-{page_text}
+            TEXTO PLANO DE LA PÁGINA ACTUAL (Úsalo para verificar errores o éxitos):
+            {page_text}
 
-ELEMENTOS INTERACTIVOS VISIBLES ACTUALMENTE (DOM):
-{dom_json}
+            ELEMENTOS INTERACTIVOS VISIBLES ACTUALMENTE (DOM):
+            {dom_json}
 
-¿Cuál es tu siguiente acción lógica para acercarte al objetivo? Evalúa el texto de la página para no repetir errores. Devuelve SOLO el JSON.
-"""
+            ¿Cuál es tu siguiente acción lógica para acercarte al objetivo? Evalúa el texto de la página para no repetir errores. Devuelve SOLO el JSON.
+            """
         
         # El sistema ReAct necesita historial
         messages = [{"role": "system", "content": generar_prompt_sistema()}]
@@ -131,11 +131,19 @@ ELEMENTOS INTERACTIVOS VISIBLES ACTUALMENTE (DOM):
                 })
                 return json_data
             else:
-                print("  ⚠️ GPT-4o devolvió un formato incorrecto.")
+                msg = "⚠️ El motor de IA devolvió un formato que no se pudo parsear como JSON válido."
+                if log_callback:
+                    log_callback(f"[ERROR] {msg}")
+                else:
+                    print(msg)
                 return None
                 
         except Exception as e:
-            print(f"Error comunicándose con OpenAI: {e}")
+            msg = f"Error comunicándose con la IA ({self.provider}): {e}"
+            if log_callback:
+                log_callback(f"[ERROR] {msg}")
+            else:
+                print(msg)
             return None
 
     def summarize_report(self, raw_results, log_callback=None):

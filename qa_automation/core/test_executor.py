@@ -157,7 +157,7 @@ def execute_autonomous_test(main_objective, reports_dir, log_callback=None, stop
                 page_text = extracted_data['text']
                 
                 log("[THINK] Razonando siguiente jugada...")
-                ai_decision = agent.get_next_action(elements, page_text, last_action_result)
+                ai_decision = agent.get_next_action(elements, page_text, last_action_result, log_callback=log)
                 
                 if not ai_decision:
                     raise Exception("Fallo crítico de comunicación con la IA.")

@@ -6,8 +6,7 @@ import datetime
 
 class DocGenerator:
     def append_test_case(self, doc, data):
-        # --- TÍTULO DEL CASO ESPECÍFICO ---
-        # Añadimos un encabezado para identificar cada prueba individualmente
+        # TÍTULO DEL CASO ESPECÍFICO Y FECHA DE EJECUCIÓN
         doc.add_heading(f"Test: {data.get('titulo', 'Sin Título')}", level=1)
         doc.add_paragraph(
             f"Fecha de ejecución técnica: {datetime.datetime.now().strftime('%d/%m/%Y %H:%M')}"
