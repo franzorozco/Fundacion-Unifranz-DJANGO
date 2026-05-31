@@ -16,6 +16,7 @@ import {
   HandHelping
 } from "lucide-react";
 import helpRequestService from "../../services/helpRequestService";
+import ConfirmModal from "../../components/ConfirmModal/ConfirmModal";
 
 function MyActivity() {
   const [data, setData] = useState({
@@ -29,7 +30,13 @@ function MyActivity() {
   
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("activities");
+  const [confirmState, setConfirmState] = useState({ open: false, onConfirm: null, title: "", message: "", confirmText: "", variant: "warning", icon: undefined });
   const navigate = useNavigate();
+
+  const openConfirm = ({ title, message, confirmText, variant, icon, onConfirm }) => {
+    setConfirmState({ open: true, title, message, confirmText, variant, icon, onConfirm });
+  };
+  const closeConfirm = () => setConfirmState(s => ({ ...s, open: false, onConfirm: null }));
 
   useEffect(() => {
     loadActivity();
@@ -57,14 +64,22 @@ function MyActivity() {
     }
   };
 
-  const cancelActivityApplication = async (id) => {
-    if(!window.confirm("¿Estás seguro de que deseas cancelar esta postulación?")) return;
-    try {
-      await api.delete(`/activity-volunteers/${id}/`);
-      loadActivity();
-    } catch (err) {
-      console.error("Error cancelando postulación", err);
-    }
+  const cancelActivityApplication = (id) => {
+    openConfirm({
+      title: "¿Cancelar postulación?",
+      message: "Se cancelará tu postulación a esta tarea y perderás tu lugar reservado.",
+      confirmText: "Sí, cancelar postulación",
+      variant: "warning",
+      onConfirm: async () => {
+        closeConfirm();
+        try {
+          await api.delete(`/activity-volunteers/${id}/`);
+          loadActivity();
+        } catch (err) {
+          console.error("Error cancelando postulación", err);
+        }
+      },
+    });
   };
 
   // Render Status Badge with corresponding Icon
@@ -416,6 +431,16 @@ function MyActivity() {
           </main>
         </div>
       </div>
+      <ConfirmModal
+        isOpen={confirmState.open}
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmText={confirmState.confirmText}
+        variant={confirmState.variant}
+        icon={confirmState.icon}
+        onConfirm={confirmState.onConfirm}
+        onCancel={closeConfirm}
+      />
     </div>
   );
 }

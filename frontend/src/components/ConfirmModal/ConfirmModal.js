@@ -26,6 +26,7 @@ function ConfirmModal({
   cancelText = "Cancelar",
   variant = "danger",
   icon,
+  showCancel = true,
 }) {
   if (!isOpen) return null;
 
@@ -48,7 +49,13 @@ function ConfirmModal({
   const IconComponent = icons[icon] || defaultIcons[variant] || AlertTriangle;
 
   const handleOverlayClick = (e) => {
-    if (e.target === e.currentTarget) onCancel();
+    if (e.target === e.currentTarget) {
+      if (showCancel && onCancel) {
+        onCancel();
+      } else if (onConfirm) {
+        onConfirm();
+      }
+    }
   };
 
   return (
@@ -67,10 +74,12 @@ function ConfirmModal({
 
         {/* Actions */}
         <div className="confirm-actions">
-          <button className="confirm-btn-cancel" onClick={onCancel}>
-            <X size={16} />
-            {cancelText}
-          </button>
+          {showCancel && onCancel && (
+            <button className="confirm-btn-cancel" onClick={onCancel}>
+              <X size={16} />
+              {cancelText}
+            </button>
+          )}
           <button className={`confirm-btn-ok confirm-btn-ok-${variant}`} onClick={onConfirm}>
             <IconComponent size={16} />
             {confirmText}

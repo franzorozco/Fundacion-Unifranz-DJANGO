@@ -15,10 +15,25 @@ import {
 
 import "./Sidebar.css";
 import AdminChatbot from "./AdminChatbot/AdminChatbot";
+import ConfirmModal from "./ConfirmModal/ConfirmModal";
 function Sidebar() {
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
+  const [confirmState, setConfirmState] = useState({
+    open: false,
+    onConfirm: null,
+    title: "",
+    message: "",
+    confirmText: "",
+    variant: "warning",
+    icon: undefined,
+  });
+
+  const openConfirm = ({ title, message, confirmText, variant, icon, onConfirm }) => {
+    setConfirmState({ open: true, title, message, confirmText, variant, icon, onConfirm });
+  };
+  const closeConfirm = () => setConfirmState((s) => ({ ...s, open: false, onConfirm: null }));
 
   const sidebarRef = useRef(null);
 
@@ -187,9 +202,18 @@ function Sidebar() {
   }
 
   const logout = () => {
-    if (!window.confirm("¿Cerrar sesión?")) return;
-    localStorage.removeItem("token");
-    window.location.href = "/login";
+    openConfirm({
+      title: "¿Cerrar sesión?",
+      message: "Serás redirigido a la página de inicio de sesión.",
+      confirmText: "Sí, cerrar sesión",
+      variant: "warning",
+      icon: "logout",
+      onConfirm: () => {
+        closeConfirm();
+        localStorage.removeItem("token");
+        window.location.href = "/login";
+      },
+    });
   };
 
   useEffect(() => {
@@ -279,6 +303,17 @@ function Sidebar() {
 
       {/* 🤖 Admin Chatbot - floating on all admin pages */}
       <AdminChatbot />
+
+      <ConfirmModal
+        isOpen={confirmState.open}
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmText={confirmState.confirmText}
+        variant={confirmState.variant}
+        icon={confirmState.icon}
+        onConfirm={confirmState.onConfirm}
+        onCancel={closeConfirm}
+      />
     </>
   );
 }

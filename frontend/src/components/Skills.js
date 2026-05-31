@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import Sidebar from "./Sidebar";
+import ConfirmModal from "./ConfirmModal/ConfirmModal";
 import "./Users.css";
 
 import {
@@ -29,6 +30,7 @@ function Skills() {
   const [orderBy, setOrderBy] = useState("id_asc");
   const [groupByInitial, setGroupByInitial] = useState(false);
   const [toast, setToast] = useState(null);
+  const [confirmState, setConfirmState] = useState({ open: false, onConfirm: null, title: "", message: "", confirmText: "", variant: "danger", icon: undefined });
 
   const token = localStorage.getItem("token");
 
@@ -36,6 +38,11 @@ function Skills() {
     setToast({ message, type });
     setTimeout(() => setToast(null), 4000);
   };
+
+  const openConfirm = ({ title, message, confirmText, variant, icon, onConfirm }) => {
+    setConfirmState({ open: true, title, message, confirmText, variant, icon, onConfirm });
+  };
+  const closeConfirm = () => setConfirmState(s => ({ ...s, open: false, onConfirm: null }));
 
   const loadSkills = async () => {
     try {
@@ -143,16 +150,25 @@ function Skills() {
   };
 
   /* DELETE */
-  const handleDelete = async (id) => {
-    if (!window.confirm("¿Eliminar habilidad?")) return;
-    try {
-      await deleteSkill(id, token);
-      showToastMessage("Habilidad eliminada correctamente", "success");
-      loadSkills();
-    } catch (error) {
-      console.error(error);
-      showToastMessage("Error al eliminar la habilidad", "error");
-    }
+  const handleDelete = (id) => {
+    openConfirm({
+      title: "¿Eliminar habilidad?",
+      message: "Esta habilidad será eliminada del sistema y desvinculada de todos los voluntarios que la tengan asignada.",
+      confirmText: "Sí, eliminar",
+      variant: "danger",
+      icon: "trash",
+      onConfirm: async () => {
+        closeConfirm();
+        try {
+          await deleteSkill(id, token);
+          showToastMessage("Habilidad eliminada correctamente", "success");
+          loadSkills();
+        } catch (error) {
+          console.error(error);
+          showToastMessage("Error al eliminar la habilidad", "error");
+        }
+      },
+    });
   };
 
   /* MODAL */
@@ -342,6 +358,17 @@ function Skills() {
           <span>{toast.message}</span>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={confirmState.open}
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmText={confirmState.confirmText}
+        variant={confirmState.variant}
+        icon={confirmState.icon}
+        onConfirm={confirmState.onConfirm}
+        onCancel={closeConfirm}
+      />
     </div>
   );
 }

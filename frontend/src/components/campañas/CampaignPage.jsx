@@ -11,6 +11,7 @@ import { API_URL } from "../../services/api";
 import { getSkills } from "../../services/skillService";
 import EventForm from "../EventForm";
 import SkillsForm from "../SkillsForm";
+import ConfirmModal from "../ConfirmModal/ConfirmModal";
 import {
   getCampaigns,
   createCampaign,
@@ -73,6 +74,13 @@ function Campaigns() {
   const [createEventModalOpen, setCreateEventModalOpen] = useState(false);
   const [editSkillsModal, setEditSkillsModal] = useState(false);
   const [toast, setToast] = useState(null);
+
+  const [confirmState, setConfirmState] = useState({ open: false, onConfirm: null, title: "", message: "" });
+
+  const openConfirm = ({ title, message, confirmText, variant, icon, onConfirm }) => {
+    setConfirmState({ open: true, title, message, confirmText, variant, icon, onConfirm });
+  };
+  const closeConfirm = () => setConfirmState(s => ({ ...s, open: false, onConfirm: null }));
 
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [selectedQrToken, setSelectedQrToken] = useState(null);
@@ -173,16 +181,25 @@ function Campaigns() {
   };
 
   /* ---------------- DELETE ---------------- */
-  const handleDelete = async (id) => {
-    if (!window.confirm("¿Eliminar campaña?")) return;
-    try {
-      await deleteCampaign(id, token);
-      showToastMessage("Campaña eliminada correctamente", "success");
-      loadCampaigns();
-    } catch (error) {
-      console.error(error);
-      showToastMessage("Error al eliminar campaña", "error");
-    }
+  const handleDelete = (id) => {
+    openConfirm({
+      title: "¿Eliminar campaña?",
+      message: "Esta acción eliminará la campaña permanentemente y no se puede deshacer.",
+      confirmText: "Sí, eliminar",
+      variant: "danger",
+      icon: "trash",
+      onConfirm: async () => {
+        closeConfirm();
+        try {
+          await deleteCampaign(id, token);
+          showToastMessage("Campaña eliminada correctamente", "success");
+          loadCampaigns();
+        } catch (error) {
+          console.error(error);
+          showToastMessage("Error al eliminar campaña", "error");
+        }
+      },
+    });
   };
 
   /* ---------------- MODAL ---------------- */
@@ -757,6 +774,17 @@ function Campaigns() {
           <span>{toast.message}</span>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={confirmState.open}
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmText={confirmState.confirmText}
+        variant={confirmState.variant}
+        icon={confirmState.icon}
+        onConfirm={confirmState.onConfirm}
+        onCancel={closeConfirm}
+      />
     </div>
   );
 }

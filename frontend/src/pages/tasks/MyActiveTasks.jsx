@@ -3,11 +3,18 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Play, Check, MapPin, Calendar, ClipboardList } from "lucide-react";
 import api from "../../services/api";
 import Navbar from "../../components/Navbar";
+import ConfirmModal from "../../components/ConfirmModal/ConfirmModal";
 import "./MyActiveTasks.css";
 
 const MyActiveTasks = () => {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [confirmState, setConfirmState] = useState({ open: false, onConfirm: null, title: "", message: "", confirmText: "", variant: "danger", icon: undefined });
+
+  const openConfirm = ({ title, message, confirmText, variant, icon, onConfirm }) => {
+    setConfirmState({ open: true, title, message, confirmText, variant, icon, onConfirm });
+  };
+  const closeConfirm = () => setConfirmState(s => ({ ...s, open: false, onConfirm: null }));
 
   useEffect(() => {
     fetchActiveTasks();
@@ -31,20 +38,44 @@ const MyActiveTasks = () => {
       fetchActiveTasks();
     } catch (err) {
       console.error("Error starting task:", err);
-      alert(err.response?.data?.error || "Error al iniciar la tarea");
+      openConfirm({
+        title: "Error al iniciar",
+        message: err.response?.data?.error || "Error al iniciar la tarea",
+        confirmText: "Entendido",
+        variant: "danger",
+        showCancel: false,
+        onConfirm: closeConfirm
+      });
     }
   };
 
-  const handleCompleteTask = async (taskId) => {
-    if (window.confirm("¿Seguro que deseas finalizar esta tarea?")) {
-      try {
-        await api.post(`/tasks/${taskId}/complete/`);
-        fetchActiveTasks();
-      } catch (err) {
-        console.error("Error completing task:", err);
-        alert(err.response?.data?.error || "Error al finalizar la tarea");
-      }
-    }
+  const handleCompleteTask = (taskId) => {
+    openConfirm({
+      title: "¿Finalizar tarea?",
+      message: "Marcarás esta tarea como completada. ¿Estás seguro de que has finalizado todas las actividades?",
+      confirmText: "Sí, finalizar tarea",
+      variant: "success",
+      icon: "check",
+      onConfirm: async () => {
+        closeConfirm();
+        try {
+          await api.post(`/tasks/${taskId}/complete/`);
+          fetchActiveTasks();
+        } catch (err) {
+          console.error("Error completing task:", err);
+          setTimeout(() => {
+            openConfirm({
+              title: "Error al finalizar",
+              message: err.response?.data?.error || "Error al finalizar la tarea",
+              confirmText: "Entendido",
+              variant: "danger",
+              showCancel: false,
+              onConfirm: closeConfirm
+            });
+          }, 100);
+        }
+      },
+    });
   };
 
   if (loading) {
@@ -146,6 +177,16 @@ const MyActiveTasks = () => {
           </div>
         )}
       </main>
+      <ConfirmModal
+        isOpen={confirmState.open}
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmText={confirmState.confirmText}
+        variant={confirmState.variant}
+        icon={confirmState.icon}
+        onConfirm={confirmState.onConfirm}
+        onCancel={closeConfirm}
+      />
     </div>
   );
 };

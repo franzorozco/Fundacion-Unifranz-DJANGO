@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import ConfirmModal from "./ConfirmModal/ConfirmModal";
 import Sidebar from "./Sidebar";
 import "./Users.css"; // Reutilizamos los estilos de Users para consistencia
 import "./Roles.css"; // Estilos avanzados para permisos y modal extendido
@@ -35,6 +36,7 @@ function Roles() {
   const [orderBy, setOrderBy] = useState("id_asc");
   const [groupByInitial, setGroupByInitial] = useState(false);
   const [toast, setToast] = useState(null);
+  const [confirmState, setConfirmState] = useState({ open: false, onConfirm: null, title: "", message: "" });
 
   const token = localStorage.getItem("token");
 
@@ -42,6 +44,11 @@ function Roles() {
     setToast({ message, type });
     setTimeout(() => setToast(null), 4000);
   };
+
+  const openConfirm = ({ title, message, confirmText, variant, icon, onConfirm }) => {
+    setConfirmState({ open: true, title, message, confirmText, variant, icon, onConfirm });
+  };
+  const closeConfirm = () => setConfirmState(s => ({ ...s, open: false, onConfirm: null }));
 
   const loadRoles = async () => {
     try {
@@ -163,16 +170,25 @@ function Roles() {
   };
 
   /* ---------------- DELETE ---------------- */
-  const handleDelete = async (id) => {
-    if (!window.confirm("¿Eliminar rol?")) return;
-    try {
-      await deleteRole(id, token);
-      showToastMessage("Rol eliminado correctamente", "success");
-      loadRoles();
-    } catch (error) {
-      console.error(error);
-      showToastMessage("Error al eliminar el rol", "error");
-    }
+  const handleDelete = (id) => {
+    openConfirm({
+      title: "¿Eliminar rol?",
+      message: "Esta acción eliminará el rol del sistema. Los usuarios con este rol perderán sus permisos asociados.",
+      confirmText: "Sí, eliminar",
+      variant: "danger",
+      icon: "trash",
+      onConfirm: async () => {
+        closeConfirm();
+        try {
+          await deleteRole(id, token);
+          showToastMessage("Rol eliminado correctamente", "success");
+          loadRoles();
+        } catch (error) {
+          console.error(error);
+          showToastMessage("Error al eliminar el rol", "error");
+        }
+      },
+    });
   };
 
   /* ---------------- PERMISSIONS SELECTION HELPERS ---------------- */
@@ -463,6 +479,17 @@ function Roles() {
           <span>{toast.message}</span>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={confirmState.open}
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmText={confirmState.confirmText}
+        variant={confirmState.variant}
+        icon={confirmState.icon}
+        onConfirm={confirmState.onConfirm}
+        onCancel={closeConfirm}
+      />
     </div>
   );
 }

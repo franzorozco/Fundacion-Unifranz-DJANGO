@@ -11,6 +11,7 @@ import { GoogleMap, LoadScript, Marker } from "@react-google-maps/api";
 import {
   createDonation,
 } from "../../services/donationService";
+import ConfirmModal from "../../components/ConfirmModal/ConfirmModal";
 
 import {
   MapPin,
@@ -41,6 +42,12 @@ function DonateCampaign() {
   const [sending, setSending] = useState(false);
   const navigate = useNavigate();
   const [isDragging, setIsDragging] = useState(false);
+  const [confirmState, setConfirmState] = useState({ open: false, onConfirm: null, title: "", message: "", confirmText: "", variant: "danger", showCancel: false });
+  
+  const openConfirm = ({ title, message, confirmText, variant, showCancel, onConfirm }) => {
+    setConfirmState({ open: true, title, message, confirmText, variant, showCancel, onConfirm });
+  };
+  const closeConfirm = () => setConfirmState(s => ({ ...s, open: false, onConfirm: null }));
   
   let currentUserId = null;
   let permissions = [];
@@ -205,7 +212,14 @@ function DonateCampaign() {
 
     } catch (err) {
       console.error(err);
-      alert("Error al procesar la donación");
+      openConfirm({
+        title: "Error de donación",
+        message: "Error al procesar la donación. Por favor verifica tus datos e intenta de nuevo.",
+        confirmText: "Entendido",
+        variant: "danger",
+        showCancel: false,
+        onConfirm: closeConfirm
+      });
     } finally {
       setSending(false);
     }
@@ -476,6 +490,16 @@ function DonateCampaign() {
         </div>
 
       </div>
+      <ConfirmModal
+        isOpen={confirmState.open}
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmText={confirmState.confirmText}
+        variant={confirmState.variant}
+        showCancel={confirmState.showCancel}
+        onConfirm={confirmState.onConfirm}
+        onCancel={closeConfirm}
+      />
     </div>
   );
 }

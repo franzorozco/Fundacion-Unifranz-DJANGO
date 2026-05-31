@@ -12,8 +12,8 @@ export default function AttendancePage() {
   useEffect(() => {
     const userToken = localStorage.getItem("token");
     if (!userToken) {
-      alert("Debes iniciar sesión primero para registrar tu asistencia.");
-      navigate("/login");
+      setStatus("error");
+      setMessage("Debes iniciar sesión primero para registrar tu asistencia.");
       return;
     }
 
@@ -76,11 +76,17 @@ export default function AttendancePage() {
         {status === "error" && (
           <>
             <AlertCircle size={64} style={{ color: "#ef4444", margin: "0 auto 20px auto" }} />
-            <h2 style={{ color: "#ef4444", margin: 0 }}>Algo salió mal</h2>
+            <h2 style={{ color: "#ef4444", margin: 0 }}>Acceso Requerido</h2>
             <p style={{ color: "#64748b", marginTop: "10px", lineHeight: "1.5" }}>{message}</p>
-            <button className="primary-btn" onClick={() => navigate("/explore-campaigns")} style={{ marginTop: "24px", width: "100%", justifyContent: "center", background: "#ef4444" }}>
-              Explorar Campañas
-            </button>
+            {!localStorage.getItem("token") ? (
+              <button className="primary-btn" onClick={() => navigate("/login")} style={{ marginTop: "24px", width: "100%", justifyContent: "center", background: "var(--primary)" }}>
+                Iniciar Sesión
+              </button>
+            ) : (
+              <button className="primary-btn" onClick={() => navigate("/explore-campaigns")} style={{ marginTop: "24px", width: "100%", justifyContent: "center", background: "#ef4444" }}>
+                Explorar Campañas
+              </button>
+            )}
           </>
         )}
       </div>

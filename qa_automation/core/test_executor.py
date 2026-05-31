@@ -3,7 +3,7 @@ import time
 from playwright.sync_api import sync_playwright
 from core.ai_engine import QAAgent
 
-def execute_autonomous_test(main_objective, reports_dir, log_callback=None, stop_event=None):
+def execute_autonomous_test(main_objective, reports_dir, log_callback=None, stop_event=None, pause_control=None):
     """
     Ejecuta un bucle ReAct donde el Agente GPT-4o decide autónomamente cómo lograr el objetivo
     analizando el DOM iterativamente y recordando sus acciones previas.
@@ -49,18 +49,38 @@ def execute_autonomous_test(main_objective, reports_dir, log_callback=None, stop
                 log("[STOP] EJECUCIÓN DETENIDA POR EL USUARIO.")
                 break
                 
+            # Control de Pausa y Paso a Paso (Humano-en-el-Bucle)
+            if pause_control and (pause_control.get("is_paused") or pause_control.get("step_by_step")):
+                log("[PAUSED] ⏸️ EJECUCIÓN PAUSADA. El navegador está libre para interacción manual.")
+                if pause_control.get("step_by_step"):
+                    # Si estaba en modo Paso a Paso, activamos la pausa para la próxima iteración
+                    pause_control["is_paused"] = True
+                    pause_control["step_by_step"] = False
+                
+                while pause_control.get("is_paused") and not (stop_event and stop_event.is_set()):
+                    time.sleep(0.2)
+                
+                if stop_event and stop_event.is_set():
+                    log("[STOP] Ejecución detenida durante la pausa.")
+                    break
+                log("[INFO] ▶️ Ejecución reanudada...")
+                
             log(f"[STEP] Paso Autónomo {step_num} / {max_steps}")
             
             status = "Exitoso"
             error_msg = ""
             action_taken = ""
+            action = "none"
+            selector = ""
+            native_selector = ""
+            value = ""
             
             try:
                 log("[SCAN] Escaneando la interfaz visual...")
-                extracted_data = page.evaluate("""() => {
+                extracted_data = page.evaluate(r"""() => {
                     const elements = [];
                     let idCounter = 1;
-                    document.querySelectorAll('a, button, input, select, textarea').forEach(el => {
+                    document.querySelectorAll('a, button, input, select, textarea, [role="button"], .menu-item, [onclick]').forEach(el => {
                         const style = window.getComputedStyle(el);
                         if (style.display === 'none' || style.visibility === 'hidden' || el.offsetWidth === 0) return;
                         
@@ -77,11 +97,45 @@ def execute_autonomous_test(main_objective, reports_dir, log_callback=None, stop
                             });
                         }
                         
+                        let nativeSel = "";
+                        if (el.id) {
+                            nativeSel = "#" + el.id;
+                        } else if (el.name && ['input', 'textarea', 'select'].includes(el.tagName.toLowerCase())) {
+                            nativeSel = el.tagName.toLowerCase() + '[name="' + el.name + '"]';
+                        } else {
+                            // build unique path
+                            const path = [];
+                            let curr = el;
+                            while (curr && curr.nodeType === 1) {
+                                let sel = curr.nodeName.toLowerCase();
+                                if (curr.id) {
+                                    sel += "#" + curr.id;
+                                    path.unshift(sel);
+                                    break;
+                                } else {
+                                    let sib = curr;
+                                    let nth = 1;
+                                    while (sib = sib.previousElementSibling) {
+                                        if (sib.nodeName.toLowerCase() === curr.nodeName.toLowerCase()) {
+                                            nth++;
+                                        }
+                                    }
+                                    if (nth > 1) {
+                                        sel += ":nth-of-type(" + nth + ")";
+                                    }
+                                }
+                                path.unshift(sel);
+                                curr = curr.parentNode;
+                            }
+                            nativeSel = path.join(" > ");
+                        }
+
                         let elData = {
                             tag: el.tagName.toLowerCase(),
                             type: type,
                             text: text.trim().substring(0, 100),
-                            selector: `[data-qa-id="${qid}"]`
+                            selector: `[data-qa-id="${qid}"]`,
+                            native_selector: nativeSel
                         };
                         
                         if (options.length > 0) {
@@ -112,6 +166,16 @@ def execute_autonomous_test(main_objective, reports_dir, log_callback=None, stop
                 selector = ai_decision.get('selector', '')
                 value = ai_decision.get('value', '')
                 reasoning = ai_decision.get('reasoning', '')
+                
+                # Encontrar el elemento coincidente para extraer su native_selector
+                # Se normalizan las comillas y espacios para evitar discrepancias entre '[data-qa-id="..."]' y "[data-qa-id='...']"
+                def normalize_sel(s):
+                    if not s:
+                        return ""
+                    return s.replace("'", '"').replace(" ", "")
+
+                matching_el = next((e for e in elements if normalize_sel(e.get("selector")) == normalize_sel(selector)), None)
+                native_selector = matching_el.get("native_selector", selector) if matching_el else selector
                 
                 log(f"[REASON] {reasoning}")
                 
@@ -173,12 +237,6 @@ def execute_autonomous_test(main_objective, reports_dir, log_callback=None, stop
             except:
                 pass
                 
-            # Guardamos historial (ahora con los campos crudos para exportaciones)
-            # Definir variables crudos en caso de fallos antes de que sean declaradas
-            r_action = locals().get('action', 'none')
-            r_selector = locals().get('selector', '')
-            r_value = locals().get('value', '')
-            
             results.append({
                 "step": step_num,
                 "description": f"Paso Razonado {step_num}",
@@ -186,9 +244,10 @@ def execute_autonomous_test(main_objective, reports_dir, log_callback=None, stop
                 "error": error_msg,
                 "screenshot": screenshot_path,
                 "expected": action_taken,
-                "raw_action": r_action,
-                "raw_selector": r_selector,
-                "raw_value": r_value
+                "raw_action": action,
+                "raw_selector": selector,
+                "raw_native_selector": native_selector if native_selector else selector,
+                "raw_value": value
             })
             
             step_num += 1

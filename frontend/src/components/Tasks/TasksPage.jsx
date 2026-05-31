@@ -8,6 +8,7 @@ import { getSkills } from "../../services/skillService";
 import TaskForm from "./TaskForm";
 import TaskVolunteersModal from "./TaskVolunteersModal";
 import TaskDetailModal from "./TaskDetailModal";
+import ConfirmModal from "../ConfirmModal/ConfirmModal";
 import Sidebar from "../Sidebar";
 import "./TasksPage.css";
 
@@ -22,6 +23,12 @@ const TasksPage = () => {
     const [currentVolunteerTask, setCurrentVolunteerTask] = useState(null);
     const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
     const [detailTask, setDetailTask] = useState(null);
+    const [confirmState, setConfirmState] = useState({ open: false, onConfirm: null, title: "", message: "" });
+
+    const openConfirm = ({ title, message, confirmText, variant, icon, onConfirm }) => {
+        setConfirmState({ open: true, title, message, confirmText, variant, icon, onConfirm });
+    };
+    const closeConfirm = () => setConfirmState(s => ({ ...s, open: false, onConfirm: null }));
 
     useEffect(() => {
         loadData();
@@ -85,19 +92,34 @@ const TasksPage = () => {
             loadData();
         } catch (error) {
             console.error("Error al guardar la tarea:", error);
-            alert("Ocurrió un error al guardar la tarea.");
+            openConfirm({
+                title: "Error al guardar",
+                message: "Ocurrió un error al guardar la tarea.",
+                confirmText: "Entendido",
+                variant: "danger",
+                showCancel: false,
+                onConfirm: closeConfirm
+            });
         }
     };
 
-    const handleDeleteTask = async (id) => {
-        if (window.confirm("¿Estás seguro de que deseas eliminar esta tarea?")) {
-            try {
-                await deleteTask(id);
-                loadData();
-            } catch (error) {
-                console.error("Error al eliminar la tarea:", error);
-            }
-        }
+    const handleDeleteTask = (id) => {
+        openConfirm({
+            title: "¿Eliminar tarea?",
+            message: "Esta acción eliminará la tarea permanentemente y no se puede deshacer.",
+            confirmText: "Sí, eliminar",
+            variant: "danger",
+            icon: "trash",
+            onConfirm: async () => {
+                closeConfirm();
+                try {
+                    await deleteTask(id);
+                    loadData();
+                } catch (error) {
+                    console.error("Error al eliminar la tarea:", error);
+                }
+            },
+        });
     };
 
     const getStatusIcon = (status) => {
@@ -273,6 +295,17 @@ const TasksPage = () => {
                     onEdit={handleOpenModal}
                     onDelete={handleDeleteTask}
                     onViewVolunteers={handleOpenVolunteerModal}
+                />
+
+                <ConfirmModal
+                    isOpen={confirmState.open}
+                    title={confirmState.title}
+                    message={confirmState.message}
+                    confirmText={confirmState.confirmText}
+                    variant={confirmState.variant}
+                    icon={confirmState.icon}
+                    onConfirm={confirmState.onConfirm}
+                    onCancel={closeConfirm}
                 />
             </div>
         </div>

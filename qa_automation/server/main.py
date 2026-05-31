@@ -68,7 +68,7 @@ def build_selenium_side(titulo, target_url, raw_results):
         side_json["tests"][0]["commands"].append({
             "id": str(uuid.uuid4()),
             "command": cmd,
-            "target": f"css={r.get('raw_selector', '')}",
+            "target": f"css={r.get('raw_native_selector', r.get('raw_selector', ''))}",
             "value": r.get('raw_value', '')
         })
         
@@ -80,6 +80,11 @@ log_queue = queue.Queue()
 stop_event = threading.Event()
 current_task = None
 reports_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "reports")
+
+pause_control = {
+    "is_paused": False,
+    "step_by_step": False
+}
 
 class TestParams(BaseModel):
     objective: str
@@ -139,7 +144,11 @@ def run_test_thread(objective, target_url):
     # Inyectar url dinámicamente
     os.environ["TARGET_URL"] = target_url
 
-    results = execute_autonomous_test(objective, reports_dir, log_callback=sync_log, stop_event=stop_event)
+    # Resetear control de pausa
+    pause_control["is_paused"] = False
+    pause_control["step_by_step"] = False
+
+    results = execute_autonomous_test(objective, reports_dir, log_callback=sync_log, stop_event=stop_event, pause_control=pause_control)
     
     if results:
         sync_log("[INFO] Consolidando resultados y generando reporte Word...")
@@ -245,9 +254,4 @@ async def download_report(filename: str):
         
     filepath = os.path.join(reports_dir, filename)
     if os.path.exists(filepath):
-        return FileResponse(path=filepath, filename=filename, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-    return {"error": "Reporte no encontrado"}
-
-@app.get("/")
-async def serve_index():
-    return FileResponse(os.path.join(static_dir, "index.html"))
+        return FileResponse(path=filepath, filename=filename, media_type="applicatio

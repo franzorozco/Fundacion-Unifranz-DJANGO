@@ -11,6 +11,7 @@ import {
 } from "../services/authService";
 import LocationPicker from "./LocationPicker";
 
+import ConfirmModal from "./ConfirmModal/ConfirmModal";
 
 import {
   Plus,
@@ -48,6 +49,12 @@ function Users() {
   const [statusFilter, setStatusFilter] = useState("");
   const [orderBy, setOrderBy] = useState("id_asc");
   const [groupByRole, setGroupByRole] = useState(false);
+
+  const [confirmState, setConfirmState] = useState({ open: false, onConfirm: null, title: "", message: "" });
+  const openConfirm = ({ title, message, confirmText, variant, icon, onConfirm }) => {
+    setConfirmState({ open: true, title, message, confirmText, variant, icon, onConfirm });
+  };
+  const closeConfirm = () => setConfirmState(s => ({ ...s, open: false, onConfirm: null }));
   const [form, setForm] = useState({
     email: "",
     username: "",
@@ -151,16 +158,39 @@ function Users() {
       const data = await res.json();
 
       if (!res.ok) {
-        alert(JSON.stringify(data));
+        openConfirm({
+          title: "Error al guardar",
+          message: typeof data === 'object' ? JSON.stringify(data) : String(data),
+          confirmText: "Entendido",
+          variant: "danger",
+          showCancel: false,
+          onConfirm: closeConfirm,
+        });
         return;
       }
 
-      alert("Perfil actualizado ✅");
-      setProfileUser(null);
-      loadUsers();
+      openConfirm({
+        title: "Éxito",
+        message: "Perfil actualizado correctamente ✅",
+        confirmText: "Aceptar",
+        variant: "success",
+        showCancel: false,
+        onConfirm: () => {
+          closeConfirm();
+          setProfileUser(null);
+          loadUsers();
+        }
+      });
     } catch (err) {
       console.error(err);
-      alert("Error guardando perfil");
+      openConfirm({
+        title: "Error",
+        message: "Error guardando perfil",
+        confirmText: "Entendido",
+        variant: "danger",
+        showCancel: false,
+        onConfirm: closeConfirm,
+      });
     }
   };
 
@@ -230,7 +260,14 @@ function Users() {
   const addSkill = () => {
     const exists = skillsList.some(s => s.skill == newSkill.skill);
     if (exists) {
-      alert("Ya agregaste esa habilidad");
+      openConfirm({
+        title: "Habilidad duplicada",
+        message: "Ya agregaste esa habilidad.",
+        confirmText: "Entendido",
+        variant: "warning",
+        showCancel: false,
+        onConfirm: closeConfirm,
+      });
       return;
     }
     if (!newSkill.skill) return;
@@ -357,7 +394,14 @@ function Users() {
     const validRole = validateField("role", form.role);
 
     if (!validEmail || !validUsername || !validRole || (!editingUser && !validPassword)) {
-      alert("Corrige los errores del formulario");
+      openConfirm({
+        title: "Errores en el formulario",
+        message: "Por favor corrige los errores en el formulario antes de continuar.",
+        confirmText: "Entendido",
+        variant: "warning",
+        showCancel: false,
+        onConfirm: closeConfirm,
+      });
       return;
     }
 
@@ -396,7 +440,14 @@ function Users() {
         errorMsg = errData;
       }
 
-      alert(`No se pudo completar la acción:\n\n${errorMsg}`);
+      openConfirm({
+        title: "Error de registro",
+        message: `No se pudo completar la acción: ${errorMsg}`,
+        confirmText: "Entendido",
+        variant: "danger",
+        showCancel: false,
+        onConfirm: closeConfirm,
+      });
       return;
     }
 
@@ -404,10 +455,19 @@ function Users() {
     loadUsers();
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm("¿Eliminar usuario?")) return;
-    await deleteUser(id, token);
-    loadUsers();
+  const handleDelete = (id) => {
+    openConfirm({
+      title: "¿Eliminar usuario?",
+      message: "Esta acción eliminará al usuario de forma permanente. Esta operación no se puede deshacer.",
+      confirmText: "Sí, eliminar usuario",
+      variant: "danger",
+      icon: "trash",
+      onConfirm: async () => {
+        closeConfirm();
+        await deleteUser(id, token);
+        loadUsers();
+      },
+    });
   };
 
   const openCreate = () => {
@@ -1050,6 +1110,16 @@ function Users() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        isOpen={confirmState.open}
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmText={confirmState.confirmText}
+        variant={confirmState.variant}
+        icon={confirmState.icon}
+        onConfirm={confirmState.onConfirm}
+        onCancel={closeConfirm}
+      />
     </div>
   );
 }

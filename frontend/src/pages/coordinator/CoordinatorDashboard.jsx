@@ -4,6 +4,7 @@ import Sidebar from "../../components/Sidebar";
 import QRCode from "react-qr-code";
 import { API_URL, FRONTEND_URL } from "../../services/api";
 import { CheckCircle, AlertCircle, QrCode, ClipboardList, MapPin, Search, Eye, Award, Check, Clock } from "lucide-react";
+import ConfirmModal from "../../components/ConfirmModal/ConfirmModal";
 
 export default function CoordinatorDashboard() {
   const [activities, setActivities] = useState([]);
@@ -14,6 +15,12 @@ export default function CoordinatorDashboard() {
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [qrType, setQrType] = useState("attendance"); // "attendance" or "completion"
   const [selectedQrToken, setSelectedQrToken] = useState(null);
+
+  const [confirmState, setConfirmState] = useState({ open: false, onConfirm: null, title: "", message: "", confirmText: "", variant: "danger", icon: undefined });
+  const openConfirm = ({ title, message, confirmText, variant, icon, onConfirm }) => {
+    setConfirmState({ open: true, title, message, confirmText, variant, icon, onConfirm });
+  };
+  const closeConfirm = () => setConfirmState(s => ({ ...s, open: false, onConfirm: null }));
 
   const token = localStorage.getItem("token");
 
@@ -44,30 +51,40 @@ export default function CoordinatorDashboard() {
     loadActivities();
   }, []);
 
-  const handleManualAttendance = async (volunteerId, action) => {
-    if (!window.confirm(`¿Seguro que quieres registrar manualmente el ${action === 'check_in' ? 'Check-in' : 'Check-out'} para este voluntario?`)) return;
+  const handleManualAttendance = (volunteerId, action) => {
+    openConfirm({
+      title: '¿Confirmar acción?',
+      message: '¿Seguro que quieres registrar esta acción manualmente?',
+      confirmText: 'Sí, confirmar',
+      variant: 'info',
+      icon: 'check',
+      onConfirm: async () => {
+        closeConfirm();
+        try {
+          const res = await fetch(`${API_URL}/api/coordinator/attendance/${volunteerId}/`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({ action })
+          });
+          const data = await res.json();
 
-    try {
-      const res = await fetch(`${API_URL}/api/coordinator/attendance/${volunteerId}/`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ action })
-      });
-      const data = await res.json();
-
-      if (res.ok) {
-        showToastMessage(data.message, "success");
-        loadActivities();
-      } else {
-        showToastMessage(data.error || "Error al actualizar asistencia", "error");
+          if (res.ok) {
+            showToastMessage(data.message, "success");
+            loadActivities();
+          } else {
+            showToastMessage(data.error || "Error al actualizar asistencia", "error");
+          }
+        } catch (e) {
+          showToastMessage("Error de conexión", "error");
+        }
       }
-    } catch (e) {
-      showToastMessage("Error de conexión", "error");
-    }
+    });
   };
+
+
 
   return (
     <div className="layout">
@@ -246,6 +263,16 @@ export default function CoordinatorDashboard() {
           <span>{toast.message}</span>
         </div>
       )}
+      <ConfirmModal
+        isOpen={confirmState.open}
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmText={confirmState.confirmText}
+        variant={confirmState.variant}
+        icon={confirmState.icon}
+        onConfirm={confirmState.onConfirm}
+        onCancel={closeConfirm}
+      />
     </div>
   );
 }

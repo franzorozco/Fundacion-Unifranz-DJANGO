@@ -1,8 +1,16 @@
-import React from "react";
+import React, { useState } from "react";
 import { X, Check, CheckCircle, Clock, XCircle, User, Mail, MapPin, Phone, Star, Bot, Award } from "lucide-react";
 import { acceptTaskVolunteer, rejectTaskVolunteer } from "../../services/TaskService";
+import ConfirmModal from "../ConfirmModal/ConfirmModal";
 
 const TaskVolunteersModal = ({ isOpen, onClose, task, onUpdate }) => {
+    const [confirmState, setConfirmState] = useState({ open: false, onConfirm: null, title: "", message: "" });
+
+    const openConfirm = ({ title, message, confirmText, variant, icon, onConfirm }) => {
+        setConfirmState({ open: true, title, message, confirmText, variant, icon, onConfirm });
+    };
+    const closeConfirm = () => setConfirmState(s => ({ ...s, open: false, onConfirm: null }));
+
     if (!isOpen || !task) return null;
 
     const handleAccept = async (volunteerId) => {
@@ -10,19 +18,42 @@ const TaskVolunteersModal = ({ isOpen, onClose, task, onUpdate }) => {
             await acceptTaskVolunteer(task.id, volunteerId);
             onUpdate();
         } catch (error) {
-            alert("Error al aceptar al voluntario.");
+            openConfirm({
+                title: "Error",
+                message: "Error al aceptar al voluntario.",
+                confirmText: "Entendido",
+                variant: "danger",
+                showCancel: false,
+                onConfirm: closeConfirm
+            });
         }
     };
 
-    const handleReject = async (volunteerId) => {
-        if (window.confirm("¿Seguro que deseas rechazar a este postulante?")) {
-            try {
-                await rejectTaskVolunteer(task.id, volunteerId);
-                onUpdate();
-            } catch (error) {
-                alert("Error al rechazar al voluntario.");
-            }
-        }
+    const handleReject = (volunteerId) => {
+        openConfirm({
+            title: "¿Rechazar postulante?",
+            message: "El postulante será rechazado y no podrá volver a postularse a esta tarea.",
+            confirmText: "Sí, rechazar",
+            variant: "warning",
+            onConfirm: async () => {
+                closeConfirm();
+                try {
+                    await rejectTaskVolunteer(task.id, volunteerId);
+                    onUpdate();
+                } catch (error) {
+                    setTimeout(() => {
+                        openConfirm({
+                            title: "Error",
+                            message: "Error al rechazar al voluntario.",
+                            confirmText: "Entendido",
+                            variant: "danger",
+                            showCancel: false,
+                            onConfirm: closeConfirm
+                        });
+                    }, 100);
+                }
+            },
+        });
     };
 
     let pending = task.volunteers?.filter(v => v.status === "pending") || [];
@@ -120,49 +151,61 @@ const TaskVolunteersModal = ({ isOpen, onClose, task, onUpdate }) => {
     };
 
     return (
-        <div className="task-modal-overlay">
-            <div className="task-modal-content" style={{ maxWidth: "700px" }}>
-                <div className="task-modal-header">
-                    <h2>Postulantes: {task.title}</h2>
-                    <button onClick={onClose} className="close-btn"><X size={24} /></button>
-                </div>
+        <>
+            <div className="task-modal-overlay">
+                <div className="task-modal-content" style={{ maxWidth: "700px" }}>
+                    <div className="task-modal-header">
+                        <h2>Postulantes: {task.title}</h2>
+                        <button onClick={onClose} className="close-btn"><X size={24} /></button>
+                    </div>
 
-                <div className="volunteers-lists">
-                    {pending.length > 0 && (
-                        <div className="volunteers-section">
-                            <h3><Clock size={18} color="#f59e0b"/> Pendientes de Revisión ({pending.length})</h3>
-                            <div className="volunteers-container">
-                                {pending.map(v => renderVolunteerRow(v, true))}
+                    <div className="volunteers-lists">
+                        {pending.length > 0 && (
+                            <div className="volunteers-section">
+                                <h3><Clock size={18} color="#f59e0b"/> Pendientes de Revisión ({pending.length})</h3>
+                                <div className="volunteers-container">
+                                    {pending.map(v => renderVolunteerRow(v, true))}
+                                </div>
                             </div>
-                        </div>
-                    )}
+                        )}
 
-                    {accepted.length > 0 && (
-                        <div className="volunteers-section">
-                            <h3><CheckCircle size={18} color="#10b981"/> Aceptados ({accepted.length})</h3>
-                            <div className="volunteers-container">
-                                {accepted.map(v => renderVolunteerRow(v, false))}
+                        {accepted.length > 0 && (
+                            <div className="volunteers-section">
+                                <h3><CheckCircle size={18} color="#10b981"/> Aceptados ({accepted.length})</h3>
+                                <div className="volunteers-container">
+                                    {accepted.map(v => renderVolunteerRow(v, false))}
+                                </div>
                             </div>
-                        </div>
-                    )}
+                        )}
 
-                    {rejected.length > 0 && (
-                        <div className="volunteers-section">
-                            <h3><XCircle size={18} color="#ef4444"/> Rechazados ({rejected.length})</h3>
-                            <div className="volunteers-container">
-                                {rejected.map(v => renderVolunteerRow(v, false))}
+                        {rejected.length > 0 && (
+                            <div className="volunteers-section">
+                                <h3><XCircle size={18} color="#ef4444"/> Rechazados ({rejected.length})</h3>
+                                <div className="volunteers-container">
+                                    {rejected.map(v => renderVolunteerRow(v, false))}
+                                </div>
                             </div>
-                        </div>
-                    )}
+                        )}
 
-                    {(!task.volunteers || task.volunteers.length === 0) && (
-                        <div className="no-volunteers">
-                            <p>Aún no hay voluntarios postulados para esta tarea.</p>
-                        </div>
-                    )}
+                        {(!task.volunteers || task.volunteers.length === 0) && (
+                            <div className="no-volunteers">
+                                <p>Aún no hay voluntarios postulados para esta tarea.</p>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
-        </div>
+            <ConfirmModal
+                isOpen={confirmState.open}
+                title={confirmState.title}
+                message={confirmState.message}
+                confirmText={confirmState.confirmText}
+                variant={confirmState.variant}
+                icon={confirmState.icon}
+                onConfirm={confirmState.onConfirm}
+                onCancel={closeConfirm}
+            />
+        </>
     );
 };
 
