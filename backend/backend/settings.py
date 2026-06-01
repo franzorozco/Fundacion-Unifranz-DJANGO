@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     'volunteer',
     'task',
     'aid_requests',
+    'agents',
 ]
  
 

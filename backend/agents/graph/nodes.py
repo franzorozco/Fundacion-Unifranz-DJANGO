@@ -1,0 +1,336 @@
+import json
+import re
+from ..services.llm_client import LLMClientWrapper
+from ..services import db_tools
+from ..prompts.supervisor import SUPERVISOR_SYSTEM_PROMPT
+from ..prompts import specialists
+from .state import AgentGraphState
+
+# Instanciar cliente unificado de LLM
+llm_client = LLMClientWrapper()
+
+def _extract_id_from_message(message: str) -> int:
+    """
+    Busca el primer número entero en el mensaje para identificar IDs de tareas o solicitudes.
+    """
+    match = re.search(r'\b\d+\b', message)
+    if match:
+        return int(match.group(0))
+    return None
+
+
+def supervisor_node(state: AgentGraphState):
+    """
+    Nodo Supervisor. Analiza el mensaje y decide el especialista correspondiente.
+    """
+    message = state.get("message", "")
+    
+    try:
+        response = llm_client.invoke(SUPERVISOR_SYSTEM_PROMPT, f"Consulta del usuario: {message}", temperature=0.1)
+        cleaned_response = response.strip().replace("```json", "").replace("```", "").strip()
+        data = json.loads(cleaned_response)
+        
+        next_specialist = data.get("specialist", "general_agent")
+        reasoning = data.get("reasoning", "Clasificado por el supervisor.")
+    except Exception:
+        next_specialist = "general_agent"
+        reasoning = "Fallo en el parseo del supervisor. Se redirigió al agente general."
+
+    return {
+        "next_specialist": next_specialist,
+        "supervisor_reasoning": reasoning
+    }
+
+
+def donations_agent_node(state: AgentGraphState):
+    """
+    Agente Especialista en Donaciones.
+    Consulta el resumen de donaciones y responde mediante el LLM de forma estructurada.
+    """
+    message = state.get("message", "")
+    reasoning = state.get("supervisor_reasoning", "")
+    
+    # 1. Obtener datos de la base de datos
+    db_context = db_tools.get_donations_summary()
+    
+    # 2. Formular prompt
+    system_prompt = specialists.DONATIONS_AGENT_PROMPT + "\n\nResponde estrictamente en formato JSON."
+    user_prompt = f"""
+    Consulta del usuario: "{message}"
+    
+    [DATOS REALES DE LA BASE DE DATOS]:
+    {db_context}
+    
+    Genera un informe analítico detallado y responde en formato JSON con la siguiente estructura exacta:
+    {{
+      "respuesta": "Tu respuesta redactada basándote solo en los datos reales suministrados. Menciona números de donación y montos específicos.",
+      "charts": [
+        {{
+          "type": "bar | line | doughnut",
+          "title": "Título descriptivo del gráfico",
+          "labels": ["Categoría A", "Categoría B"],
+          "series": [100, 200]
+        }}
+      ],
+      "recommended_actions": [
+        {{
+          "label": "Texto del botón de acción",
+          "action_route": "/admin/donations"
+        }}
+      ]
+    }}
+    """
+    
+    try:
+        response = llm_client.invoke(system_prompt, user_prompt, temperature=0.15)
+        cleaned_response = response.strip().replace("```json", "").replace("```", "").strip()
+        data = json.loads(cleaned_response)
+        
+        respuesta = data.get("respuesta", response)
+        charts = data.get("charts", [])
+        actions = data.get("recommended_actions", [])
+    except Exception:
+        # Fallback si falla el parseo
+        respuesta = response
+        charts = []
+        actions = []
+        
+    return {
+        "final_response": {
+            "respuesta": respuesta,
+            "canal": "donations_agent",
+            "meta": {
+                "confidence": 0.95,
+                "supervisor_reasoning": reasoning,
+                "charts": charts,
+                "recommended_actions": actions
+            }
+        }
+    }
+
+
+def volunteer_agent_node(state: AgentGraphState):
+    """
+    Agente Especialista en Voluntarios.
+    Soporta búsqueda de habilidades generales y emparejamiento (matching) para tareas con ID.
+    """
+    message = state.get("message", "")
+    reasoning = state.get("supervisor_reasoning", "")
+    
+    # 1. Determinar si se solicita coincidencia para una tarea específica
+    task_id = _extract_id_from_message(message)
+    if task_id and ("tarea" in message.lower() or "task" in message.lower() or "recomienda" in message.lower()):
+        db_context = db_tools.find_matching_volunteers_for_task(task_id)
+        default_route = f"/admin/tasks/{task_id}/assign"
+        action_label = "Asignar voluntarios seleccionados"
+    else:
+        db_context = db_tools.get_volunteers_summary()
+        default_route = "/admin/volunteers"
+        action_label = "Ver lista de voluntarios"
+        
+    # 2. Formular prompt
+    system_prompt = specialists.VOLUNTEER_AGENT_PROMPT + "\n\nResponde estrictamente en formato JSON."
+    user_prompt = f"""
+    Consulta del usuario: "{message}"
+    
+    [DATOS REALES DE LA BASE DE DATOS]:
+    {db_context}
+    
+    Analiza y responde en formato JSON con la siguiente estructura exacta:
+    {{
+      "respuesta": "Tu respuesta redactada basándote solo en los datos reales. Si es recomendación de voluntarios para una tarea, lista a los candidatos y explica detalladamente por qué califican.",
+      "charts": [],
+      "recommended_actions": [
+        {{
+          "label": "{action_label}",
+          "action_route": "{default_route}"
+        }}
+      ]
+    }}
+    """
+    
+    try:
+        response = llm_client.invoke(system_prompt, user_prompt, temperature=0.18)
+        cleaned_response = response.strip().replace("```json", "").replace("```", "").strip()
+        data = json.loads(cleaned_response)
+        
+        respuesta = data.get("respuesta", response)
+        charts = data.get("charts", [])
+        actions = data.get("recommended_actions", [])
+    except Exception:
+        respuesta = response
+        charts = []
+        actions = []
+        
+    return {
+        "final_response": {
+            "respuesta": respuesta,
+            "canal": "volunteer_agent",
+            "meta": {
+                "confidence": 0.95,
+                "supervisor_reasoning": reasoning,
+                "charts": charts,
+                "recommended_actions": actions
+            }
+        }
+    }
+
+
+def campaigns_agent_node(state: AgentGraphState):
+    """
+    Agente Especialista en Campañas.
+    """
+    message = state.get("message", "")
+    reasoning = state.get("supervisor_reasoning", "")
+    
+    db_context = db_tools.get_campaigns_summary()
+    
+    system_prompt = specialists.CAMPAIGNS_AGENT_PROMPT + "\n\nResponde estrictamente en formato JSON."
+    user_prompt = f"""
+    Consulta del usuario: "{message}"
+    
+    [DATOS REALES DE LA BASE DE DATOS]:
+    {db_context}
+    
+    Analiza el progreso de las campañas y responde en formato JSON con la siguiente estructura exacta:
+    {{
+      "respuesta": "Tu análisis de campañas basado únicamente en los datos reales suministrados. Indica metas y porcentajes de recaudación de forma precisa.",
+      "charts": [
+        {{
+          "type": "doughnut | bar",
+          "title": "Avance de Recaudación de Campañas",
+          "labels": ["Nombre Campaña 1", "Nombre Campaña 2"],
+          "series": [80, 50]
+        }}
+      ],
+      "recommended_actions": [
+        {{
+          "label": "Ver campañas del panel",
+          "action_route": "/admin/campaigns"
+        }}
+      ]
+    }}
+    """
+    
+    try:
+        response = llm_client.invoke(system_prompt, user_prompt, temperature=0.15)
+        cleaned_response = response.strip().replace("```json", "").replace("```", "").strip()
+        data = json.loads(cleaned_response)
+        
+        respuesta = data.get("respuesta", response)
+        charts = data.get("charts", [])
+        actions = data.get("recommended_actions", [])
+    except Exception:
+        respuesta = response
+        charts = []
+        actions = []
+        
+    return {
+        "final_response": {
+            "respuesta": respuesta,
+            "canal": "campaigns_agent",
+            "meta": {
+                "confidence": 0.95,
+                "supervisor_reasoning": reasoning,
+                "charts": charts,
+                "recommended_actions": actions
+            }
+        }
+    }
+
+
+def aid_requests_agent_node(state: AgentGraphState):
+    """
+    Agente Especialista en Solicitudes de Ayuda.
+    Soporta análisis general y matching de recursos para solicitudes con ID.
+    """
+    message = state.get("message", "")
+    reasoning = state.get("supervisor_reasoning", "")
+    
+    # 1. Determinar si se solicita emparejamiento para una solicitud de ayuda específica
+    request_id = _extract_id_from_message(message)
+    if request_id and ("solicitud" in message.lower() or "ayuda" in message.lower() or "recomienda" in message.lower()):
+        db_context = db_tools.match_resources_for_help_request(request_id)
+        default_route = f"/admin/help-requests/{request_id}/match"
+        action_label = "Asignar donaciones a solicitud"
+    else:
+        db_context = db_tools.get_help_requests_summary()
+        default_route = "/admin/help-requests"
+        action_label = "Ver solicitudes de ayuda"
+        
+    # 2. Formular prompt
+    system_prompt = specialists.AID_REQUESTS_AGENT_PROMPT + "\n\nResponde estrictamente en formato JSON."
+    user_prompt = f"""
+    Consulta del usuario: "{message}"
+    
+    [DATOS REALES DE LA BASE DE DATOS]:
+    {db_context}
+    
+    Responde en formato JSON con la siguiente estructura exacta:
+    {{
+      "respuesta": "Tu respuesta redactada basándote solo en los datos reales suministrados. Si se trata de emparejamiento de donaciones para una solicitud, lista los artículos donados y explica detalladamente cómo cubren la necesidad.",
+      "charts": [],
+      "recommended_actions": [
+        {{
+          "label": "{action_label}",
+          "action_route": "{default_route}"
+        }}
+      ]
+    }}
+    """
+    
+    try:
+        response = llm_client.invoke(system_prompt, user_prompt, temperature=0.12)
+        cleaned_response = response.strip().replace("```json", "").replace("```", "").strip()
+        data = json.loads(cleaned_response)
+        
+        respuesta = data.get("respuesta", response)
+        charts = data.get("charts", [])
+        actions = data.get("recommended_actions", [])
+    except Exception:
+        respuesta = response
+        charts = []
+        actions = []
+        
+    return {
+        "final_response": {
+            "respuesta": respuesta,
+            "canal": "aid_requests_agent",
+            "meta": {
+                "confidence": 0.95,
+                "supervisor_reasoning": reasoning,
+                "charts": charts,
+                "recommended_actions": actions
+            }
+        }
+    }
+
+
+def general_agent_node(state: AgentGraphState):
+    """
+    Agente General / Fallback.
+    """
+    message = state.get("message", "")
+    reasoning = state.get("supervisor_reasoning", "")
+
+    # Responder usando el LLM general
+    response_text = llm_client.invoke(
+        specialists.GENERAL_AGENT_PROMPT, 
+        f"Mensaje del usuario: {message}", 
+        temperature=0.4
+    )
+
+    return {
+        "final_response": {
+            "respuesta": response_text,
+            "canal": "general_agent",
+            "meta": {
+                "confidence": 0.95,
+                "supervisor_reasoning": reasoning,
+                "charts": [],
+                "recommended_actions": [
+                    {"label": "Ir al dashboard", "action_route": "/admin/dashboard"}
+                ]
+            }
+        }
+    }

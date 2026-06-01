@@ -16,7 +16,6 @@ from campaigns.models import ActivityVolunteer
 from donations.models import Donation, DonationItem, DonationTracking
 from task.models import TaskVolunteer
 from volunteer.models import VolunteerApplication, VolunteerVerification
-from .chatbot_agent import AdminChatbotAgent
 
 
 # 🔹 VIEWSET DONACIONES
@@ -125,16 +124,4 @@ class MyActivityView(APIView):
             ]
         })
 
-
-# 🤖 CHATBOT ADMINISTRATIVO
-class ChatbotView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request):
-        message = request.data.get("message", "").strip()
-        if not message:
-            return Response({"error": "Mensaje vacío"}, status=400)
-
-        agent = AdminChatbotAgent()
-        result = agent.respond(message)
-        return Response(result)
+

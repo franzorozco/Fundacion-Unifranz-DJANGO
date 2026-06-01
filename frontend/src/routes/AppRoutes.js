@@ -37,6 +37,7 @@ import MyActiveTasks from "../pages/tasks/MyActiveTasks";
 import AttendancePage from "../pages/attendance/AttendancePage";
 import CompletionPage from "../pages/attendance/CompletionPage";
 import CoordinatorDashboard from "../pages/coordinator/CoordinatorDashboard";
+import AgentChatWidget from "../components/agents/AgentChatWidget";
 
 function AnimatedRoutes({ token }) {
   const location = useLocation();
@@ -180,6 +181,7 @@ function AppRoutes() {
   return (
     <BrowserRouter>
       <AnimatedRoutes token={token} />
+      {token && <AgentChatWidget />}
     </BrowserRouter>
   );
 }

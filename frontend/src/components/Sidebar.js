@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 
 import "./Sidebar.css";
-import AdminChatbot from "./AdminChatbot/AdminChatbot";
 import ConfirmModal from "./ConfirmModal/ConfirmModal";
 function Sidebar() {
   const navigate = useNavigate();
@@ -302,8 +301,6 @@ function Sidebar() {
       </aside>
 
       {/* 🤖 Admin Chatbot - floating on all admin pages */}
-      <AdminChatbot />
-
       <ConfirmModal
         isOpen={confirmState.open}
         title={confirmState.title}
