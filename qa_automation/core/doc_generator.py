@@ -130,10 +130,35 @@ class DocGenerator:
             row[1].text = p.get("accion", "N/A")
             row[2].text = p.get("observaciones", "Sin observaciones adicionales")
             
-            screenshot_path = p.get("evidencia", "")
-            if screenshot_path and os.path.exists(screenshot_path):
+            # Obtener ruta de la evidencia (soporta 'evidencia' del LLM o 'screenshot' del fallback)
+            screenshot_path = p.get("evidencia", p.get("screenshot", ""))
+            resolved_path = None
+            
+            if screenshot_path:
+                # 1. Intentar usar la ruta tal cual
+                if os.path.exists(screenshot_path):
+                    resolved_path = screenshot_path
+                else:
+                    # 2. Buscar en la carpeta real 'reports' de qa_automation
+                    core_dir = os.path.dirname(os.path.abspath(__file__))
+                    reports_dir = os.path.join(os.path.dirname(core_dir), "reports")
+                    
+                    # Probar con el nombre del archivo base (ej: evidencia_paso_1.png)
+                    filename = os.path.basename(screenshot_path)
+                    possible_path = os.path.join(reports_dir, filename)
+                    if os.path.exists(possible_path):
+                        resolved_path = possible_path
+                    else:
+                        # Probar quitando el prefijo 'reports/' si existiera
+                        clean_path = screenshot_path.replace("\\", "/").lstrip("/")
+                        if clean_path.startswith("reports/"):
+                            possible_path = os.path.join(reports_dir, clean_path[len("reports/"):])
+                            if os.path.exists(possible_path):
+                                resolved_path = possible_path
+            
+            if resolved_path:
                 paragraph = row[3].paragraphs[0]
                 run = paragraph.add_run()
-                run.add_picture(screenshot_path, width=Inches(2.5))
+                run.add_picture(resolved_path, width=Inches(2.5))
             else:
                 row[3].text = "Sin evidencia visual"

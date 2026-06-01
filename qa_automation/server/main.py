@@ -54,6 +54,15 @@ def build_selenium_side(titulo, target_url, raw_results):
         "plugins": []
     }
     
+    def normalize_url(url):
+        if not url:
+            return ""
+        if url.endswith("/"):
+            return url[:-1]
+        return url
+
+    last_url = normalize_url(target_url)
+    
     for r in raw_results:
         act = r.get("raw_action", "none")
         if act == "none" or act == "done":
@@ -71,6 +80,20 @@ def build_selenium_side(titulo, target_url, raw_results):
             "target": f"css={r.get('raw_native_selector', r.get('raw_selector', ''))}",
             "value": r.get('raw_value', '')
         })
+        
+        # Detectar transiciones de página o redirecciones.
+        # Si la URL resultante de esta acción cambió respecto a la URL anterior,
+        # agregamos una pausa (pause) inmediatamente después del comando que causó la transición.
+        current_url = normalize_url(r.get("url"))
+        if last_url and current_url and current_url != last_url:
+            side_json["tests"][0]["commands"].append({
+                "id": str(uuid.uuid4()),
+                "command": "pause",
+                "target": "3000",
+                "value": ""
+            })
+            
+        last_url = current_url
         
     return side_json
 
@@ -137,9 +160,7 @@ async def websocket_endpoint(websocket: WebSocket):
 
 def run_test_thread(objective, target_url):
     global current_task
-    sync_log("[SYSTEM] " + "="*60)
     sync_log("[SYSTEM] SISTEMA QA AUTÓNOMO INICIADO DESDE WEB")
-    sync_log("[SYSTEM] " + "="*60)
     
     # Inyectar url dinámicamente
     os.environ["TARGET_URL"] = target_url

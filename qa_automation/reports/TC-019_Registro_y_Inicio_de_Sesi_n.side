@@ -1,0 +1,102 @@
+{
+  "id": "040f4f9b-fd0c-44cf-be80-35a83651aafc",
+  "version": "2.0",
+  "name": "Registro y Inicio de Sesi\u00f3n",
+  "url": "http://localhost:3000",
+  "tests": [
+    {
+      "id": "61de9619-0d5d-4631-8b7c-100c90300ecf",
+      "name": "Registro y Inicio de Sesi\u00f3n",
+      "commands": [
+        {
+          "id": "c0b4532d-ea4c-471b-8195-19951f4cc5ae",
+          "command": "open",
+          "target": "/",
+          "value": ""
+        },
+        {
+          "id": "b09a15f6-546b-4a90-a2e9-b1a3bd06ff70",
+          "command": "click",
+          "target": "css=div#root > div > div > nav > div:nth-of-type(2) > a:nth-of-type(2)",
+          "value": ""
+        },
+        {
+          "id": "6bee45ca-5797-4873-9ddb-ba08f42cb6b7",
+          "command": "type",
+          "target": "css=div#root > div > div > div:nth-of-type(2) > div > form > div > input",
+          "value": "testuser123"
+        },
+        {
+          "id": "26c6ac0f-46f9-4048-9b4e-69d2e335e47c",
+          "command": "type",
+          "target": "css=div#root > div > div > div:nth-of-type(2) > div > form > div:nth-of-type(2) > input",
+          "value": "testuser123@example.com"
+        },
+        {
+          "id": "c2eac65c-ecc3-4595-99cd-5af11bae7841",
+          "command": "type",
+          "target": "css=div#root > div > div > div:nth-of-type(2) > div > form > div:nth-of-type(3) > input",
+          "value": "password123"
+        },
+        {
+          "id": "cf1f9721-6ceb-4ee9-9c4a-6d6afd0c4e96",
+          "command": "type",
+          "target": "css=div#root > div > div > div:nth-of-type(2) > div > form > div:nth-of-type(5) > input",
+          "value": "password123"
+        },
+        {
+          "id": "bfb771d5-5e17-4822-9784-d0a80024ef49",
+          "command": "click",
+          "target": "css=div#root > div > div > div:nth-of-type(2) > div > form > button",
+          "value": ""
+        },
+        {
+          "id": "0b4423ef-c43d-4608-91f5-87663e896634",
+          "command": "type",
+          "target": "css=div#root > div > div > div:nth-of-type(2) > div > form > div:nth-of-type(3) > input",
+          "value": "email@example.com"
+        },
+        {
+          "id": "7d0c40c2-f6f0-4f63-8030-f9839348038c",
+          "command": "type",
+          "target": "css=div#root > div > div > div:nth-of-type(2) > div > form > div:nth-of-type(4) > input",
+          "value": "password123"
+        },
+        {
+          "id": "c4ac533f-a7c4-4200-8ea3-319433390353",
+          "command": "click",
+          "target": "css=div#root > div > div > div:nth-of-type(2) > div > form > button",
+          "value": ""
+        },
+        {
+          "id": "f0d03642-363e-41ed-a673-de889f86569f",
+          "command": "click",
+          "target": "css=",
+          "value": ""
+        },
+        {
+          "id": "6df655f0-1bd2-40a2-a39d-753623585a9d",
+          "command": "click",
+          "target": "css=div#root > div > div > div > div > button",
+          "value": ""
+        }
+      ]
+    }
+  ],
+  "suites": [
+    {
+      "id": "3d3855ee-2970-4c42-9c40-cf4b1c540a62",
+      "name": "Default Suite",
+      "persistSession": false,
+      "parallel": false,
+      "timeout": 300,
+      "tests": [
+        "61de9619-0d5d-4631-8b7c-100c90300ecf"
+      ]
+    }
+  ],
+  "urls": [
+    "http://localhost:3000"
+  ],
+  "plugins": []
+}

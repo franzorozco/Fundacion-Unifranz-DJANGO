@@ -9,6 +9,7 @@ import { useState, useEffect } from "react";
 import { AnimatePresence } from "framer-motion";
 
 import Login from "../components/Login";
+import Register from "../components/Register";
 import Dashboard from "../components/Dashboard";
 import SocialLoginSuccess from "../pages/SocialLoginSuccess";
 import Home from "../pages/Home";
@@ -93,6 +94,19 @@ function AnimatedRoutes({ token }) {
             !token ? (
               <PageTransition>
                 <Login />
+              </PageTransition>
+            ) : (
+              <Navigate to="/dashboard" />
+            )
+          }
+        />
+
+        <Route
+          path="/register"
+          element={
+            !token ? (
+              <PageTransition>
+                <Register />
               </PageTransition>
             ) : (
               <Navigate to="/dashboard" />

@@ -189,6 +189,7 @@ def execute_autonomous_test(main_objective, reports_dir, log_callback=None, stop
                     
                     results.append({
                         "step": step_num,
+                        "url": page.url,
                         "description": "Validación final de Éxito",
                         "status": "Exitoso",
                         "error": "",
@@ -239,6 +240,7 @@ def execute_autonomous_test(main_objective, reports_dir, log_callback=None, stop
                 
             results.append({
                 "step": step_num,
+                "url": page.url,
                 "description": f"Paso Razonado {step_num}",
                 "status": status,
                 "error": error_msg,

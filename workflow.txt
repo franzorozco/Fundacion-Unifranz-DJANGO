@@ -1,0 +1,376 @@
+============================================================
+  JAWITAS MC — ARQUITECTURA MULTI-AGENTE (WORKFLOW)
+  Documenta: Sistema de agentes IA, integraciones e infra
+  Generado tras sesión de desarrollo: 2025
+============================================================
+
+
+────────────────────────────────────────────────────────────
+1. RESUMEN DEL SISTEMA
+────────────────────────────────────────────────────────────
+Jawitas MC usa un sistema multiagente basado en LangGraph.
+El flujo principal es:
+
+    Usuario (Gerente) → HTTP POST /api/admin/chat/
+    → Django view (AdminManagerChatView)
+    → LangGraph workflow (agents.graph.workflow:app)
+    → Supervisor Node  → enruta a un Especialista
+    → Especialista     → consulta BD, RAG, Gemini AI
+    → PersistMemory    → guarda en ChromaDB
+    → Respuesta estructurada (JSON) al frontend
+
+
+────────────────────────────────────────────────────────────
+2. TOPOLOGÍA DEL GRAFO LANGGRAPH
+────────────────────────────────────────────────────────────
+
+  [ENTRY] → supervisor
+     │
+     └── (conditional edge: _select_specialist)
+          ├── inventario_specialist
+          ├── sucursales_specialist
+          ├── notificaciones_specialist
+          ├── analisis_specialist
+          ├── finanzas_specialist
+          └── general_specialist
+                    │ (todos)
+                    ▼
+             persist_memory → [END]
+
+Archivo del grafo:   backend/agents/graph/workflow.py
+Nodos y funciones:   backend/agents/graph/nodes.py
+Estado del grafo:    backend/agents/graph/state.py
+Registro LangGraph:  backend/agents/langgraph.json
+
+
+────────────────────────────────────────────────────────────
+3. ESPECIALISTAS (AGENTES)
+────────────────────────────────────────────────────────────
+
+Cada especialista tiene su propio directorio en:
+  backend/agents/specialists/<dominio>/
+
+┌─────────────────┬───────────────────────────────────────────────┐
+│ Dominio         │ Capacidad                                      │
+├─────────────────┼───────────────────────────────────────────────┤
+│ inventario      │ Stock crítico, alertas de productos,           │
+│                 │ análisis por producto o sucursal específica    │
+├─────────────────┼───────────────────────────────────────────────┤
+│ sucursales      │ Comparativa de sucursales o análisis de UNA    │
+│                 │ sucursal específica (detecta nombre en query), │
+│                 │ ventas, stock, rendimiento operativo           │
+├─────────────────┼───────────────────────────────────────────────┤
+│ finanzas        │ Ingresos, márgenes, rentabilidad por sucursal, │
+│                 │ cuentas por cobrar/pagar, KPIs financieros     │
+├─────────────────┼───────────────────────────────────────────────┤
+│ notificaciones  │ Alertas CRITICO/ALTO/MEDIO, SLA, canales de   │
+│                 │ comunicación recomendados, automatización      │
+├─────────────────┼───────────────────────────────────────────────┤
+│ analisis        │ Tendencias, riesgos, causas raíz, KPIs,       │
+│                 │ comparación período actual vs anterior         │
+├─────────────────┼───────────────────────────────────────────────┤
+│ general         │ Consultas que no encajan en otro dominio,      │
+│                 │ síntesis del negocio, preguntas mixtas         │
+└─────────────────┴───────────────────────────────────────────────┘
+
+Especialista sucursales — lógica de detección de sucursal:
+  backend/agents/specialists/sucursales/agent.py
+  → _detect_target_branch(user_message, snapshot)
+  → Si detecta el nombre de una sucursal en la consulta,
+    filtra el análisis solo a esa sucursal.
+  → Si no, hace análisis comparativo de todas las sucursales.
+
+
+────────────────────────────────────────────────────────────
+4. RABBITMQ — COLAS DECLARADAS
+────────────────────────────────────────────────────────────
+
+Cola principal (supervisor + memoria):
+  jawitas.manager.events
+
+Colas por especialista (auto-declaradas al iniciar Django):
+  jawitas.specialist.inventario
+  jawitas.specialist.sucursales
+  jawitas.specialist.notificaciones
+  jawitas.specialist.analisis
+  jawitas.specialist.finanzas
+  jawitas.specialist.general
+
+Total: 7 colas
+
+Cada invocación de un especialista publica un mensaje
+en su cola correspondiente, haciendo el flujo visible
+en el management UI de RabbitMQ.
+
+Código fuente:
+  Declaración:  backend/agents/connection.py → declare_all_specialist_queues()
+  Bootstrap:    backend/agents/__init__.py   → _bootstrap_infra() (hilo daemon)
+  Publicación:  backend/agents/graph/nodes.py → _emit_specialist_event(domain, ...)
+
+
+────────────────────────────────────────────────────────────
+5. CHROMADB — COLECCIONES
+────────────────────────────────────────────────────────────
+
+Colecciones compartidas (memoria del manager):
+  jawitas_manager_memory      → historial de interacciones del gerente
+  jawitas_manager_knowledge   → documentos RAG (ARCHITECTURE.md, LOCAL.txt, PDFs)
+
+Colecciones por especialista (contexto e historial por dominio):
+  jawitas_specialist_inventario
+  jawitas_specialist_sucursales
+  jawitas_specialist_notificaciones
+  jawitas_specialist_analisis
+  jawitas_specialist_finanzas
+  jawitas_specialist_general
+
+Total: 8 colecciones
+
+Cada interacción con un especialista queda almacenada en
+su colección con metadatos: {user_id, domain, created_at}.
+El RAG recupera contexto relevante antes de llamar al LLM.
+
+Código fuente:
+  backend/agents/memory_storage.py
+  → ensure_all_specialist_collections()   (crea las 8)
+  → store_specialist_context(domain, ...) (guarda interacción)
+  → retrieve_specialist_context(domain, query, limit) (RAG)
+
+
+────────────────────────────────────────────────────────────
+6. MODELO LLM — GEMINI
+────────────────────────────────────────────────────────────
+
+Wrapper compartido:  backend/agents/llm.py
+  → try_invoke_gemini(system_prompt, user_prompt, temperature)
+
+Configuración via variables de entorno (.env):
+  GOOGLE_API_KEY=<tu clave de Gemini>
+  GEMINI_MODEL=gemini-2.0-flash  (o gemini-1.5-pro)
+
+Temperatura por especialista (valores típicos):
+  inventario:      0.15
+  sucursales:      0.18
+  finanzas:        0.15
+  notificaciones:  0.12
+  analisis:        0.20
+  general:         0.25
+
+
+────────────────────────────────────────────────────────────
+7. API ENDPOINTS (BACKEND)
+────────────────────────────────────────────────────────────
+
+Chat con el agente (POST):
+  /api/admin/chat/
+  Body JSON: { "message": "...", "session_id": "..." }
+  Requiere: autenticación (Gerente role)
+  Respuesta:
+  {
+    "respuesta": "texto ...",
+    "canal": "inventario|sucursales|...",
+    "meta": {
+      "confidence": 0.0–1.0,
+      "supervisor_reasoning": "...",
+      "charts": [ { "type": "bar|pie|doughnut|line", "title": "...",
+                    "labels": [...], "series": [...] } ],
+      "exports": { "pdf": "/api/admin/chat/report/export/?format=pdf&domain=...",
+                   "excel": "..." },
+      "follow_up_question": "...",
+      "recommended_actions": [...]
+    }
+  }
+
+Exportar reporte (GET):
+  /api/admin/chat/report/export/?format=pdf&domain=<dominio>
+  /api/admin/chat/report/export/?format=xlsx&domain=<dominio>
+  Dominios válidos: inventario, sucursales, finanzas, notificaciones, analisis, general
+
+Vista Django:  backend/negocio/views_domains/system.py
+Formato resp:  backend/agents/response_format.py
+
+
+────────────────────────────────────────────────────────────
+8. ENTORNOS GRÁFICOS — ACCESO
+────────────────────────────────────────────────────────────
+
+┌───────────────────┬──────────────────────────────────────────┐
+│ Entorno           │ URL de acceso                            │
+├───────────────────┼──────────────────────────────────────────┤
+│ RabbitMQ UI       │ http://localhost:15672                   │
+│                   │ Usuario: guest  Contraseña: guest        │
+│                   │ Ver colas en: Queues and Streams         │
+├───────────────────┼──────────────────────────────────────────┤
+│ ChromaDB Admin    │ http://localhost:8000/docs               │
+│ (OpenAPI Swagger) │ (Swagger de la API REST de ChromaDB)     │
+│                   │ Colecciones en: GET /api/v1/collections  │
+├───────────────────┼──────────────────────────────────────────┤
+│ LangGraph Dev UI  │ http://localhost:2024                    │
+│                   │ Lanzar con: langgraph dev                │
+│                   │ (desde backend/, con venv activo)        │
+├───────────────────┼──────────────────────────────────────────┤
+│ Django Backend    │ http://localhost:8001 (o el puerto conf) │
+│ API               │ Admin: http://localhost:8001/admin/      │
+├───────────────────┼──────────────────────────────────────────┤
+│ Frontend Vue 3    │ http://localhost:5173 (Vite dev)         │
+│                   │ O dist/ servido con servidor estático    │
+└───────────────────┴──────────────────────────────────────────┘
+
+
+────────────────────────────────────────────────────────────
+9. SECUENCIA DE ARRANQUE
+────────────────────────────────────────────────────────────
+
+Opción rápida (script del proyecto):
+  ./jawitas-start
+
+Manual paso a paso:
+  1. Levantar RabbitMQ
+       docker compose up rabbitmq -d
+       # O si está instalado: sudo systemctl start rabbitmq-server
+
+  2. Levantar ChromaDB
+       docker compose up chromadb -d
+       # O directamente: chroma run --host 0.0.0.0 --port 8000
+
+  3. Levantar Django backend
+       cd backend
+       source venv/bin/activate
+       python manage.py runserver 0.0.0.0:8001
+       # Al importar agents/__init__.py se auto-declaran las 7 colas
+       # y se crean las 8 colecciones de ChromaDB (hilo daemon)
+
+  4. (Opcional) LangGraph Dev UI
+       cd backend
+       source venv/bin/activate
+       langgraph dev
+       # Abre http://localhost:2024
+
+  5. Levantar frontend
+       cd frontend
+       npm run dev
+       # Abre http://localhost:5173
+
+  6. (Opcional) Worker RabbitMQ consumer
+       cd backend
+       source venv/bin/activate
+       python -m agents.workers.rabbit_consumer
+
+
+────────────────────────────────────────────────────────────
+10. VARIABLES DE ENTORNO REQUERIDAS (.env)
+────────────────────────────────────────────────────────────
+
+  # Gemini LLM
+  GOOGLE_API_KEY=AIza...
+  GEMINI_MODEL=gemini-2.0-flash
+
+  # RabbitMQ
+  RABBITMQ_HOST=127.0.0.1
+  RABBITMQ_PORT=5672
+  RABBITMQ_USER=guest
+  RABBITMQ_PASSWORD=guest
+
+  # ChromaDB
+  CHROMA_HOST=127.0.0.1
+  CHROMA_PORT=8000
+
+  # Django
+  SECRET_KEY=...
+  DEBUG=True
+  DATABASE_URL=postgresql://user:pass@host:5432/db
+
+  # (Opcional) Colecciones personalizadas
+  AGENTS_CHROMA_COLLECTION=jawitas_manager_memory
+  AGENTS_CHROMA_KNOWLEDGE_COLLECTION=jawitas_manager_knowledge
+
+
+────────────────────────────────────────────────────────────
+11. ESTRUCTURA DE ARCHIVOS CLAVE
+────────────────────────────────────────────────────────────
+
+  backend/
+  ├── agents/
+  │   ├── __init__.py            ← Bootstrap infra al iniciar Django
+  │   ├── connection.py          ← RabbitMQ: conexión, colas, publicación
+  │   ├── llm.py                 ← Wrapper Gemini (try_invoke_gemini)
+  │   ├── memory_storage.py      ← ChromaDB: memoria, RAG, colecciones
+  │   ├── response_format.py     ← build_structured_answer / chart specs
+  │   ├── langgraph.json         ← Registro del grafo para langgraph dev
+  │   ├── graph/
+  │   │   ├── workflow.py        ← Definición del grafo LangGraph
+  │   │   ├── nodes.py           ← Funciones de cada nodo (supervisor + especialistas)
+  │   │   └── state.py           ← AgentGraphState (TypedDict)
+  │   ├── supervisor/
+  │   │   ├── agent.py           ← Lógica de clasificación/enrutamiento
+  │   │   └── prompts.py         ← Prompt del supervisor
+  │   ├── specialists/
+  │   │   ├── inventario/        ← agent.py + prompts.py
+  │   │   ├── sucursales/        ← agent.py (detección por sucursal) + prompts.py
+  │   │   ├── finanzas/          ← agent.py + prompts.py
+  │   │   ├── notificaciones/    ← agent.py + prompts.py
+  │   │   ├── analisis/          ← agent.py + prompts.py
+  │   │   └── finanzas.py/       ← (legacy, usar carpeta finanzas/)
+  │   ├── workers/
+  │   │   ├── rabbit_consumer.py ← Consumidor de mensajes RabbitMQ
+  │   │   └── tasks.py           ← Tareas procesadas por consumer
+  │   └── docs/
+  │       ├── ARCHITECTURE.md    ← Arquitectura detallada (técnica)
+  │       ├── LOCAL.txt          ← Instrucciones de instalación local
+  │       ├── workflow.txt       ← ESTE ARCHIVO
+  │       └── pdf/               ← PDFs para el índice RAG de conocimiento
+  └── negocio/
+      └── views_domains/
+          └── system.py          ← AdminManagerChatView, export view
+
+
+────────────────────────────────────────────────────────────
+12. FRONTEND — CHATBOT WIDGET
+────────────────────────────────────────────────────────────
+
+Componente:  frontend/src/components/common/AgentWidget.vue
+
+Funcionalidades:
+  - Solo visible para rol Gerente
+  - Floating bottom-right
+  - Renderiza respuesta de texto del agente
+  - Renderiza gráficas tipo:
+      bar / line  → barras horizontales con colores y valores
+      doughnut / pie → círculo CSS (conic-gradient) con leyenda
+  - Botones de exportación PDF / Excel
+  - Pregunta de seguimiento con chip clickeable
+  - Acciones recomendadas como chips
+
+Paleta de colores de gráficas (BAR_COLORS):
+  #c97b3a, #5f3a23, #e8a96a, #3a7c5f, #7c3a5f, #5f6b7c, #a67c3a, #3a5f7c
+
+
+────────────────────────────────────────────────────────────
+13. DEMOSTRACIÓN QUE INFRA ESTÁ CONECTADA Y FUNCIONANDO
+────────────────────────────────────────────────────────────
+
+RabbitMQ (http://localhost:15672 → Queues and Streams):
+  Tras iniciar Django, verás 7 colas listadas:
+    jawitas.manager.events
+    jawitas.specialist.inventario
+    jawitas.specialist.sucursales
+    jawitas.specialist.notificaciones
+    jawitas.specialist.analisis
+    jawitas.specialist.finanzas
+    jawitas.specialist.general
+  Cuando el Gerente envía una consulta, la cola del especialista
+  correspondiente acumula mensajes (contador "Ready" sube).
+
+ChromaDB (http://localhost:8000/docs → GET /api/v1/collections):
+  Verás las 8 colecciones listadas. Tras una consulta,
+  puedes usar GET /api/v1/collections/{name}/count para
+  ver que los documentos se están almacenando.
+
+LangGraph Dev (http://localhost:2024):
+  Visualiza el grafo con todos sus nodos y aristas.
+  Puedes hacer "Run" de prueba directamente desde la UI
+  con un JSON de entrada: {"message": "...", "user_id": "test"}
+
+============================================================
+  FIN DEL DOCUMENTO
+============================================================

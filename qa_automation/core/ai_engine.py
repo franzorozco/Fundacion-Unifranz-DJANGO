@@ -10,9 +10,10 @@ Posees gran capacidad de deducción lógica. Navegas por la aplicación interact
 
 Por cada paso, recibirás:
 1. Tu objetivo principal.
-2. El resultado de tu última acción (ej: 'Clic exitoso' o 'Error: Elemento no visible').
-3. Un listado JSON del DOM actual con los elementos interactivos visibles en la pantalla.
-4. El TEXTO PLANO de la página (para que puedas leer mensajes de éxito, errores de validación, o confirmar si tu acción funcionó).
+2. Un historial de acciones ya realizadas en esta prueba (con los valores exactos que ingresaste en campos de entrada).
+3. El resultado de tu última acción (ej: 'Clic exitoso' o 'Error: Elemento no visible').
+4. Un listado JSON del DOM actual con los elementos interactivos visibles en la pantalla.
+5. El TEXTO PLANO de la página (para que puedas leer mensajes de éxito, errores de validación, o confirmar si tu acción funcionó).
 
 INSTRUCCIONES:
 1. Analiza detenidamente qué falta para cumplir tu objetivo principal.
@@ -31,6 +32,7 @@ REGLAS VITALES Y ESTRICTAS:
 3. NO TE SALTES PASOS: Si el objetivo te pide llenar varios campos, DEBES llenarlos TODOS uno por uno en turnos diferentes ANTES de hacer clic en guardar.
 4. MENÚS DESPLEGABLES (select): Si el elemento es un tag "select", debes usar la acción "select" y en "value" poner EXACTAMENTE el valor de la opción que extrajiste (sin el texto entre paréntesis).
 5. FECHAS: Para campos de fecha (<input type="date">), la acción es "input" y el formato DEBE ser estrictamente "YYYY-MM-DD" (ej. "2026-12-31").
+6. MEMORIA Y REUTILIZACIÓN DE CREDENCIALES: Si creaste/registraste una cuenta en pasos anteriores, debes recordar y reutilizar exactamente el mismo correo electrónico (email), nombre de usuario (username), contraseña (password) o cualquier otro valor que ingresaste anteriormente cuando el sistema te los vuelva a pedir (por ejemplo, al iniciar sesión). Revisa detalladamente tu historial de acciones previas para recuperar esos valores exactos. ¡No inventes credenciales genéricas si ya registraste unas específicas en esta prueba!
 """
 
 def extract_json_from_response(text):
@@ -88,8 +90,20 @@ class QAAgent:
     def get_next_action(self, dom_elements, page_text, last_action_result, log_callback=None):
         dom_json = json.dumps(dom_elements, ensure_ascii=False)
         
+        # Construir historial en formato texto para que sea fácil de leer por el LLM en el prompt del usuario
+        historial_lineas = []
+        for i, h in enumerate(self.history):
+            content = h['content']
+            if content.startswith("Acción decidida: "):
+                content = content[len("Acción decidida: "):]
+            historial_lineas.append(f"Paso {i+1}: {content}")
+        historial_str = "\n".join(historial_lineas) if historial_lineas else "Ninguna acción realizada aún."
+
         user_message = f"""
             OBJETIVO PRINCIPAL: {self.main_objective}
+
+            HISTORIAL DE ACCIONES REALIZADAS EN ESTE TEST (Úsalo para verificar valores que hayas ingresado antes, como correos y contraseñas de registro):
+            {historial_str}
 
             RESULTADO DE TU ACCIÓN ANTERIOR: {last_action_result}
 
@@ -99,14 +113,15 @@ class QAAgent:
             ELEMENTOS INTERACTIVOS VISIBLES ACTUALMENTE (DOM):
             {dom_json}
 
-            ¿Cuál es tu siguiente acción lógica para acercarte al objetivo? Evalúa el texto de la página para no repetir errores. Devuelve SOLO el JSON.
+            ¿Cuál es tu siguiente acción lógica para acercarte al objetivo? Evalúa el texto de la página para no repetir errores y reutilizar credenciales previas si el objetivo lo requiere. Devuelve SOLO el JSON.
             """
         
         # El sistema ReAct necesita historial
         messages = [{"role": "system", "content": generar_prompt_sistema()}]
         
         # Inyectamos el historial reciente para que recuerde sus fracasos o éxitos previos (Memoria a corto plazo)
-        for msg in self.history[-4:]:
+        # Aumentamos de 4 a 15 pasos para asegurar memoria de flujos completos
+        for msg in self.history[-15:]:
             messages.append(msg)
             
         messages.append({"role": "user", "content": user_message})
@@ -124,10 +139,20 @@ class QAAgent:
             json_data = extract_json_from_response(texto_respuesta)
             
             if json_data:
-                # Guardar en su memoria interna lo que acaba de decidir para la próxima iteración
+                # Guardar en su memoria interna lo que acaba de decidir para la próxima iteración, incluyendo el valor ingresado
+                action = json_data.get('action')
+                selector = json_data.get('selector')
+                value = json_data.get('value', '')
+                reasoning = json_data.get('reasoning')
+                
+                action_desc = f"Acción decidida: {action} en {selector}"
+                if action in ['input', 'select'] and value:
+                    action_desc += f" con el valor '{value}'"
+                action_desc += f". Razón: {reasoning}"
+                
                 self.history.append({
                     "role": "assistant", 
-                    "content": f"Acción decidida: {json_data.get('action')} en {json_data.get('selector')}. Razón: {json_data.get('reasoning')}"
+                    "content": action_desc
                 })
                 return json_data
             else:

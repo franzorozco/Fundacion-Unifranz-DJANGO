@@ -133,6 +133,18 @@ function Home() {
     return () => window.removeEventListener("storage", checkAuth);
   }, []);
 
+  useEffect(() => {
+    if (window.location.hash) {
+      const id = window.location.hash.substring(1);
+      const element = document.getElementById(id);
+      if (element) {
+        setTimeout(() => {
+          element.scrollIntoView({ behavior: "smooth" });
+        }, 250);
+      }
+    }
+  }, []);
+
   return (
     <div className="home">
       <InteractiveBackground />
