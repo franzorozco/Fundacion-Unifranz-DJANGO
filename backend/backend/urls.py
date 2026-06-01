@@ -17,7 +17,8 @@ from users.views import (
     PermissionViewSet,
     SkillViewSet,
     UserSkillViewSet,
-    VolunteerProfileViewSet
+    VolunteerProfileViewSet,
+    NotificationViewSet
 )
 
 # Router
@@ -30,6 +31,7 @@ router.register(r'permissions', PermissionViewSet)
 router.register(r'skills', SkillViewSet)
 router.register(r'user-skills', UserSkillViewSet)
 router.register(r'profiles', VolunteerProfileViewSet)
+router.register(r'notifications', NotificationViewSet, basename='notification')
 
 urlpatterns = [
 

@@ -3,7 +3,9 @@ from rest_framework.permissions import BasePermission
 class HasUsersPermission(BasePermission):
     def has_permission(self, request, view):
         return request.user and request.user.is_authenticated and (
-            request.user.is_superuser or request.user.has_perm("manage_users")
+            request.user.is_superuser or 
+            request.user.has_perm("manage_users") or
+            request.user.has_perm("manage_collaborators")
         )
 
 

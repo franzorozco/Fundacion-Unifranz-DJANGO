@@ -12,3 +12,27 @@ export const requestRecommendation = async (recommendationType, targetId = null)
   });
   return response.data;
 };
+
+export const getKnowledgeList = async () => {
+  const response = await api.get("/agents/knowledge/");
+  return response.data;
+};
+
+export const uploadKnowledgeFile = async (formData) => {
+  const response = await api.post("/agents/knowledge/", formData, {
+    headers: {
+      "Content-Type": "multipart/form-data",
+    },
+  });
+  return response.data;
+};
+
+export const uploadKnowledgeManual = async (title, content) => {
+  const response = await api.post("/agents/knowledge/", { title, content });
+  return response.data;
+};
+
+export const deleteKnowledgeItem = async (id) => {
+  const response = await api.delete(`/agents/knowledge/${id}/`);
+  return response.data;
+};

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { createCampaign, updateCampaign } from "../../services/campaignService";
-import { Info, Image as ImageIcon, MapPin, Target, Calendar, Settings, FileText, CheckCircle2 } from "lucide-react";
-import toast, { Toaster } from "react-hot-toast";
+import { Image as ImageIcon, MapPin, Target, Calendar, Settings, FileText, CheckCircle2 } from "lucide-react";
+import toast from "react-hot-toast";
+import { getUsers } from "../../services/authService";
 
 export default function CampaignForm({ initialData, onSuccess }) {
 
@@ -19,7 +20,7 @@ const [form, setForm] = useState({
   tags: "",
   is_public: true,
   priority: 1,
-  image: null,
+  manager: "",
 });
 
   // 👇 ESTE ES CLAVE
@@ -29,6 +30,7 @@ const [form, setForm] = useState({
         ...initialData,
         start_date: initialData.start_date ? initialData.start_date.split('T')[0] : "",
         end_date: initialData.end_date ? initialData.end_date.split('T')[0] : "",
+        manager: initialData.manager || "",
         image: null // no precargues archivo
       });
       if (initialData.image) {
@@ -38,6 +40,27 @@ const [form, setForm] = useState({
   }, [initialData]);
   const isEditing = !!initialData;
   const [errors, setErrors] = useState({});
+  const [coordinators, setCoordinators] = useState([]);
+
+  useEffect(() => {
+    const fetchCoordinators = async () => {
+      try {
+        const token = localStorage.getItem("token");
+        const allUsers = await getUsers(token);
+        const coords = allUsers.filter(u => 
+          u.permissions?.includes("manage_activities") || 
+          u.is_superuser ||
+          u.role?.name === "Admin" ||
+          u.role?.name === "Administrador" ||
+          u.role?.name === "Coordinador"
+        );
+        setCoordinators(coords);
+      } catch (err) {
+        console.error("Error al cargar coordinadores:", err);
+      }
+    };
+    fetchCoordinators();
+  }, []);
 
   /* =========================
      VALIDACIONES
@@ -131,7 +154,6 @@ const [form, setForm] = useState({
       return;
     }
 
-    const token = localStorage.getItem("token");
 
     const formData = new FormData();
     Object.keys(form).forEach((key) => {
@@ -140,15 +162,16 @@ const [form, setForm] = useState({
         formData.append(key, val);
       } else if (val === false || val === 0) {
         formData.append(key, val);
+      } else if (key === "manager") {
+        formData.append(key, "");
       }
     });
 
     try {
-      let res;
       if (isEditing) {
-        res = await updateCampaign(initialData.id, formData);
+        await updateCampaign(initialData.id, formData);
       } else {
-        res = await createCampaign(formData);
+        await createCampaign(formData);
       }
       
       toast.success("¡Campaña guardada con éxito!");
@@ -432,6 +455,18 @@ const handleDrop = (e) => {
                   <option value={5}>5 - Urgente</option>
                 </select>
               </div>
+            </div>
+
+            <div className="input-group-modern" style={{ marginTop: '15px' }}>
+              <label>Coordinador de Campaña</label>
+              <select name="manager" value={form.manager || ""} onChange={handleChange}>
+                <option value="">Sin asignar (Ninguno)</option>
+                {coordinators.map((coord) => (
+                  <option key={coord.id} value={coord.id}>
+                    {coord.username} ({coord.email}) - {coord.role?.name || "Sin Rol"}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="input-group-modern" style={{ marginTop: '15px' }}>

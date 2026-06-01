@@ -54,7 +54,7 @@ INSTALLED_APPS = [
     'corsheaders',
 
     # Apps propias
-    'users',
+    'users.apps.UsersConfig',
     'core',
     'campaigns',
     'donations',

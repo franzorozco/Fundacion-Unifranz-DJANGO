@@ -2,7 +2,11 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
-from .models import AgentConversation, AgentMessage
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from .models import AgentConversation, AgentMessage, DocumentKnowledge
+import io
+import pypdf
+from .services.embeddings import EmbeddingsService
 
 # Intentar importar el flujo de agentes de forma segura
 try:
@@ -106,9 +110,21 @@ class RecommenderView(APIView):
     Vista de API para solicitar recomendaciones específicas de toma de decisiones,
     voluntarios calificados para tareas, o recursos para solicitudes de ayuda.
     """
-    # permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated]
 
     def post(self, request, *args, **kwargs):
+        user = request.user
+        if not (
+            user.is_superuser or
+            user.has_perm("view_admin_dashboard") or
+            user.has_perm("manage_tasks") or
+            user.has_perm("manage_campaigns") or
+            user.has_perm("manage_users")
+        ):
+            return Response(
+                {"error": "No tienes los permisos necesarios para ver recomendaciones."}, 
+                status=status.HTTP_403_FORBIDDEN
+            )
         recommendation_type = request.data.get('recommendation_type', '')  # volunteers, donations, tasks, decisions
         target_id = request.data.get('target_id', None)
 
@@ -173,3 +189,178 @@ class RecommenderView(APIView):
             "target_id": target_id,
             "recommendations": recommendations
         }, status=status.HTTP_200_OK)
+
+
+from rest_framework.permissions import BasePermission
+
+class HasAdminDashboardPermission(BasePermission):
+    def has_permission(self, request, view):
+        return request.user and request.user.is_authenticated and (
+            request.user.is_superuser or request.user.has_perm("view_admin_dashboard")
+        )
+
+class KnowledgeManagementView(APIView):
+    """
+    Vista de API para listar, cargar (RAG PDF/TXT) y eliminar documentos de conocimiento.
+    """
+    permission_classes = [IsAuthenticated, HasAdminDashboardPermission]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get(self, request, *args, **kwargs):
+        """
+        Retorna la lista de fragmentos de conocimiento indexados.
+        """
+        docs = DocumentKnowledge.objects.all().order_by('-created_at')
+        results = []
+        for doc in docs:
+            content_snippet = doc.content[:150] + "..." if len(doc.content) > 150 else doc.content
+            results.append({
+                "id": doc.id,
+                "title": doc.title,
+                "source": doc.source or "Manual",
+                "content": doc.content,
+                "content_snippet": content_snippet,
+                "created_at": doc.created_at.strftime("%Y-%m-%d %H:%M"),
+                "has_embedding": bool(doc.embedding)
+            })
+        return Response(results, status=status.HTTP_200_OK)
+
+    def post(self, request, *args, **kwargs):
+        """
+        Carga un documento (PDF/TXT) o guarda un fragmento de conocimiento ingresado manualmente.
+        """
+        file_obj = request.FILES.get('file')
+        title = request.data.get('title', '').strip()
+        content = request.data.get('content', '').strip()
+        
+        embeddings_service = EmbeddingsService()
+        created_chunks = []
+
+        if file_obj:
+            filename = file_obj.name
+            if not filename.lower().endswith(('.pdf', '.txt')):
+                return Response(
+                    {"error": "Formato de archivo no soportado. Debe ser .pdf o .txt."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            
+            try:
+                if filename.lower().endswith('.txt'):
+                    raw_data = file_obj.read()
+                    try:
+                        text = raw_data.decode('utf-8')
+                    except UnicodeDecodeError:
+                        text = raw_data.decode('latin-1')
+                else:  # .pdf
+                    pdf_file = io.BytesIO(file_obj.read())
+                    reader = pypdf.PdfReader(pdf_file)
+                    text_parts = []
+                    for page in reader.pages:
+                        page_text = page.extract_text()
+                        if page_text:
+                            text_parts.append(page_text)
+                    text = "\n\n".join(text_parts)
+
+                text = text.strip()
+                if not text:
+                    return Response(
+                        {"error": "El archivo está vacío o no se pudo extraer texto."},
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+
+                chunk_size = 1500
+                overlap = 200
+                chunks = []
+                start = 0
+                while start < len(text):
+                    end = start + chunk_size
+                    chunks.append(text[start:end].strip())
+                    if end >= len(text):
+                        break
+                    start += (chunk_size - overlap)
+
+                doc_title = title if title else filename.rsplit('.', 1)[0]
+                for idx, chunk in enumerate(chunks):
+                    if not chunk:
+                        continue
+                    
+                    emb_vector = embeddings_service.get_embedding(chunk)
+                    emb_str = ",".join(map(str, emb_vector)) if emb_vector else ""
+
+                    db_chunk = DocumentKnowledge.objects.create(
+                        title=f"{doc_title} (Parte {idx + 1})",
+                        content=chunk,
+                        source=filename,
+                        embedding=emb_str
+                    )
+                    created_chunks.append({
+                        "id": db_chunk.id,
+                        "title": db_chunk.title,
+                        "source": db_chunk.source
+                    })
+
+                return Response({
+                    "success": True,
+                    "message": f"Archivo '{filename}' procesado e indexado en {len(created_chunks)} fragmentos.",
+                    "chunks": created_chunks
+                }, status=status.HTTP_201_CREATED)
+
+            except Exception as e:
+                return Response(
+                    {"error": f"Error al procesar el archivo: {str(e)}"},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                )
+                
+        else:
+            if not title or not content:
+                return Response(
+                    {"error": "Debe proporcionar título y contenido si no sube un archivo."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            
+            try:
+                emb_vector = embeddings_service.get_embedding(content)
+                emb_str = ",".join(map(str, emb_vector)) if emb_vector else ""
+
+                db_doc = DocumentKnowledge.objects.create(
+                    title=title,
+                    content=content,
+                    source="Carga Manual",
+                    embedding=emb_str
+                )
+                return Response({
+                    "success": True,
+                    "message": "Fragmento de conocimiento cargado exitosamente.",
+                    "document": {
+                        "id": db_doc.id,
+                        "title": db_doc.title,
+                        "source": db_doc.source
+                    }
+                }, status=status.HTTP_201_CREATED)
+            except Exception as e:
+                return Response(
+                    {"error": f"Error al guardar el fragmento: {str(e)}"},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                )
+
+    def delete(self, request, pk=None, *args, **kwargs):
+        """
+        Elimina un registro de conocimiento específico.
+        """
+        if not pk:
+            return Response(
+                {"error": "ID de documento requerido para eliminación."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        try:
+            doc = DocumentKnowledge.objects.get(pk=pk)
+            doc.delete()
+            return Response(
+                {"success": True, "message": "Fragmento de conocimiento eliminado correctamente."},
+                status=status.HTTP_200_OK
+            )
+        except DocumentKnowledge.DoesNotExist:
+            return Response(
+                {"error": "El fragmento especificado no existe."},
+                status=status.HTTP_404_NOT_FOUND
+            )

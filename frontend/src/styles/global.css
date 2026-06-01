@@ -28,3 +28,196 @@ body {
   background: transparent; /* 🔥 IMPORTANTE */
   color: var(--text);
 }
+
+/* ================= RESPONSIVE WEB DESIGN FOR DASHBOARD ================= */
+@media (max-width: 768px) {
+  /* Scoped layout adjustments */
+  .layout {
+    flex-direction: column !important;
+  }
+
+  .layout .users-container {
+    margin-left: 0 !important;
+    padding: 16px !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  /* Header scaling */
+  .layout .users-header {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    margin-bottom: 24px !important;
+    gap: 12px !important;
+  }
+
+  .layout .users-header h1 {
+    font-size: 1.7rem !important;
+    text-align: center !important;
+  }
+
+  .layout .users-header .subtitle {
+    text-align: center !important;
+    font-size: 0.95rem !important;
+  }
+
+  .layout .users-header button,
+  .layout .users-header .primary-btn {
+    width: 100% !important;
+    justify-content: center !important;
+    padding: 12px !important;
+  }
+
+  /* Toolbar and Filters styling */
+  .layout .toolbar-container {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    padding: 12px !important;
+    gap: 12px !important;
+  }
+
+  .layout .filters-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  .layout .search-box-wrapper {
+    max-width: 100% !important;
+    min-width: 100% !important;
+  }
+
+  .layout .search-box-wrapper input {
+    font-size: 0.88rem !important;
+    padding: 10px 12px 10px 38px !important;
+  }
+
+  .layout .toolbar-container select,
+  .layout .checkbox-pill {
+    width: 100% !important;
+    justify-content: center !important;
+    text-align: center !important;
+    font-size: 0.88rem !important;
+    padding: 10px 14px !important;
+  }
+
+  .layout .results-indicator {
+    text-align: center !important;
+    font-size: 0.82rem !important;
+    margin-top: 4px !important;
+  }
+
+  /* Table Horizontal Scrolling support - explorable & manageable */
+  .layout .users-table-container {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    border-radius: 12px !important;
+    width: 100% !important;
+  }
+
+  .layout .users-table {
+    width: 100% !important;
+    min-width: 900px !important; /* Forces layout to remain readable; enables clean horizontal swiping on mobile */
+  }
+
+  .layout .users-table th, 
+  .layout .users-table td {
+    padding: 12px 16px !important;
+    font-size: 0.85rem !important;
+  }
+
+  .layout .user-avatar {
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 8px !important;
+  }
+
+  .layout .table-actions {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  /* Modals Scaling */
+  .layout .modal-overlay {
+    padding: 12px !important;
+  }
+
+  .layout .modal {
+    padding: 20px !important;
+    border-radius: 16px !important;
+    margin: 0 !important;
+    max-height: 95vh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow-y: auto !important;
+  }
+
+  /* Full Screen Modals for Profile details */
+  .layout .modal-overlay.full {
+    padding: 0 !important;
+  }
+
+  .layout .full-modal {
+    width: 100% !important;
+    height: 100vh !important;
+    max-height: 100vh !important;
+    border-radius: 0 !important;
+  }
+
+  .layout .modal-header {
+    padding: 16px !important;
+  }
+
+  .layout .modal-header h2 {
+    font-size: 1.25rem !important;
+  }
+
+  .layout .full-modal-content {
+    padding: 16px !important;
+  }
+
+  .layout .full-modal-content.grid-3 {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+  }
+
+  .layout .profile-section {
+    padding: 16px !important;
+    border-radius: 12px !important;
+  }
+
+  .layout .modal-footer {
+    padding: 12px 16px !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .layout .modal-footer button {
+    flex: 1 !important;
+    min-width: 120px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Stats Cards Grid scaling */
+  .layout .stats-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  .layout .stat-card {
+    padding: 16px !important;
+    border-radius: 14px !important;
+  }
+
+  .layout .stat-value {
+    font-size: 1.4rem !important;
+  }
+
+  .layout .stat-icon-box {
+    width: 42px !important;
+    height: 42px !important;
+    border-radius: 10px !important;
+  }
+}

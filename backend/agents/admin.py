@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import AgentConversation, AgentMessage
+from .models import AgentConversation, AgentMessage, DocumentKnowledge
 
 class AgentMessageInline(admin.TabularInline):
     model = AgentMessage
@@ -13,3 +13,9 @@ class AgentConversationAdmin(admin.ModelAdmin):
     list_filter = ('user', 'created_at')
     search_fields = ('user__email', 'title')
     inlines = [AgentMessageInline]
+
+@admin.register(DocumentKnowledge)
+class DocumentKnowledgeAdmin(admin.ModelAdmin):
+    list_display = ('id', 'title', 'source', 'created_at')
+    search_fields = ('title', 'content', 'source')
+    readonly_fields = ('created_at',)

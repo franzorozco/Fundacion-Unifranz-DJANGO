@@ -21,12 +21,23 @@ from .services import (
 import json
 
 
+from rest_framework import permissions
+
+class IsDonationOwnerOrAdmin(permissions.BasePermission):
+    def has_object_permission(self, request, view, obj):
+        return (
+            request.user.is_superuser or
+            request.user.has_perm("manage_donations") or
+            obj.donor == request.user
+        )
+
 # =========================
 # DETAIL DONATION
 # =========================
 class DonationDetailView(RetrieveAPIView):
     queryset = Donation.objects.all()
     serializer_class = DonationSerializer
+    permission_classes = [IsAuthenticated, IsDonationOwnerOrAdmin]
 
 
 # =========================
@@ -111,7 +122,10 @@ def api_all_donations(request):
 # USER DONATIONS
 # =========================
 @api_view(["GET"])
+@permission_classes([IsAuthenticated])
 def api_user_donations(request, user_id):
+    if str(request.user.id) != str(user_id) and not (request.user.is_superuser or request.user.has_perm("manage_donations")):
+        return Response({"error": "No tienes permiso para ver las donaciones de este usuario."}, status=403)
 
     donations = Donation.objects.filter(donor_id=user_id).order_by("-created_at")
     return Response(DonationSerializer(donations, many=True).data)
@@ -121,7 +135,18 @@ def api_user_donations(request, user_id):
 # CAMPAIGN DONATIONS
 # =========================
 @api_view(["GET"])
+@permission_classes([IsAuthenticated])
 def api_campaign_donations(request, campaign_id):
+    from campaigns.models import Campaign
+    campaign = get_object_or_404(Campaign, id=campaign_id)
+    if not (
+        request.user.is_superuser or
+        request.user.has_perm("manage_donations") or
+        request.user.has_perm("manage_campaigns") or
+        campaign.manager == request.user or
+        campaign.created_by == request.user
+    ):
+        return Response({"error": "No tienes permiso para ver las donaciones de esta campaña."}, status=403)
 
     donations = Donation.objects.filter(campaign_id=campaign_id)
     return Response(DonationSerializer(donations, many=True).data)
@@ -137,7 +162,8 @@ def api_update_status(request, donation_id):
     donation = update_donation_status(
         donation_id,
         request.data["status"],
-        request.data.get("description")
+        request.data.get("description"),
+        campaign_id=request.data.get("campaign_id")
     )
 
     return Response({

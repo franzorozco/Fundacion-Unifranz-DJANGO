@@ -149,6 +149,8 @@ def create_default_roles_and_superuser(sender, **kwargs):
         {"codename": "make_donations", "name": "Realizar donaciones"},
         {"codename": "participate_activities", "name": "Participar en actividades de campaña"},
         {"codename": "apply_tasks", "name": "Postularse a tareas"},
+        {"codename": "manage_collaborators", "name": "Administrar colaboradores"},
+        {"codename": "publish_announcements", "name": "Publicar comunicados de campaña"},
     ]
 
     perm_objs = {}
@@ -173,7 +175,9 @@ def create_default_roles_and_superuser(sender, **kwargs):
     coord_permissions = [
         perm_objs["manage_help_requests"],
         perm_objs["manage_tasks"],
-        perm_objs["manage_activities"]
+        perm_objs["manage_activities"],
+        perm_objs["manage_collaborators"],
+        perm_objs["publish_announcements"]
     ]
     coord_role.permissions.set(coord_permissions)
 
@@ -206,3 +210,33 @@ def create_default_roles_and_superuser(sender, **kwargs):
             role=role_objs["Administrador"]
         )
         print("Superusuario admin creado con roles y permisos cargados")
+
+
+class Notification(models.Model):
+    class NotificationType(models.TextChoices):
+        INFO = "info", "Información"
+        ACTIVITY = "activity", "Actividad"
+        TASK = "task", "Tarea"
+        DONATION = "donation", "Donación"
+        ANNOUNCEMENT = "announcement", "Comunicado"
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="notifications"
+    )
+    title = models.CharField(max_length=255)
+    message = models.TextField()
+    notification_type = models.CharField(
+        max_length=20,
+        choices=NotificationType.choices,
+        default=NotificationType.INFO
+    )
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.user.email} - {self.title} - Leída: {self.is_read}"

@@ -18,12 +18,13 @@ from .views import (
     coordinator_activities,
     coordinator_mark_attendance
 )
-from .views import ActivityVolunteerViewSet
+from .views import ActivityVolunteerViewSet, CampaignAnnouncementViewSet
 router = DefaultRouter()
 router.register(r"campaigns", CampaignViewSet)
 router.register(r"activities", ActivityViewSet)
 router.register(r"locations", ActivityLocationViewSet)
 router.register(r"activity-volunteers", ActivityVolunteerViewSet)
+router.register(r"announcements", CampaignAnnouncementViewSet)
 
 
 urlpatterns = [

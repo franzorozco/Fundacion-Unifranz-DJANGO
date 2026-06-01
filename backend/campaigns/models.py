@@ -281,4 +281,16 @@ class ActivityVolunteer(models.Model):
         return f"{self.user} - {self.activity}"
 
 
-        
+class CampaignAnnouncement(models.Model):
+    campaign = models.ForeignKey(Campaign, on_delete=models.CASCADE, related_name="announcements")
+    title = models.CharField(max_length=255)
+    content = models.TextField()
+    is_urgent = models.BooleanField(default=False)
+    created_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name="campaign_announcements")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.title} - {self.campaign.title}"

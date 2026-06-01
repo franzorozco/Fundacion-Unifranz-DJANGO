@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { LogIn, LayoutDashboard, Menu, X, User } from "lucide-react";
+import NotificationDropdown from "./NotificationDropdown";
+import api from "../services/api";
 import "./navbar.css";
 
 function Navbar() {
@@ -8,6 +10,7 @@ function Navbar() {
   const [userRole, setUserRole] = useState("");
   const [userPermissions, setUserPermissions] = useState([]);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -30,6 +33,28 @@ function Navbar() {
       window.removeEventListener("storage", checkAuth);
     };
   }, []);
+
+  // Poll for unread notifications count
+  useEffect(() => {
+    if (!isLogged) {
+      setUnreadCount(0);
+      return;
+    }
+
+    const fetchCount = async () => {
+      try {
+        const res = await api.get("/notifications/unread-count/");
+        setUnreadCount(res.data.count);
+      } catch (e) {
+        console.error("Error fetching unread count in Navbar", e);
+      }
+    };
+
+    fetchCount();
+    const interval = setInterval(fetchCount, 30000); // Poll every 30s
+
+    return () => clearInterval(interval);
+  }, [isLogged]);
 
   // Close menu when route changes
   useEffect(() => {
@@ -81,6 +106,7 @@ function Navbar() {
       const hasDashboard = userPermissions.includes("view_admin_dashboard");
       return (
         <>
+          <NotificationDropdown unreadCount={unreadCount} setUnreadCount={setUnreadCount} />
           <Link to="/profile" className="profile-btn">
             <User size={18} />
             Mi perfil
@@ -122,7 +148,7 @@ function Navbar() {
         <li><Link to="/" onClick={handleInicioClick}>Inicio</Link></li>
         <li><Link to="/explore-campaigns">Campañas</Link></li>
         <li><Link to="/explore-tasks">¿Como Ayudo?</Link></li>
-        <li><a href="#contacto" onClick={handleContactoClick}>Contacto</a></li>
+        <li><Link to="/volunteers">Voluntariado</Link></li>
         <li className="mobile-auth">
           {renderAuthButtons()}
         </li>

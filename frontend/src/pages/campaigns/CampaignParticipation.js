@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import { jwtDecode } from "jwt-decode";
 import { User } from "lucide-react";
+import CampaignAnnouncements from "../../components/campañas/CampaignAnnouncements";
 import {
   getCampaign,
   getCampaignActivities,
@@ -292,6 +293,11 @@ const handleApply = async (e) => {
 
         </div>
       )}
+      {/* COMUNICADOS */}
+      <div className="cp-section">
+        <CampaignAnnouncements campaignId={id} />
+      </div>
+
       {/* PARTICIPANTES */}
       <div className="cp-section">
         <h2>Participantes por actividad</h2>

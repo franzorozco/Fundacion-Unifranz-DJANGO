@@ -44,22 +44,31 @@ def get_donations_summary() -> str:
 def get_volunteers_summary() -> str:
     """
     Retorna estadísticas sobre el cuerpo de voluntarios, horas acumuladas y habilidades disponibles.
+    Filtra los perfiles para considerar solo a usuarios con el rol de 'Voluntario'.
     """
     try:
-        total_volunteers = VolunteerProfile.objects.count()
-        available_volunteers = VolunteerProfile.objects.filter(is_available=True).count()
-        total_hours = VolunteerProfile.objects.aggregate(total=Sum('total_hours'))['total'] or 0
+        volunteers_qs = VolunteerProfile.objects.filter(user__role__name="Voluntario")
         
-        top_volunteers = VolunteerProfile.objects.select_related('user').order_by('-total_hours')[:5]
+        total_volunteers = volunteers_qs.count()
+        available_volunteers = volunteers_qs.filter(is_available=True).count()
+        total_hours = volunteers_qs.aggregate(total=Sum('total_hours'))['total'] or 0
+        
+        # Nueva métrica: Usuarios globales en el sistema por rol
+        total_users = User.objects.count()
+        role_counts = User.objects.values('role__name').annotate(count=Count('id'))
+        role_str = ", ".join([f"{item['role__name'] or 'Sin Rol'}: {item['count']}" for item in role_counts])
+        
+        top_volunteers = volunteers_qs.select_related('user').order_by('-total_hours')[:5]
         top_list = [f"- {v.user.email}: {v.total_hours} horas (Nivel {v.experience_level}) en {v.ciudad}" for v in top_volunteers]
-        top_str = "\n".join(top_list) if top_list else "- No hay voluntarios registrados."
+        top_str = "\n".join(top_list) if top_list else "- No hay voluntarios registrados con el rol 'Voluntario'."
         
         skills = Skill.objects.annotate(count=Count('userskill')).order_by('-count')[:5]
         skills_str = ", ".join([f"{s.name} ({s.count})" for s in skills])
 
         return f"""
-====== RESUMEN DE VOLUNTARIOS ======
-- Total de Voluntarios Registrados: {total_volunteers}
+====== RESUMEN DE VOLUNTARIOS Y USUARIOS ======
+- Total de Usuarios Registrados en el Sistema (Global): {total_users} ({role_str})
+- Total de Voluntarios con Rol Oficial: {total_volunteers}
 - Voluntarios Disponibles Actualmente: {available_volunteers}
 - Horas de Servicio Totales Acumuladas: {total_hours} hrs
 
@@ -67,7 +76,7 @@ Top 5 Voluntarios Activos:
 {top_str}
 
 Habilidades más Comunes: {skills_str}
-====================================
+==============================================
 """
     except Exception as e:
         return f"Error al obtener resumen de voluntarios: {str(e)}"
@@ -76,26 +85,27 @@ Habilidades más Comunes: {skills_str}
 def find_matching_volunteers_for_task(task_id: int) -> str:
     """
     Recomienda voluntarios para una tarea basándose en sus habilidades requeridas,
-    experiencia y disponibilidad.
+    experiencia, disponibilidad y el rol 'Voluntario'.
     """
     try:
         task = Task.objects.get(id=task_id)
         required_skills = task.required_skills.all()
         
         if not required_skills:
-            # Si la tarea no tiene habilidades requeridas, buscar voluntarios disponibles en la misma ciudad
-            candidates = VolunteerProfile.objects.filter(is_available=True)
+            # Si la tarea no tiene habilidades requeridas, buscar voluntarios disponibles con el rol
+            candidates = VolunteerProfile.objects.filter(is_available=True, user__role__name="Voluntario")
             if task.city:
                 candidates = candidates.filter(ciudad__iexact=task.city)
             candidates = candidates.select_related('user')[:5]
         else:
-            # Buscar voluntarios que tengan al menos una de las habilidades requeridas
+            # Buscar voluntarios que tengan al menos una de las habilidades requeridas y el rol
             skill_ids = [s.id for s in required_skills]
             user_ids_with_skills = UserSkill.objects.filter(skill_id__in=skill_ids).values_list('user_id', flat=True)
             
             candidates = VolunteerProfile.objects.filter(
                 user_id__in=user_ids_with_skills,
-                is_available=True
+                is_available=True,
+                user__role__name="Voluntario"
             )
             if task.city:
                 candidates = candidates.filter(ciudad__iexact=task.city)

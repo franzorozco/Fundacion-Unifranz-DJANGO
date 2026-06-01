@@ -11,9 +11,20 @@ import {
   User, Mail, Phone, MapPin, Calendar, Globe,
   Briefcase, Clock, Star, Shield, Edit3, Save,
   X, Activity, Heart, Award, Camera, CheckCircle,
-  TrendingUp, BookOpen, LogOut, ClipboardList, ShieldCheck
+  TrendingUp, BookOpen, LogOut, ClipboardList, ShieldCheck,
+  Pencil, Trash2, Plus, Eye, QrCode
 } from "lucide-react";
 import AssignedVerifications from "../volunteers/AssignedVerifications";
+import CampaignForm from "../../components/campañas/CampaignForm";
+import EventForm from "../../components/EventForm";
+import SkillsForm from "../../components/SkillsForm";
+import ActivityMap from "../../components/ActivityMap";
+import ActivityMapSelectable from "../../components/ActivityMapSelectable";
+import ConfirmModal from "../../components/ConfirmModal/ConfirmModal";
+import QRCode from "react-qr-code";
+import { getSkills } from "../../services/skillService";
+import { getActivitiesByCampaign, deleteActivity } from "../../services/campaignActivityService";
+import CampaignAnnouncements from "../../components/campañas/CampaignAnnouncements";
 
 // ─── CONSTANTES ──────────────────────────────────────────
 const TABS = [
@@ -97,6 +108,98 @@ function Profile() {
 
   const token = localStorage.getItem("token");
 
+  // Campaign & Event Management inside Profile Coordination Tab
+  const [coordinationSubTab, setCoordinationSubTab] = useState("activities"); // "activities" or "campaigns"
+  const [campaigns, setCampaigns] = useState([]);
+  const [editingCampaign, setEditingCampaign] = useState(null);
+  const [campaignFormModalOpen, setCampaignFormModalOpen] = useState(false);
+  const [selectedCampaignForEvents, setSelectedCampaignForEvents] = useState(null);
+  const [eventsModalOpen, setEventsModalOpen] = useState(false);
+  const [activeCampaignModalTab, setActiveCampaignModalTab] = useState("events");
+  const [campaignActivities, setCampaignActivities] = useState([]);
+  
+  const [selectedActivityForMgmt, setSelectedActivityForMgmt] = useState(null);
+  const [locationModalOpen, setLocationModalOpen] = useState(false);
+  const [locationForm, setLocationForm] = useState({
+    address: "",
+    city: "",
+    country: "Bolivia",
+    latitude: null,
+    longitude: null,
+  });
+
+  const [skillsModalOpen, setSkillsModalOpen] = useState(false);
+  const [activitySkills, setActivitySkills] = useState([]);
+  const [availableSkills, setAvailableSkills] = useState([]);
+
+  const [createEventModalOpen, setCreateEventModalOpen] = useState(false);
+
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [qrType, setQrType] = useState("attendance");
+  const [selectedQrToken, setSelectedQrToken] = useState(null);
+
+  const [confirmState, setConfirmState] = useState({ open: false, onConfirm: null, title: "", message: "" });
+
+  const loadCampaigns = async () => {
+    try {
+      const res = await api.get("/campaigns/");
+      const data = res.data;
+      setCampaigns(Array.isArray(data) ? data : data.results || []);
+    } catch (error) {
+      console.error("Error al cargar campañas", error);
+    }
+  };
+
+  const openEventsModalForCampaign = async (campaign) => {
+    try {
+      setSelectedCampaignForEvents(campaign);
+      const data = await getActivitiesByCampaign(campaign.id);
+      setCampaignActivities(data);
+      setActiveCampaignModalTab("events");
+      setEventsModalOpen(true);
+    } catch (error) {
+      console.error(error);
+      toast.error("Error al cargar eventos de la campaña");
+    }
+  };
+
+  const handleActivityDelete = (id) => {
+    setConfirmState({
+      open: true,
+      title: "¿Eliminar evento?",
+      message: "Esta acción eliminará el evento de la campaña permanentemente.",
+      confirmText: "Sí, eliminar",
+      variant: "danger",
+      icon: "trash",
+      onConfirm: async () => {
+        setConfirmState(s => ({ ...s, open: false }));
+        try {
+          await deleteActivity(id);
+          toast.success("Evento eliminado correctamente");
+          if (selectedCampaignForEvents) {
+            const data = await getActivitiesByCampaign(selectedCampaignForEvents.id);
+            setCampaignActivities(data);
+          }
+        } catch (error) {
+          console.error(error);
+          toast.error("Error al eliminar evento");
+        }
+      }
+    });
+  };
+
+  useEffect(() => {
+    const fetchAvailableSkills = async () => {
+      try {
+        const data = await getSkills(token);
+        setAvailableSkills(data);
+      } catch (error) {
+        console.error(error);
+      }
+    };
+    fetchAvailableSkills();
+  }, [token]);
+
   // ── LOAD ─────────────────────────────────────────────
   const loadProfile = async () => {
     try {
@@ -147,7 +250,10 @@ function Profile() {
   }, [location]);
   useEffect(() => {
     if (activeTab === "activity") loadActivity();
-    if (activeTab === "coordination") loadCoordData();
+    if (activeTab === "coordination") {
+      loadCoordData();
+      loadCampaigns();
+    }
   }, [activeTab]);
 
   // ── FORM HELPERS ─────────────────────────────────────
@@ -810,103 +916,218 @@ function Profile() {
                     <p>Resumen analítico de las actividades a tu cargo</p>
                   </div>
 
-                  {loadingCoordData ? (
-                    <div className="loading-state"><div className="loading-spinner small" /></div>
-                  ) : coordData.length === 0 ? (
-                    <div className="empty-state-card">
-                      <ClipboardList size={40} opacity={0.3} />
-                      <h3>Sin actividades asignadas</h3>
-                      <p>No tienes actividades bajo tu coordinación actualmente.</p>
-                    </div>
-                  ) : (
-                    <>
-                      {/* Métricas Globales */}
-                      <div className="metrics-grid" style={{ marginBottom: "20px" }}>
-                        <motion.div className="metric-card" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-                          <div className="metric-icon" style={{ background: "#e0f2fe", color: "#0ea5e9" }}><ClipboardList size={18} /></div>
-                          <div>
-                            <span className="metric-label">Actividades</span>
-                            <strong className="metric-val">{coordData.length}</strong>
-                          </div>
-                        </motion.div>
-                        <motion.div className="metric-card" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-                          <div className="metric-icon" style={{ background: "#fce7f3", color: "#ec4899" }}><User size={18} /></div>
-                          <div>
-                            <span className="metric-label">Voluntarios</span>
-                            <strong className="metric-val">
-                              {coordData.reduce((acc, curr) => acc + (curr.volunteers?.length || 0), 0)}
-                            </strong>
-                          </div>
-                        </motion.div>
-                        <motion.div className="metric-card" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
-                          <div className="metric-icon" style={{ background: "#dcfce7", color: "#10b981" }}><Clock size={18} /></div>
-                          <div>
-                            <span className="metric-label">En Progreso</span>
-                            <strong className="metric-val">
-                              {coordData.reduce((acc, curr) => acc + (curr.volunteers?.filter(v => v.status === "present").length || 0), 0)}
-                            </strong>
-                          </div>
-                        </motion.div>
-                        <motion.div className="metric-card" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-                          <div className="metric-icon" style={{ background: "#fef3c7", color: "#f59e0b" }}><Award size={18} /></div>
-                          <div>
-                            <span className="metric-label">Finalizados</span>
-                            <strong className="metric-val">
-                              {coordData.reduce((acc, curr) => acc + (curr.volunteers?.filter(v => v.status === "completed").length || 0), 0)}
-                            </strong>
-                          </div>
-                        </motion.div>
-                      </div>
+                  {/* SUB-TABS SELECTOR */}
+                  <div className="coordination-subtabs" style={{ display: "flex", gap: "10px", marginBottom: "20px", borderBottom: "1px solid rgba(255,255,255,0.1)", paddingBottom: "10px" }}>
+                    <button 
+                      type="button"
+                      className={`sidebar-nav-btn ${coordinationSubTab === "activities" ? "active" : ""}`}
+                      onClick={() => setCoordinationSubTab("activities")}
+                      style={{ padding: "8px 16px", borderRadius: "8px", border: "none", cursor: "pointer", display: "flex", alignItems: "center", background: coordinationSubTab === "activities" ? "rgba(20, 184, 166, 0.15)" : "transparent", color: coordinationSubTab === "activities" ? "#14b8a6" : "var(--text-light)" }}
+                    >
+                      <Activity size={14} style={{ marginRight: "6px" }} />
+                      Actividades a mi Cargo
+                    </button>
+                    <button 
+                      type="button"
+                      className={`sidebar-nav-btn ${coordinationSubTab === "campaigns" ? "active" : ""}`}
+                      onClick={() => setCoordinationSubTab("campaigns")}
+                      style={{ padding: "8px 16px", borderRadius: "8px", border: "none", cursor: "pointer", display: "flex", alignItems: "center", background: coordinationSubTab === "campaigns" ? "rgba(20, 184, 166, 0.15)" : "transparent", color: coordinationSubTab === "campaigns" ? "#14b8a6" : "var(--text-light)" }}
+                    >
+                      <ClipboardList size={14} style={{ marginRight: "6px" }} />
+                      Campañas Administradas ({campaigns.filter(c => c.manager === user.id).length})
+                    </button>
+                  </div>
 
-                      {/* Lista Analítica de Actividades */}
-                      <div className="card">
-                        <h3 className="card-section-title"><Activity size={16} /> Desglose por Actividad</h3>
-                        <div className="skills-grid">
-                          {coordData.map((activity, i) => {
-                            const total = activity.volunteers?.length || 0;
-                            const completed = activity.volunteers?.filter(v => v.status === "completed").length || 0;
-                            const progress = total > 0 ? (completed / total) * 100 : 0;
-                            
-                            return (
-                              <motion.div key={activity.id} className="skill-card" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: i * 0.1 }}>
-                                <div className="skill-card-header">
-                                  <span className="skill-name">{activity.title}</span>
-                                  <span className="certified-badge" style={{ background: "#f1f5f9", color: "#475569" }}>
-                                    {new Date(activity.date).toLocaleDateString()}
-                                  </span>
-                                </div>
-                                <p style={{ fontSize: "0.85rem", color: "var(--text-light)", marginBottom: "12px", marginTop: "-4px" }}>
-                                  {activity.campaign_title}
-                                </p>
-                                
-                                <div className="skill-bar-wrap">
-                                  <div className="skill-bar-bg">
-                                    <motion.div 
-                                      className="skill-bar-fill" 
-                                      initial={{ width: 0 }} 
-                                      animate={{ width: `${progress}%` }} 
-                                      style={{ background: progress === 100 ? "linear-gradient(90deg, #10b981, #059669)" : "linear-gradient(90deg, #3b82f6, #2563eb)" }}
-                                    />
-                                  </div>
-                                  <span className="skill-pct">{Math.round(progress)}% Listo</span>
-                                </div>
-                                
-                                <div className="skill-meta" style={{ marginTop: "12px", display: "flex", justifyContent: "space-between" }}>
-                                  <span><User size={12} /> {total} Inscritos</span>
-                                  <span><CheckCircle size={12} /> {completed} Logrados</span>
-                                </div>
-                              </motion.div>
-                            );
-                          })}
-                        </div>
-                        <div style={{ marginTop: "20px", textAlign: "right" }}>
-                          <button className="btn-primary" onClick={() => navigate("/coordinator")} style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                            <MapPin size={16} />
-                            Ir al Panel de QRs
-                          </button>
-                        </div>
+                  {coordinationSubTab === "activities" ? (
+                    loadingCoordData ? (
+                      <div className="loading-state"><div className="loading-spinner small" /></div>
+                    ) : coordData.length === 0 ? (
+                      <div className="empty-state-card">
+                        <ClipboardList size={40} opacity={0.3} />
+                        <h3>Sin actividades asignadas</h3>
+                        <p>No tienes actividades bajo tu coordinación actualmente.</p>
                       </div>
-                    </>
+                    ) : (
+                      <>
+                        {/* Métricas Globales */}
+                        <div className="metrics-grid" style={{ marginBottom: "20px" }}>
+                          <motion.div className="metric-card" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+                            <div className="metric-icon" style={{ background: "#e0f2fe", color: "#0ea5e9" }}><ClipboardList size={18} /></div>
+                            <div>
+                              <span className="metric-label">Actividades</span>
+                              <strong className="metric-val">{coordData.length}</strong>
+                            </div>
+                          </motion.div>
+                          <motion.div className="metric-card" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+                            <div className="metric-icon" style={{ background: "#fce7f3", color: "#ec4899" }}><User size={18} /></div>
+                            <div>
+                              <span className="metric-label">Voluntarios</span>
+                              <strong className="metric-val">
+                                {coordData.reduce((acc, curr) => acc + (curr.volunteers?.length || 0), 0)}
+                              </strong>
+                            </div>
+                          </motion.div>
+                          <motion.div className="metric-card" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
+                            <div className="metric-icon" style={{ background: "#dcfce7", color: "#10b981" }}><Clock size={18} /></div>
+                            <div>
+                              <span className="metric-label">En Progreso</span>
+                              <strong className="metric-val">
+                                {coordData.reduce((acc, curr) => acc + (curr.volunteers?.filter(v => v.status === "present").length || 0), 0)}
+                              </strong>
+                            </div>
+                          </motion.div>
+                          <motion.div className="metric-card" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
+                            <div className="metric-icon" style={{ background: "#fef3c7", color: "#f59e0b" }}><Award size={18} /></div>
+                            <div>
+                              <span className="metric-label">Finalizados</span>
+                              <strong className="metric-val">
+                                {coordData.reduce((acc, curr) => acc + (curr.volunteers?.filter(v => v.status === "completed").length || 0), 0)}
+                              </strong>
+                            </div>
+                          </motion.div>
+                        </div>
+
+                        {/* Lista Analítica de Actividades */}
+                        <div className="card">
+                          <h3 className="card-section-title"><Activity size={16} /> Desglose por Actividad</h3>
+                          <div className="skills-grid">
+                            {coordData.map((activity, i) => {
+                              const total = activity.volunteers?.length || 0;
+                              const completed = activity.volunteers?.filter(v => v.status === "completed").length || 0;
+                              const progress = total > 0 ? (completed / total) * 100 : 0;
+                              
+                              return (
+                                <motion.div key={activity.id} className="skill-card" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: i * 0.1 }}>
+                                  <div className="skill-card-header">
+                                    <span className="skill-name">{activity.title}</span>
+                                    <span className="certified-badge" style={{ background: "#f1f5f9", color: "#475569" }}>
+                                      {new Date(activity.date).toLocaleDateString()}
+                                    </span>
+                                  </div>
+                                  <p style={{ fontSize: "0.85rem", color: "var(--text-light)", marginBottom: "12px", marginTop: "-4px" }}>
+                                    {activity.campaign_title}
+                                  </p>
+                                  
+                                  <div className="skill-bar-wrap">
+                                    <div className="skill-bar-bg">
+                                      <motion.div 
+                                        className="skill-bar-fill" 
+                                        initial={{ width: 0 }} 
+                                        animate={{ width: `${progress}%` }} 
+                                        style={{ background: progress === 100 ? "linear-gradient(90deg, #10b981, #059669)" : "linear-gradient(90deg, #3b82f6, #2563eb)" }}
+                                      />
+                                    </div>
+                                    <span className="skill-pct">{Math.round(progress)}% Listo</span>
+                                  </div>
+                                  
+                                  <div className="skill-meta" style={{ marginTop: "12px", display: "flex", justifyContent: "space-between" }}>
+                                    <span><User size={12} /> {total} Inscritos</span>
+                                    <span><CheckCircle size={12} /> {completed} Logrados</span>
+                                  </div>
+                                </motion.div>
+                              );
+                            })}
+                          </div>
+                          <div style={{ marginTop: "20px", textAlign: "right" }}>
+                            <button className="btn-primary" onClick={() => navigate("/coordinator")} style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                              <MapPin size={16} />
+                              Ir al Panel de QRs
+                            </button>
+                          </div>
+                        </div>
+                      </>
+                    )
+                  ) : (
+                    <div className="card">
+                      <h3 className="card-section-title"><ClipboardList size={16} /> Campañas bajo tu dirección</h3>
+                      
+                      {campaigns.filter(c => c.manager === user.id).length === 0 ? (
+                        <div style={{ textAlign: "center", padding: "40px 20px" }}>
+                          <p style={{ color: "var(--text-light)", fontStyle: "italic" }}>No tienes campañas asignadas como coordinador actualmente.</p>
+                        </div>
+                      ) : (
+                        <div className="users-table-container" style={{ marginTop: "15px" }}>
+                          <table className="users-table" style={{ background: "transparent", borderCollapse: "collapse", width: "100%" }}>
+                            <thead>
+                              <tr>
+                                <th style={{ width: "80px", color: "var(--text-light)" }}>ID</th>
+                                <th style={{ width: "80px", color: "var(--text-light)" }}>Imagen</th>
+                                <th style={{ color: "var(--text-light)" }}>Campaña</th>
+                                <th style={{ color: "var(--text-light)" }}>Progreso</th>
+                                <th style={{ color: "var(--text-light)" }}>Estado</th>
+                                <th style={{ width: "240px", color: "var(--text-light)" }}>Acciones</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {campaigns.filter(c => c.manager === user.id).map((c) => {
+                                const pct = c.goal_amount ? Math.round((c.collected_amount / c.goal_amount) * 100) : 0;
+                                return (
+                                  <tr key={c.id} style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+                                    <td style={{ padding: "12px 8px" }}><strong>#{c.id}</strong></td>
+                                    <td style={{ padding: "12px 8px" }}>
+                                      <img
+                                        src={c.image || "/default-image.png"}
+                                        alt="campaign"
+                                        style={{ width: "40px", height: "40px", borderRadius: "8px", objectFit: "cover" }}
+                                        onError={(e) => { e.target.src = "/default-image.png"; }}
+                                      />
+                                    </td>
+                                    <td style={{ padding: "12px 8px" }}>
+                                      <div style={{ display: "flex", flexDirection: "column" }}>
+                                        <span style={{ fontWeight: "600", fontSize: "0.95rem" }}>{c.title}</span>
+                                        <span style={{ fontSize: "0.8rem", color: "var(--text-light)", textOverflow: "ellipsis", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical" }}>
+                                          {c.description}
+                                        </span>
+                                      </div>
+                                    </td>
+                                    <td style={{ padding: "12px 8px" }}>
+                                      {c.goal_amount ? (
+                                        <div style={{ display: "flex", flexDirection: "column", gap: "2px", width: "120px" }}>
+                                          <span style={{ fontSize: "0.75rem", color: "var(--text)" }}>{pct}% ({c.collected_amount}/{c.goal_amount} Bs)</span>
+                                          <div style={{ width: "100%", background: "#e2e8f0", height: "5px", borderRadius: "3px", overflow: "hidden" }}>
+                                            <div style={{ width: `${Math.min(pct, 100)}%`, background: pct >= 100 ? "var(--success)" : "var(--primary)", height: "100%" }}></div>
+                                          </div>
+                                        </div>
+                                      ) : (
+                                        <span style={{ fontSize: "0.8rem", color: "var(--text-light)" }}>Sin meta</span>
+                                      )}
+                                    </td>
+                                    <td style={{ padding: "12px 8px" }}>
+                                      <span className={`status ${c.status === "active" ? "accepted" : "rejected"}`} style={{ fontSize: "0.75rem", padding: "2px 8px" }}>
+                                        {c.status === "active" ? "Activo" : c.status === "draft" ? "Borrador" : c.status === "paused" ? "Pausado" : "Finalizado"}
+                                      </span>
+                                    </td>
+                                    <td style={{ padding: "12px 8px" }}>
+                                      <div style={{ display: "flex", gap: "8px" }}>
+                                        <button 
+                                          className="small-btn" 
+                                          onClick={() => openEventsModalForCampaign(c)}
+                                          style={{ padding: "6px 12px", fontSize: "0.8rem" }}
+                                        >
+                                          <Eye size={12} />
+                                          Eventos
+                                        </button>
+                                        <button 
+                                          className="small-btn edit-small" 
+                                          onClick={() => {
+                                            setEditingCampaign(c);
+                                            setCampaignFormModalOpen(true);
+                                          }}
+                                          style={{ padding: "6px 12px", fontSize: "0.8rem" }}
+                                        >
+                                          <Pencil size={12} />
+                                          Editar
+                                        </button>
+                                      </div>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               )}
@@ -926,6 +1147,426 @@ function Profile() {
           </AnimatePresence>
         </main>
       </div>
+
+      {campaignFormModalOpen && (
+        <div className="modal-overlay" onClick={() => setCampaignFormModalOpen(false)}>
+          <div onClick={(e) => e.stopPropagation()} className="modal" style={{ width: "650px", maxWidth: "90%", maxHeight: "90vh", display: "flex", flexDirection: "column", overflowY: "auto" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+              <h3 style={{ margin: 0 }}>Editar Campaña</h3>
+              <button onClick={() => setCampaignFormModalOpen(false)} className="cancel-btn" style={{ background: "transparent", border: "none", fontSize: "1.2rem", cursor: "pointer" }}>✕</button>
+            </div>
+
+            <div style={{ flex: 1, overflow: "visible", display: "flex", flexDirection: "column" }}>
+              <CampaignForm
+                initialData={editingCampaign}
+                onSuccess={() => {
+                  toast.success("Campaña guardada con éxito");
+                  setCampaignFormModalOpen(false);
+                  loadCampaigns();
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {eventsModalOpen && (
+        <div className="modal-overlay" onClick={() => setEventsModalOpen(false)}>
+          <div className="modal large" onClick={(e) => e.stopPropagation()} style={{ width: "900px", maxWidth: "95%", height: "85vh", display: "flex", flexDirection: "column", borderRadius: "24px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+              <h2 style={{ margin: 0 }}>Eventos de: {selectedCampaignForEvents?.title}</h2>
+              <button onClick={() => setEventsModalOpen(false)} style={{ background: "transparent", border: "none", fontSize: "1.2rem", cursor: "pointer" }}>✕</button>
+            </div>
+
+            {/* Tab navigation inside events modal */}
+            <div style={{ display: "flex", gap: "12px", borderBottom: "1px solid rgba(255,255,255,0.1)", paddingBottom: "12px", marginBottom: "20px" }}>
+              <button
+                onClick={() => setActiveCampaignModalTab("events")}
+                style={{
+                  padding: "8px 16px",
+                  borderRadius: "8px",
+                  border: "none",
+                  fontWeight: "600",
+                  fontSize: "0.9rem",
+                  cursor: "pointer",
+                  background: activeCampaignModalTab === "events" ? "rgba(20, 184, 166, 0.15)" : "transparent",
+                  color: activeCampaignModalTab === "events" ? "#14b8a6" : "var(--text-light)"
+                }}
+              >
+                Eventos Planificados
+              </button>
+              <button
+                onClick={() => setActiveCampaignModalTab("announcements")}
+                style={{
+                  padding: "8px 16px",
+                  borderRadius: "8px",
+                  border: "none",
+                  fontWeight: "600",
+                  fontSize: "0.9rem",
+                  cursor: "pointer",
+                  background: activeCampaignModalTab === "announcements" ? "rgba(20, 184, 166, 0.15)" : "transparent",
+                  color: activeCampaignModalTab === "announcements" ? "#14b8a6" : "var(--text-light)"
+                }}
+              >
+                Comunicados de Campaña
+              </button>
+            </div>
+
+            {activeCampaignModalTab === "events" ? (
+              <>
+                <div style={{ flex: 1, overflowY: "auto", paddingRight: "8px", display: "flex", flexDirection: "column", gap: "16px" }}>
+                  {campaignActivities.length === 0 ? (
+                    <div style={{ textAlign: "center", padding: "40px 20px", background: "rgba(255,255,255,0.05)", borderRadius: "12px", border: "1px dashed rgba(255,255,255,0.1)" }}>
+                      <p style={{ color: "var(--text-light)", fontStyle: "italic", margin: 0 }}>No hay eventos planificados para esta campaña.</p>
+                    </div>
+                  ) : (
+                    campaignActivities.map((a) => (
+                      <div key={a.id} className="event-card" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "16px", padding: "20px", color: "var(--text)" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "12px" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                            <h3 style={{ margin: 0, color: "var(--text)", fontSize: "1.1rem" }}>{a.title}</h3>
+                            <button
+                              className="small-btn edit-small"
+                              style={{ padding: "4px 8px", minHeight: "auto", display: "inline-flex", gap: "4px", fontSize: "0.75rem" }}
+                              onClick={() => {
+                                setSelectedActivityForMgmt(a);
+                                setCreateEventModalOpen(true);
+                              }}
+                            >
+                              <Pencil size={12} /> Editar
+                            </button>
+                          </div>
+                          <span className={`status ${a.status === "active" ? "accepted" : "rejected"}`}>
+                            {a.status === "active" ? "Activo" : "Finalizado"}
+                          </span>
+                        </div>
+
+                        <p style={{ color: "var(--text-light)", fontSize: "0.92rem", margin: "0 0 16px 0" }}>{a.description}</p>
+
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+                          {/* UBICACIÓN */}
+                          <div className="location-box" style={{ margin: 0, padding: "14px", borderLeft: "4px solid var(--primary)", background: "rgba(0,0,0,0.2)" }}>
+                            <h4 style={{ margin: "0 0 8px 0", fontSize: "0.85rem", textTransform: "uppercase", color: "var(--text-light)" }}>Ubicación</h4>
+                            {a.location ? (
+                              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                <p style={{ fontSize: "0.85rem" }}><MapPin size={14} style={{ color: "var(--primary)" }} /> {a.location.address}</p>
+                                <p style={{ fontSize: "0.85rem" }}><Globe size={14} style={{ color: "var(--primary)" }} /> {a.location.city}, {a.location.country}</p>
+                                
+                                {a.location.latitude && a.location.longitude && (
+                                  <div style={{ marginTop: "10px", borderRadius: "8px", overflow: "hidden" }}>
+                                    <ActivityMap
+                                      key={`${a.id}-${a.location.latitude}-${a.location.longitude}`}
+                                      lat={a.location.latitude}
+                                      lng={a.location.longitude}
+                                    />
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <p style={{ color: "var(--secondary)", fontSize: "0.85rem", fontStyle: "italic", margin: 0 }}>Sin ubicación configurada</p>
+                            )}
+
+                            <button
+                              className="small-btn"
+                              style={{ marginTop: "12px", width: "100%", justifyContent: "center" }}
+                              onClick={() => {
+                                setSelectedActivityForMgmt(a);
+                                setLocationForm({
+                                  address: a.location?.address || "",
+                                  city: a.location?.city || "",
+                                  country: a.location?.country || "Bolivia",
+                                  latitude: a.location?.latitude || null,
+                                  longitude: a.location?.longitude || null,
+                                });
+                                setLocationModalOpen(true);
+                              }}
+                            >
+                              <MapPin size={14} /> Editar Ubicación
+                            </button>
+                          </div>
+
+                          {/* HABILIDADES REQUERIDAS */}
+                          <div className="location-box" style={{ margin: 0, padding: "14px", borderLeft: "4px solid var(--primary)", display: "flex", flexDirection: "column", background: "rgba(0,0,0,0.2)" }}>
+                            <h4 style={{ margin: "0 0 8px 0", fontSize: "0.85rem", textTransform: "uppercase", color: "var(--text-light)" }}>Habilidades Requeridas</h4>
+                            
+                            <div style={{ flex: 1 }}>
+                              {a.skill_requirements && a.skill_requirements.length > 0 ? (
+                                <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+                                  {a.skill_requirements.map((req, idx) => {
+                                    const name = availableSkills.find(s => s.id === req.skill)?.name || `Skill #${req.skill}`;
+                                    return (
+                                      <span key={idx} className="destination-badge" style={{ fontSize: "0.8rem", background: req.is_mandatory ? "rgba(239, 68, 68, 0.1)" : "rgba(255,255,255,0.05)", color: req.is_mandatory ? "#ef4444" : "var(--text)" }}>
+                                        <Award size={12} /> {name} (Nivel {req.required_level}) {req.is_mandatory && " *"}
+                                      </span>
+                                    );
+                                  })}
+                                </div>
+                              ) : (
+                                <p style={{ color: "var(--text-light)", fontSize: "0.85rem", fontStyle: "italic", margin: 0 }}>Cualquier voluntario puede participar.</p>
+                              )}
+                            </div>
+
+                            <button
+                              className="small-btn"
+                              style={{ marginTop: "12px", width: "100%", justifyContent: "center" }}
+                              onClick={() => {
+                                setSelectedActivityForMgmt(a);
+                                setActivitySkills(
+                                  (a.skill_requirements || []).map(s => ({
+                                    skill_id: s.skill,
+                                    required_level: s.required_level,
+                                    is_mandatory: s.is_mandatory
+                                  }))
+                                );
+                                setSkillsModalOpen(true);
+                              }}
+                            >
+                              <Pencil size={14} /> Configurar Skills
+                            </button>
+
+                            <div style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
+                              <button
+                                className="small-btn"
+                                style={{ flex: 1, justifyContent: "center", background: "#f0fdf4", color: "#166534", borderColor: "#bbf7d0" }}
+                                onClick={() => {
+                                  setSelectedQrToken(a.attendance_token);
+                                  setQrType("attendance");
+                                  setQrModalOpen(true);
+                                }}
+                              >
+                                <QrCode size={14} /> Check-in
+                              </button>
+                              <button
+                                className="small-btn"
+                                style={{ flex: 1, justifyContent: "center", background: "#eff6ff", color: "#1e40af", borderColor: "#bfdbfe" }}
+                                onClick={() => {
+                                  setSelectedQrToken(a.completion_token);
+                                  setQrType("completion");
+                                  setQrModalOpen(true);
+                                }}
+                              >
+                                <CheckCircle size={14} /> Check-out
+                              </button>
+                            </div>
+                            
+                            <button
+                              className="small-btn delete-small"
+                              style={{ marginTop: "8px", width: "100%", justifyContent: "center", background: "rgba(239, 68, 68, 0.1)", color: "#ef4444" }}
+                              onClick={() => handleActivityDelete(a.id)}
+                            >
+                              <Trash2 size={14} /> Eliminar Evento
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div style={{ marginTop: "20px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span style={{ fontSize: "0.85rem", color: "var(--text-light)" }}>{campaignActivities.length} eventos planificados</span>
+                  <button
+                    className="primary-btn"
+                    onClick={() => {
+                      setSelectedActivityForMgmt(null);
+                      setCreateEventModalOpen(true);
+                    }}
+                  >
+                    <Plus size={16} /> Agregar Evento
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div style={{ flex: 1, overflowY: "auto", paddingRight: "8px" }}>
+                <CampaignAnnouncements campaignId={selectedCampaignForEvents?.id} />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {locationModalOpen && (
+        <div className="modal-overlay" onClick={() => setLocationModalOpen(false)}>
+          <div className="modal large" onClick={(e) => e.stopPropagation()} style={{ width: "700px", maxWidth: "90%", display: "flex", flexDirection: "column" }}>
+            <h2>Editar ubicación del evento</h2>
+
+            <div className="location-form" style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "12px", marginBottom: "16px" }}>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label>Dirección</label>
+                <input
+                  placeholder="Ej. Av. Arce #2130"
+                  value={locationForm.address}
+                  onChange={(e) => setLocationForm({ ...locationForm, address: e.target.value })}
+                />
+              </div>
+
+              <div className="form-group" style={{ margin: 0 }}>
+                <label>Ciudad</label>
+                <input
+                  placeholder="Ej. La Paz"
+                  value={locationForm.city}
+                  onChange={(e) => setLocationForm({ ...locationForm, city: e.target.value })}
+                />
+              </div>
+
+              <div className="form-group" style={{ margin: 0 }}>
+                <label>País</label>
+                <input
+                  placeholder="Ej. Bolivia"
+                  value={locationForm.country}
+                  onChange={(e) => setLocationForm({ ...locationForm, country: e.target.value })}
+                />
+              </div>
+            </div>
+
+            {/* MAP SELECTOR */}
+            <div style={{ height: "300px", borderRadius: "12px", overflow: "hidden", marginBottom: "20px" }}>
+              <ActivityMapSelectable
+                key={selectedActivityForMgmt?.id}
+                initialLat={locationForm.latitude}
+                initialLng={locationForm.longitude}
+                editable={true}
+                onSelect={(pos) => setLocationForm({ ...locationForm, latitude: pos.lat, longitude: pos.lng })}
+              />
+            </div>
+
+            <div className="modal-actions">
+              <button className="cancel-btn" onClick={() => setLocationModalOpen(false)}>
+                Cancelar
+              </button>
+              <button
+                className="primary-btn"
+                onClick={async () => {
+                  try {
+                    await fetch(`${API_URL}/api/activities/${selectedActivityForMgmt.id}/location/`, {
+                      method: "PUT",
+                      headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${token}`,
+                      },
+                      body: JSON.stringify(locationForm),
+                    });
+                    toast.success("Ubicación guardada con éxito");
+                    setLocationModalOpen(false);
+                    if (selectedCampaignForEvents) {
+                      openEventsModalForCampaign(selectedCampaignForEvents);
+                    }
+                  } catch (e) {
+                    toast.error("Error al guardar ubicación");
+                  }
+                }}
+              >
+                Guardar ubicación
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {skillsModalOpen && (
+        <div className="modal-overlay" onClick={() => setSkillsModalOpen(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ width: "500px", maxWidth: "90%" }}>
+            <h2>Configurar habilidades para el evento</h2>
+
+            <div style={{ margin: "20px 0", maxHeight: "300px", overflowY: "auto" }}>
+              <SkillsForm value={activitySkills} onChange={setActivitySkills} />
+            </div>
+
+            <div className="modal-actions">
+              <button className="cancel-btn" onClick={() => setSkillsModalOpen(false)}>
+                Cancelar
+              </button>
+              <button
+                className="primary-btn"
+                onClick={async () => {
+                  try {
+                    await fetch(`${API_URL}/api/activities/${selectedActivityForMgmt.id}/skills/`, {
+                      method: "POST",
+                      headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${token}`,
+                      },
+                      body: JSON.stringify({ skills: activitySkills }),
+                    });
+                    toast.success("Habilidades actualizadas con éxito");
+                    setSkillsModalOpen(false);
+                    if (selectedCampaignForEvents) {
+                      openEventsModalForCampaign(selectedCampaignForEvents);
+                    }
+                  } catch (e) {
+                    toast.error("Error al guardar habilidades");
+                  }
+                }}
+              >
+                Guardar skills
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {createEventModalOpen && (
+        <div className="modal-overlay" onClick={() => setCreateEventModalOpen(false)}>
+          <div className="modal large" onClick={(e) => e.stopPropagation()} style={{ width: "700px", maxWidth: "90%" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+              <h2 style={{ margin: 0 }}>{selectedActivityForMgmt ? "Editar evento" : "Crear evento"}</h2>
+              <button onClick={() => setCreateEventModalOpen(false)} style={{ background: "transparent", border: "none", fontSize: "1.2rem", cursor: "pointer" }}>✕</button>
+            </div>
+
+            <EventForm
+              campaign={selectedCampaignForEvents}
+              initialData={selectedActivityForMgmt}
+              onClose={() => {
+                toast.success(selectedActivityForMgmt ? "Evento actualizado correctamente" : "Evento creado correctamente");
+                setCreateEventModalOpen(false);
+                if (selectedCampaignForEvents) {
+                  openEventsModalForCampaign(selectedCampaignForEvents);
+                }
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {qrModalOpen && (
+        <div className="modal-overlay" onClick={() => setQrModalOpen(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()} style={{ width: '400px', textAlign: 'center', borderRadius: '16px' }}>
+            <h2 style={{ marginBottom: '10px' }}>
+              {qrType === "attendance" ? "Código QR de LLegada" : "Código QR de Salida"}
+            </h2>
+            <p style={{ color: 'var(--text-light)', marginBottom: '24px' }}>
+              {qrType === "attendance" 
+                ? "Pide a los voluntarios que escaneen este código al llegar para registrar su asistencia."
+                : "Pide a los voluntarios que escaneen este código al terminar para registrar su salida y sumar sus horas."}
+            </p>
+            
+            <div style={{ background: 'white', padding: '16px', display: 'inline-block', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+              {selectedQrToken ? (
+                 <QRCode value={`http://localhost:3000/${qrType === "attendance" ? "attend" : "complete"}/${selectedQrToken}`} size={250} />
+              ) : (
+                 <p>Error generando token</p>
+              )}
+            </div>
+            
+            <div style={{ marginTop: '30px' }}>
+              <button className="primary-btn" style={{ width: '100%', justifyContent: 'center' }} onClick={() => setQrModalOpen(false)}>
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ConfirmModal
+        isOpen={confirmState.open}
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmText={confirmState.confirmText}
+        variant={confirmState.variant}
+        icon={confirmState.icon}
+        onConfirm={confirmState.onConfirm}
+        onCancel={() => setConfirmState(s => ({ ...s, open: false }))}
+      />
     </div>
   );
 }

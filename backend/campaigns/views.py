@@ -1,7 +1,8 @@
 from rest_framework import viewsets, permissions
 
-from .models import Campaign, CampaignActivity
-from .serializers import CampaignSerializer, CampaignActivitySerializer, ActivityLocationSerializer, ActivityLocation
+from .models import Campaign, CampaignActivity, CampaignAnnouncement
+from .serializers import CampaignSerializer, CampaignActivitySerializer, ActivityLocationSerializer, ActivityLocation, CampaignAnnouncementSerializer
+from users.models import Notification
 from .services.campaign_service import CampaignService
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
@@ -14,10 +15,84 @@ from django.shortcuts import get_object_or_404
 from donations.models import Donation, DonationItem
 from .models import ActivitySkillRequirement
 from .serializers import ActivityVolunteerSerializer
+class IsCampaignManagerOrAdmin(permissions.BasePermission):
+    def has_permission(self, request, view):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        if not (request.user and request.user.is_authenticated):
+            return False
+        if view.action == "create":
+            return request.user.is_superuser or request.user.has_perm("manage_campaigns")
+        return True
+
+    def has_object_permission(self, request, view, obj):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        return (
+            request.user.is_superuser or
+            request.user.has_perm("manage_campaigns") or
+            obj.manager == request.user or
+            obj.created_by == request.user
+        )
+
+class IsActivityResponsableOrAdmin(permissions.BasePermission):
+    def has_permission(self, request, view):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        if not (request.user and request.user.is_authenticated):
+            return False
+        if view.action == "create":
+            campaign_id = request.data.get("campaign")
+            if campaign_id:
+                try:
+                    campaign = Campaign.objects.get(id=campaign_id)
+                    if campaign.manager == request.user or campaign.created_by == request.user:
+                        return True
+                except Campaign.DoesNotExist:
+                    pass
+            return (
+                request.user.is_superuser or
+                request.user.has_perm("manage_activities") or
+                request.user.has_perm("manage_campaigns")
+            )
+        return True
+
+    def has_object_permission(self, request, view, obj):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        activity = obj if isinstance(obj, CampaignActivity) else getattr(obj, "activity", None)
+        if not activity:
+            return request.user.is_superuser or request.user.has_perm("manage_activities") or request.user.has_perm("manage_campaigns")
+        return (
+            request.user.is_superuser or
+            request.user.has_perm("manage_activities") or
+            request.user.has_perm("manage_campaigns") or
+            activity.responsable == request.user or
+            activity.campaign.manager == request.user or
+            activity.campaign.created_by == request.user
+        )
+
+class IsActivityVolunteerOwnerOrCoordinatorOrAdmin(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return request.user and request.user.is_authenticated
+
+    def has_object_permission(self, request, view, obj):
+        if obj.user == request.user:
+            if request.method in permissions.SAFE_METHODS or request.method == "DELETE":
+                return True
+        return (
+            request.user.is_superuser or
+            request.user.has_perm("manage_activities") or
+            request.user.has_perm("manage_campaigns") or
+            obj.activity.responsable == request.user or
+            obj.activity.campaign.manager == request.user or
+            obj.activity.campaign.created_by == request.user
+        )
+
 class CampaignViewSet(viewsets.ModelViewSet): 
     queryset = Campaign.objects.all()
     serializer_class = CampaignSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsCampaignManagerOrAdmin]
     parser_classes = (MultiPartParser, FormParser)
 
     def perform_create(self, serializer):
@@ -32,7 +107,7 @@ class CampaignViewSet(viewsets.ModelViewSet):
 class ActivityViewSet(viewsets.ModelViewSet):
     queryset = CampaignActivity.objects.all()
     serializer_class = CampaignActivitySerializer
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [IsActivityResponsableOrAdmin]
 
     def create(self, request, *args, **kwargs):
         campaign_id = request.data.get("campaign")
@@ -55,17 +130,32 @@ class ActivityViewSet(viewsets.ModelViewSet):
 class CampaignActivityViewSet(viewsets.ModelViewSet):
     queryset = CampaignActivity.objects.all()
     serializer_class = CampaignActivitySerializer
+    permission_classes = [IsActivityResponsableOrAdmin]
 
 
 class ActivityLocationViewSet(viewsets.ModelViewSet):
     queryset = ActivityLocation.objects.all()
     serializer_class = ActivityLocationSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsActivityResponsableOrAdmin]
     
 class ActivityVolunteerViewSet(viewsets.ModelViewSet):
-    queryset = ActivityVolunteer.objects.select_related("user", "activity").all()
+    queryset = ActivityVolunteer.objects.all()
     serializer_class = ActivityVolunteerSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsActivityVolunteerOwnerOrCoordinatorOrAdmin]
+
+    def get_queryset(self):
+        user = self.request.user
+        if not user or not user.is_authenticated:
+            return ActivityVolunteer.objects.none()
+        if user.is_superuser or user.has_perm("manage_activities") or user.has_perm("manage_campaigns"):
+            return ActivityVolunteer.objects.select_related("user", "activity").all()
+        from django.db import models
+        return ActivityVolunteer.objects.filter(
+            models.Q(user=user) | 
+            models.Q(activity__responsable=user) |
+            models.Q(activity__campaign__manager=user) |
+            models.Q(activity__campaign__created_by=user)
+        ).select_related("user", "activity").distinct()
 
 @api_view(["GET"])
 def activities_map(request):
@@ -103,6 +193,15 @@ def apply_to_activity(request, pk):
 @permission_classes([IsAuthenticated])
 def activity_location(request, pk):
     activity = get_object_or_404(CampaignActivity, pk=pk)
+    if not (
+        request.user.is_superuser or
+        request.user.has_perm("manage_activities") or
+        request.user.has_perm("manage_campaigns") or
+        activity.responsable == request.user or
+        activity.campaign.manager == request.user or
+        activity.campaign.created_by == request.user
+    ):
+        return Response({"error": "No tienes permiso para modificar la ubicación de esta actividad."}, status=403)
 
     location = CampaignService.set_location(activity, request.data)
 
@@ -112,8 +211,19 @@ def activity_location(request, pk):
     })
 
 @api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
 def api_cancel_application(request, pk):
-    application = ActivityVolunteer.objects.get(id=pk)
+    application = get_object_or_404(ActivityVolunteer, id=pk)
+    if not (
+        request.user.is_superuser or
+        application.user == request.user or
+        request.user.has_perm("manage_activities") or
+        request.user.has_perm("manage_campaigns") or
+        application.activity.responsable == request.user or
+        application.activity.campaign.manager == request.user or
+        application.activity.campaign.created_by == request.user
+    ):
+        return Response({"error": "No tienes permiso para cancelar esta postulación."}, status=403)
     application.delete()
     return Response({"ok": True})
     
@@ -121,6 +231,15 @@ def api_cancel_application(request, pk):
 @permission_classes([IsAuthenticated])
 def activity_skills(request, pk):
     activity = get_object_or_404(CampaignActivity, pk=pk)
+    if not (
+        request.user.is_superuser or
+        request.user.has_perm("manage_activities") or
+        request.user.has_perm("manage_campaigns") or
+        activity.responsable == request.user or
+        activity.campaign.manager == request.user or
+        activity.campaign.created_by == request.user
+    ):
+        return Response({"error": "No tienes permiso para modificar los requisitos de esta actividad."}, status=403)
 
     skills = request.data.get("skills", [])
 
@@ -269,3 +388,31 @@ def coordinator_mark_attendance(request, pk):
         return Response({"message": "Check-out manual registrado exitosamente."})
     
     return Response({"error": "Acción inválida."}, status=400)
+
+
+class CampaignAnnouncementViewSet(viewsets.ModelViewSet):
+    queryset = CampaignAnnouncement.objects.all()
+    serializer_class = CampaignAnnouncementSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = CampaignAnnouncement.objects.all()
+        campaign_id = self.request.query_params.get("campaign_id")
+        if campaign_id:
+            queryset = queryset.filter(campaign_id=campaign_id)
+        return queryset
+
+    def perform_create(self, serializer):
+        # 1. Save the announcement with current user as author
+        announcement = serializer.save(created_by=self.request.user)
+        
+        # 2. Get the campaign and verify authorization
+        campaign = announcement.campaign
+        role_name = self.request.user.role.name.lower() if self.request.user.role else ""
+        is_manager = campaign.manager == self.request.user
+        is_creator = campaign.created_by == self.request.user
+        is_admin = self.request.user.is_superuser or role_name in ["admin", "administrador"]
+        
+        if not (is_manager or is_creator or is_admin or self.request.user.has_perm("users.publish_announcements")):
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("No tienes permisos para publicar comunicados en esta campaña.")

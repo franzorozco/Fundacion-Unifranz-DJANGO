@@ -65,10 +65,22 @@ def get_donations_by_user(user_id):
 def get_donations_by_campaign(campaign_id):
     return Donation.objects.filter(campaign_id=campaign_id).order_by("-created_at")
 
-def update_donation_status(donation_id, new_status, description=None):
+def update_donation_status(donation_id, new_status, description=None, campaign_id=None):
 
     donation = Donation.objects.get(id=donation_id)
     donation.status = new_status
+    
+    if campaign_id:
+        donation.campaign_id = campaign_id
+        donation.destination_type = Donation.DestinationType.CAMPAIGN
+        
+        # If it has money, add it to campaign collected_amount
+        if donation.money_amount and donation.money_amount > 0:
+            campaign = Campaign.objects.filter(id=campaign_id).first()
+            if campaign:
+                campaign.collected_amount = (campaign.collected_amount or 0) + donation.money_amount
+                campaign.save()
+                
     donation.save()
 
     DonationTracking.objects.create(

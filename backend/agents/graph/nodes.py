@@ -2,6 +2,7 @@ import json
 import re
 from ..services.llm_client import LLMClientWrapper
 from ..services import db_tools
+from ..services.embeddings import EmbeddingsService
 from ..prompts.supervisor import SUPERVISOR_SYSTEM_PROMPT
 from ..prompts import specialists
 from .state import AgentGraphState
@@ -24,9 +25,10 @@ def supervisor_node(state: AgentGraphState):
     Nodo Supervisor. Analiza el mensaje y decide el especialista correspondiente.
     """
     message = state.get("message", "")
+    history = state.get("history", [])
     
     try:
-        response = llm_client.invoke(SUPERVISOR_SYSTEM_PROMPT, f"Consulta del usuario: {message}", temperature=0.1)
+        response = llm_client.invoke(SUPERVISOR_SYSTEM_PROMPT, f"Consulta del usuario: {message}", history=history, temperature=0.1)
         cleaned_response = response.strip().replace("```json", "").replace("```", "").strip()
         data = json.loads(cleaned_response)
         
@@ -45,25 +47,36 @@ def supervisor_node(state: AgentGraphState):
 def donations_agent_node(state: AgentGraphState):
     """
     Agente Especialista en Donaciones.
-    Consulta el resumen de donaciones y responde mediante el LLM de forma estructurada.
+    Consulta el resumen de donaciones y las políticas de donación (RAG).
+    Responde mediante el LLM de forma estructurada.
     """
     message = state.get("message", "")
     reasoning = state.get("supervisor_reasoning", "")
     
     # 1. Obtener datos de la base de datos
     db_context = db_tools.get_donations_summary()
+    history = state.get("history", [])
     
-    # 2. Formular prompt
+    # 2. Realizar búsqueda RAG
+    rag_service = EmbeddingsService()
+    doc_context = rag_service.search_knowledge(message, limit=1)
+    
+    # 3. Formular prompt
     system_prompt = specialists.DONATIONS_AGENT_PROMPT + "\n\nResponde estrictamente en formato JSON."
     user_prompt = f"""
-    Consulta del usuario: "{message}"
+    Consulta del usuario actual: "{message}"
+    
+    [REGLA DE CONTEXTO]: Responde ÚNICAMENTE a la consulta del usuario actual. No vuelvas a responder a preguntas de mensajes anteriores en el historial de chat ni menciones que no puedes acceder a ellas a menos que el usuario lo solicite directamente en su mensaje actual.
     
     [DATOS REALES DE LA BASE DE DATOS]:
     {db_context}
     
+    [POLÍTICAS E INFORMACIÓN INSTITUCIONAL DE DONACIONES]:
+    {doc_context}
+    
     Genera un informe analítico detallado y responde en formato JSON con la siguiente estructura exacta:
     {{
-      "respuesta": "Tu respuesta redactada basándote solo en los datos reales suministrados. Menciona números de donación y montos específicos.",
+      "respuesta": "Tu respuesta redactada basándote en los datos reales y políticas institucionales suministrados. Menciona números de donación, montos y lineamientos específicos.",
       "charts": [
         {{
           "type": "bar | line | doughnut",
@@ -82,7 +95,7 @@ def donations_agent_node(state: AgentGraphState):
     """
     
     try:
-        response = llm_client.invoke(system_prompt, user_prompt, temperature=0.15)
+        response = llm_client.invoke(system_prompt, user_prompt, history=history, temperature=0.15)
         cleaned_response = response.strip().replace("```json", "").replace("```", "").strip()
         data = json.loads(cleaned_response)
         
@@ -90,7 +103,6 @@ def donations_agent_node(state: AgentGraphState):
         charts = data.get("charts", [])
         actions = data.get("recommended_actions", [])
     except Exception:
-        # Fallback si falla el parseo
         respuesta = response
         charts = []
         actions = []
@@ -112,13 +124,14 @@ def donations_agent_node(state: AgentGraphState):
 def volunteer_agent_node(state: AgentGraphState):
     """
     Agente Especialista en Voluntarios.
-    Soporta búsqueda de habilidades generales y emparejamiento (matching) para tareas con ID.
+    Soporta búsqueda de habilidades, matching para tareas con ID y consulta de políticas de voluntariado (RAG).
     """
     message = state.get("message", "")
     reasoning = state.get("supervisor_reasoning", "")
     
     # 1. Determinar si se solicita coincidencia para una tarea específica
     task_id = _extract_id_from_message(message)
+    history = state.get("history", [])
     if task_id and ("tarea" in message.lower() or "task" in message.lower() or "recomienda" in message.lower()):
         db_context = db_tools.find_matching_volunteers_for_task(task_id)
         default_route = f"/admin/tasks/{task_id}/assign"
@@ -128,17 +141,26 @@ def volunteer_agent_node(state: AgentGraphState):
         default_route = "/admin/volunteers"
         action_label = "Ver lista de voluntarios"
         
-    # 2. Formular prompt
+    # 2. Realizar búsqueda RAG de políticas
+    rag_service = EmbeddingsService()
+    doc_context = rag_service.search_knowledge(message, limit=1)
+
+    # 3. Formular prompt
     system_prompt = specialists.VOLUNTEER_AGENT_PROMPT + "\n\nResponde estrictamente en formato JSON."
     user_prompt = f"""
-    Consulta del usuario: "{message}"
+    Consulta del usuario actual: "{message}"
+    
+    [REGLA DE CONTEXTO]: Responde ÚNICAMENTE a la consulta del usuario actual. No vuelvas a responder a preguntas de mensajes anteriores en el historial de chat ni menciones que no puedes acceder a ellas a menos que el usuario lo solicite directamente en su mensaje actual.
     
     [DATOS REALES DE LA BASE DE DATOS]:
     {db_context}
     
+    [POLÍTICAS E INFORMACIÓN INSTITUCIONAL DE VOLUNTARIADO]:
+    {doc_context}
+    
     Analiza y responde en formato JSON con la siguiente estructura exacta:
     {{
-      "respuesta": "Tu respuesta redactada basándote solo en los datos reales. Si es recomendación de voluntarios para una tarea, lista a los candidatos y explica detalladamente por qué califican.",
+      "respuesta": "Tu respuesta redactada basándote en los datos reales y las políticas. Si te preguntan por lineamientos éticos o mínimo de horas, responde con base en las políticas de la fundación. Si es recomendación de voluntarios para una tarea, lista a los candidatos y explica detalladamente por qué califican.",
       "charts": [],
       "recommended_actions": [
         {{
@@ -150,7 +172,7 @@ def volunteer_agent_node(state: AgentGraphState):
     """
     
     try:
-        response = llm_client.invoke(system_prompt, user_prompt, temperature=0.18)
+        response = llm_client.invoke(system_prompt, user_prompt, history=history, temperature=0.18)
         cleaned_response = response.strip().replace("```json", "").replace("```", "").strip()
         data = json.loads(cleaned_response)
         
@@ -183,18 +205,30 @@ def campaigns_agent_node(state: AgentGraphState):
     message = state.get("message", "")
     reasoning = state.get("supervisor_reasoning", "")
     
+    # 1. Obtener datos transaccionales
     db_context = db_tools.get_campaigns_summary()
+    history = state.get("history", [])
     
+    # 2. Realizar búsqueda RAG
+    rag_service = EmbeddingsService()
+    doc_context = rag_service.search_knowledge(message, limit=1)
+
+    # 3. Formular prompt
     system_prompt = specialists.CAMPAIGNS_AGENT_PROMPT + "\n\nResponde estrictamente en formato JSON."
     user_prompt = f"""
-    Consulta del usuario: "{message}"
+    Consulta del usuario actual: "{message}"
+    
+    [REGLA DE CONTEXTO]: Responde ÚNICAMENTE a la consulta del usuario actual. No vuelvas a responder a preguntas de mensajes anteriores en el historial de chat ni menciones que no puedes acceder a ellas a menos que el usuario lo solicite directamente en su mensaje actual.
     
     [DATOS REALES DE LA BASE DE DATOS]:
     {db_context}
     
+    [POLÍTICAS E INFORMACIÓN INSTITUCIONAL DE CAMPAÑAS]:
+    {doc_context}
+    
     Analiza el progreso de las campañas y responde en formato JSON con la siguiente estructura exacta:
     {{
-      "respuesta": "Tu análisis de campañas basado únicamente en los datos reales suministrados. Indica metas y porcentajes de recaudación de forma precisa.",
+      "respuesta": "Tu análisis de campañas basado en los datos reales y políticas institucionales suministrados. Indica metas y porcentajes de recaudación de forma precisa.",
       "charts": [
         {{
           "type": "doughnut | bar",
@@ -213,7 +247,7 @@ def campaigns_agent_node(state: AgentGraphState):
     """
     
     try:
-        response = llm_client.invoke(system_prompt, user_prompt, temperature=0.15)
+        response = llm_client.invoke(system_prompt, user_prompt, history=history, temperature=0.15)
         cleaned_response = response.strip().replace("```json", "").replace("```", "").strip()
         data = json.loads(cleaned_response)
         
@@ -242,13 +276,14 @@ def campaigns_agent_node(state: AgentGraphState):
 def aid_requests_agent_node(state: AgentGraphState):
     """
     Agente Especialista en Solicitudes de Ayuda.
-    Soporta análisis general y matching de recursos para solicitudes con ID.
+    Soporta análisis general, matching de recursos y verificación de políticas de aprobación (RAG).
     """
     message = state.get("message", "")
     reasoning = state.get("supervisor_reasoning", "")
     
     # 1. Determinar si se solicita emparejamiento para una solicitud de ayuda específica
     request_id = _extract_id_from_message(message)
+    history = state.get("history", [])
     if request_id and ("solicitud" in message.lower() or "ayuda" in message.lower() or "recomienda" in message.lower()):
         db_context = db_tools.match_resources_for_help_request(request_id)
         default_route = f"/admin/help-requests/{request_id}/match"
@@ -258,17 +293,26 @@ def aid_requests_agent_node(state: AgentGraphState):
         default_route = "/admin/help-requests"
         action_label = "Ver solicitudes de ayuda"
         
-    # 2. Formular prompt
+    # 2. Realizar búsqueda RAG de políticas
+    rag_service = EmbeddingsService()
+    doc_context = rag_service.search_knowledge(message, limit=1)
+
+    # 3. Formular prompt
     system_prompt = specialists.AID_REQUESTS_AGENT_PROMPT + "\n\nResponde estrictamente en formato JSON."
     user_prompt = f"""
-    Consulta del usuario: "{message}"
+    Consulta del usuario actual: "{message}"
+    
+    [REGLA DE CONTEXTO]: Responde ÚNICAMENTE a la consulta del usuario actual. No vuelvas a responder a preguntas de mensajes anteriores en el historial de chat ni menciones que no puedes acceder a ellas a menos que el usuario lo solicite directamente en su mensaje actual.
     
     [DATOS REALES DE LA BASE DE DATOS]:
     {db_context}
     
+    [POLÍTICAS E INFORMACIÓN INSTITUCIONAL DE SOLICITUDES]:
+    {doc_context}
+    
     Responde en formato JSON con la siguiente estructura exacta:
     {{
-      "respuesta": "Tu respuesta redactada basándote solo en los datos reales suministrados. Si se trata de emparejamiento de donaciones para una solicitud, lista los artículos donados y explica detalladamente cómo cubren la necesidad.",
+      "respuesta": "Tu respuesta redactada basándote en los datos reales y en los manuales de ayuda proporcionados. Si preguntan sobre políticas de verificación o plazos de aprobación, fundamenta tu respuesta en la información de políticas.",
       "charts": [],
       "recommended_actions": [
         {{
@@ -280,7 +324,7 @@ def aid_requests_agent_node(state: AgentGraphState):
     """
     
     try:
-        response = llm_client.invoke(system_prompt, user_prompt, temperature=0.12)
+        response = llm_client.invoke(system_prompt, user_prompt, history=history, temperature=0.12)
         cleaned_response = response.strip().replace("```json", "").replace("```", "").strip()
         data = json.loads(cleaned_response)
         
@@ -308,15 +352,35 @@ def aid_requests_agent_node(state: AgentGraphState):
 
 def general_agent_node(state: AgentGraphState):
     """
-    Agente General / Fallback.
+    Agente General / Fallback con capacidades de RAG (búsqueda de conocimiento vectorial).
     """
     message = state.get("message", "")
     reasoning = state.get("supervisor_reasoning", "")
 
+    # 1. Realizar búsqueda RAG
+    rag_service = EmbeddingsService()
+    doc_context = rag_service.search_knowledge(message, limit=2)
+    history = state.get("history", [])
+
+    # 2. Formular el prompt para el LLM general con el contexto de las políticas
+    system_prompt = specialists.GENERAL_AGENT_PROMPT
+    user_prompt = f"""
+    Consulta del usuario actual: "{message}"
+    
+    [REGLA DE CONTEXTO]: Responde ÚNICAMENTE a la consulta del usuario actual. No vuelvas a responder a preguntas de mensajes anteriores en el historial de chat ni menciones que no puedes acceder a ellas a menos que el usuario lo solicite directamente en su mensaje actual.
+    
+    [POLÍTICAS E INFORMACIÓN INSTITUCIONAL DE LA FUNDACIÓN]:
+    {doc_context}
+    
+    Responde a la consulta del usuario utilizando la información institucional proporcionada si es relevante. 
+    Intenta dar una respuesta cordial, y estructurada. Si el usuario te saluda o hace preguntas no institucionales, responde educadamente.
+    """
+
     # Responder usando el LLM general
     response_text = llm_client.invoke(
-        specialists.GENERAL_AGENT_PROMPT, 
-        f"Mensaje del usuario: {message}", 
+        system_prompt, 
+        user_prompt, 
+        history=history,
         temperature=0.4
     )
 

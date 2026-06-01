@@ -11,6 +11,8 @@ import {
   ClipboardList,
   HandCoins,
   HandHelping,
+  Package,
+  Briefcase,
 } from "lucide-react";
 
 import "./Sidebar.css";
@@ -38,15 +40,26 @@ function Sidebar() {
 
 
 
-  let permissions = [];
-  try {
-    permissions = JSON.parse(localStorage.getItem("userPermissions") || "[]");
-  } catch (e) {
-    permissions = [];
-  }
+  const [permissions, setPermissions] = useState([]);
+
+  useEffect(() => {
+    const checkPermissions = () => {
+      try {
+        setPermissions(JSON.parse(localStorage.getItem("userPermissions") || "[]"));
+      } catch (e) {
+        setPermissions([]);
+      }
+    };
+
+    window.addEventListener("storage", checkPermissions);
+    checkPermissions();
+
+    return () => window.removeEventListener("storage", checkPermissions);
+  }, []);
 
   const hasDashboard = permissions.includes("view_admin_dashboard");
   const hasUsers = permissions.includes("manage_users");
+  const hasCollaborators = permissions.includes("manage_collaborators") || permissions.includes("manage_users") || permissions.includes("view_admin_dashboard");
   const hasRoles = permissions.includes("manage_roles");
   const hasSkills = permissions.includes("manage_skills");
   const hasCampaigns = permissions.includes("manage_campaigns");
@@ -89,6 +102,13 @@ function Sidebar() {
         name: "Usuarios",
         icon: HeartHandshake,
         path: "/users",
+      });
+    }
+    if (hasCollaborators) {
+      userMgmtItems.push({
+        name: "Colaboradores",
+        icon: HandHelping,
+        path: "/colaboradores",
       });
     }
     if (hasRoles) {
@@ -147,6 +167,16 @@ function Sidebar() {
         icon: HandCoins,
         path: "/Donation-Incoming",
       });
+      campItems.push({
+        name: "Inventario y Distribución",
+        icon: Package,
+        path: "/inventario-donaciones",
+      });
+      campItems.push({
+        name: "Recursos de Campaña",
+        icon: Briefcase,
+        path: "/recursos-campanas",
+      });
     }
     if (campItems.length > 0) {
       menuSections.push({
@@ -167,6 +197,21 @@ function Sidebar() {
       menuSections.push({
         section: "Operaciones",
         items: opsItems,
+      });
+    }
+
+    const aiItems = [];
+    if (hasDashboard) {
+      aiItems.push({
+        name: "Base de Conocimiento",
+        icon: Brain,
+        path: "/knowledge",
+      });
+    }
+    if (aiItems.length > 0) {
+      menuSections.push({
+        section: "Agentes IA",
+        items: aiItems,
       });
     }
   } else {

@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import User, Role, Permission, Skill, UserSkill, VolunteerProfile
+from .models import User, Role, Permission, Skill, UserSkill, VolunteerProfile, Notification
 
 
 class PermissionSerializer(serializers.ModelSerializer):
@@ -142,3 +142,9 @@ class UserSerializer(serializers.ModelSerializer):
         data['skills'] = UserSkillSerializer(skills, many=True).data
 
         return data
+
+
+class NotificationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Notification
+        fields = "__all__"

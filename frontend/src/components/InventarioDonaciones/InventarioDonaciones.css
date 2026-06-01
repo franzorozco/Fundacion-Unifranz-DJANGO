@@ -1,0 +1,352 @@
+/* ================= VARIABLES ================= */
+:root {
+  --primary: #2563eb; 
+  --primary-dark: #1d4ed8;
+  --secondary: #ef4444; 
+  --secondary-dark: #dc2626;
+  --bg: #f8fafc; 
+  --card-bg: #ffffff;
+  --border: #e2e8f0;
+  --text: #0f172a;
+  --text-light: #64748b;
+  --success: #16a34a;
+  --success-light: #dcfce7;
+  --warning: #d97706;
+  --warning-light: #fef3c7;
+  --purple: #a855f7;
+  --purple-light: #f3e8ff;
+}
+
+/* ================= LAYOUT ================= */
+.inventario-container {
+  margin-left: 230px;
+  flex: 1;
+  padding: 32px;
+  max-width: calc(100% - 230px);
+  box-sizing: border-box;
+  min-height: 100vh;
+}
+
+@media (max-width: 768px) {
+  .inventario-container {
+    margin-left: 0;
+    padding: 20px;
+    max-width: 100%;
+  }
+}
+
+/* ================= HEADER ================= */
+.inventario-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 32px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.inventario-header h1 {
+  font-size: 2.2rem;
+  color: var(--text);
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  margin: 0 0 6px 0;
+}
+
+/* ================= STATS CARDS ================= */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 20px;
+  margin-bottom: 32px;
+}
+
+.stat-card.purple .stat-icon-box {
+  background: rgba(168, 85, 247, 0.1);
+  color: var(--purple);
+}
+
+/* ================= TABS ================= */
+.tabs-navigation {
+  display: flex;
+  gap: 12px;
+  border-bottom: 2px solid #e2e8f0;
+  margin-bottom: 24px;
+  padding-bottom: 2px;
+}
+
+.tab-nav-btn {
+  background: transparent;
+  border: none;
+  padding: 12px 20px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--text-light);
+  cursor: pointer;
+  border-radius: 8px;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tab-nav-btn:hover {
+  background: #e2e8f0;
+  color: var(--text);
+}
+
+.tab-nav-btn.active {
+  background: rgba(37, 99, 235, 0.08);
+  color: var(--primary);
+}
+
+/* ================= ITEMS GRID / LIST ================= */
+.items-list-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.donation-item-card {
+  background: white;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  padding: 24px;
+  box-shadow: 0 4px 15px rgba(15, 23, 42, 0.02);
+  transition: all 0.2s ease;
+}
+
+.donation-item-card:hover {
+  box-shadow: 0 10px 20px rgba(15, 23, 42, 0.04);
+  border-color: #cbd5e1;
+}
+
+.card-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+  border-bottom: 1px solid #f1f5f9;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+}
+
+.donor-info-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.donor-name {
+  font-weight: 700;
+  color: var(--text);
+  font-size: 1.05rem;
+}
+
+.donation-date {
+  font-size: 0.8rem;
+  color: var(--text-light);
+}
+
+.badge-tag {
+  display: inline-flex;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+
+.badge-tag.accepted {
+  background: var(--success-light);
+  color: #15803d;
+}
+
+.badge-tag.distributed {
+  background: var(--purple-light);
+  color: #7e22ce;
+}
+
+.badge-tag.destination-foundation {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.badge-tag.destination-campaign {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+/* Items details */
+.items-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+}
+
+.items-table th {
+  text-align: left;
+  font-size: 0.78rem;
+  color: var(--text-light);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.items-table td {
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  border-bottom: 1px solid #f8fafc;
+}
+
+.items-table tr:last-child td {
+  border-bottom: none;
+}
+
+.condition-pill {
+  display: inline-flex;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 0.75rem;
+}
+
+.condition-pill.new {
+  background: #dcfce7;
+  color: #16a34a;
+}
+
+.condition-pill.good {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.condition-pill.used {
+  background: #fef3c7;
+  color: #d97706;
+}
+
+.card-footer-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.value-amount {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.distribution-details-block {
+  background: var(--purple-light);
+  border-radius: 12px;
+  padding: 12px 16px;
+  width: 100%;
+  margin-top: 12px;
+  box-sizing: border-box;
+}
+
+.distribution-details-block h4 {
+  margin: 0 0 6px 0;
+  font-size: 0.85rem;
+  color: #7e22ce;
+  font-weight: 750;
+  text-transform: uppercase;
+}
+
+.distribution-details-block p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #581c87;
+}
+
+/* ================= MODAL ================= */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+  padding: 20px;
+}
+
+.distribution-modal {
+  background: white;
+  border-radius: 24px;
+  width: 100%;
+  max-width: 500px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: modalShow 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.modal-header {
+  background: linear-gradient(135deg, #1e293b, #0f172a);
+  padding: 20px 24px;
+  color: white;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: white;
+}
+
+.modal-header button {
+  background: rgba(255, 255, 255, 0.15);
+  border: none;
+  color: white;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.modal-header button:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.modal-body {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.modal-footer {
+  padding: 16px 24px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  background: #f8fafc;
+}
+
+@keyframes modalShow {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(15px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
