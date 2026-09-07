@@ -373,7 +373,19 @@ def general_agent_node(state: AgentGraphState):
     {doc_context}
     
     Responde a la consulta del usuario utilizando la información institucional proporcionada si es relevante. 
-    Intenta dar una respuesta cordial, y estructurada. Si el usuario te saluda o hace preguntas no institucionales, responde educadamente.
+    1. Sé MUY breve, conciso y directo (máximo 2 párrafos cortos).
+    2. NO uses caracteres de formato Markdown (como asteriscos *, barras /, almohadillas #, etc.). Escribe en texto completamente plano y limpio.
+    3. Si el usuario te saluda o hace preguntas no institucionales, responde educadamente y de forma muy rápida.
+    
+    Si sugieres acciones (`recommended_actions`), utiliza SOLAMENTE rutas válidas de esta lista:
+    - "/dashboard" (Panel principal)
+    - "/coordinator-dashboard" (Panel de coordinador)
+    - "/inventario-donaciones" o "/incoming-donations" (Donaciones)
+    - "/explore-campaigns" o "/campaigns" (Campañas)
+    - "/tasks" o "/explore-tasks" o "/my-active-tasks" (Tareas)
+    - "/volunteers" (Voluntarios)
+    - "/request-help" o "/requests-verification" (Solicitudes de ayuda)
+    - "/my-activity" o "/profile" (Perfil)
     """
 
     # Responder usando el LLM general

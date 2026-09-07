@@ -392,11 +392,17 @@ class TaskViewSet(
     # GET /api/tasks/pickup-assign/?donation_id=<id>
     # =====================================================
 
+    class IsPickupAdmin(permissions.BasePermission):
+        def has_permission(self, request, view):
+            if not request.user.is_authenticated: return False
+            if request.user.is_superuser: return True
+            return request.user.has_perm("manage_tasks") or request.user.has_perm("manage_donations")
+
     @action(
         detail=False,
         methods=["get"],
         url_path="pickup-assign",
-        permission_classes=[IsAdminOrCoordinator]
+        permission_classes=[IsPickupAdmin]
     )
     def pickup_assign(self, request):
         donation_id = request.query_params.get("donation_id")
@@ -418,8 +424,8 @@ class TaskViewSet(
         # Only volunteers that have at least one task application
         volunteers = User.objects.filter(
             is_active=True,
-            is_staff=False,
-        ).select_related('profile').prefetch_related('task_applications', 'skills')
+            role__permissions__codename='apply_tasks',
+        ).select_related('profile').prefetch_related('task_applications', 'skills').distinct()
 
         agent = PickupAssignmentAgent(donation=donation, volunteers=volunteers)
         ranked = agent.assign()
@@ -447,3 +453,142 @@ class TaskViewSet(
             "pickup_lng": donation.pickup_lng,
             "candidates": result
         })
+    # =====================================================
+    # AGENTE: SUGERIR VOLUNTARIOS PARA TAREA
+    # =====================================================
+    @action(detail=True, methods=["get"], permission_classes=[IsAdminOrCoordinator])
+    def suggest_volunteers(self, request, pk=None):
+        task = self.get_object()
+        from .agents import VolunteerMatchmakerAgent
+        volunteers = User.objects.filter(is_active=True, role__permissions__codename='apply_tasks').select_related('profile').prefetch_related('skills').distinct()
+        agent = VolunteerMatchmakerAgent(target=task, volunteers=volunteers, is_campaign_activity=False)
+        ranked = agent.suggest()
+        
+        result = []
+        for r in ranked:
+            v = r["volunteer"]
+            result.append({
+                "id": v.id,
+                "username": v.username,
+                "email": v.email,
+                "telefono": getattr(v, 'telefono', None),
+                "city": getattr(getattr(v, 'profile', None), 'ciudad', None),
+                "experience_level": getattr(getattr(v, 'profile', None), 'experience_level', 1),
+                "agent_score": r["score"],
+                "agent_reasoning": r["reasoning"],
+                "is_recommended": r["is_recommended"],
+            })
+        return Response(result)
+
+    @action(detail=True, methods=["post"], permission_classes=[IsAdminOrCoordinator])
+    def invite_volunteer(self, request, pk=None):
+        task = self.get_object()
+        volunteer_id = request.data.get("volunteer_id")
+        from django.shortcuts import get_object_or_404
+        from users.models import Notification
+        volunteer = get_object_or_404(User, id=volunteer_id)
+        
+        relation, created = TaskVolunteer.objects.get_or_create(
+            task=task,
+            volunteer=volunteer,
+            defaults={"status": TaskVolunteer.VolunteerStatus.INVITED}
+        )
+        
+        if not created and relation.status != TaskVolunteer.VolunteerStatus.INVITED:
+            return Response({"error": f"El voluntario ya está asociado con estado: {relation.status}"}, status=400)
+            
+        relation.status = TaskVolunteer.VolunteerStatus.INVITED
+        relation.save()
+        
+        Notification.objects.create(
+            user=volunteer,
+            title="Invitación a Tarea",
+            message=f"Has sido invitado a participar en la tarea '{task.title}' por tu compatibilidad.",
+            notification_type=Notification.NotificationType.TASK
+        )
+        
+        return Response({"message": "Invitación enviada exitosamente."})
+
+    @action(detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated])
+    def respond_invitation(self, request, pk=None):
+        task = self.get_object()
+        try:
+            relation = TaskVolunteer.objects.get(task=task, volunteer=request.user, status=TaskVolunteer.VolunteerStatus.INVITED)
+        except TaskVolunteer.DoesNotExist:
+            return Response({"error": "No tienes una invitación pendiente para esta tarea."}, status=404)
+            
+        action_param = request.data.get("action")
+        if action_param == "accept":
+            relation.status = TaskVolunteer.VolunteerStatus.ACCEPTED
+            relation.save()
+            
+            task.current_volunteers += 1
+            if task.current_volunteers >= task.required_volunteers:
+                task.status = "full"
+            task.save()
+            return Response({"message": "Invitación aceptada. ¡Gracias por participar!"})
+        elif action_param == "reject":
+            relation.delete()
+            return Response({"message": "Invitación rechazada."})
+        else:
+            return Response({"error": "Acción inválida."}, status=400)
+
+    # =====================================================
+    # DONATION PICKUP INVITATION
+    # =====================================================
+    @action(detail=False, methods=["post"], url_path="invite-pickup", permission_classes=[IsPickupAdmin])
+    def invite_pickup(self, request):
+        donation_id = request.data.get("donation_id")
+        volunteer_id = request.data.get("volunteer_id")
+        from django.shortcuts import get_object_or_404
+        from volunteer.models import VolunteerAssignment
+        from users.models import Notification
+        donation = get_object_or_404(Donation, id=donation_id)
+        volunteer = get_object_or_404(User, id=volunteer_id)
+        
+        assignment, created = VolunteerAssignment.objects.get_or_create(
+            volunteer=volunteer,
+            donation=donation,
+            defaults={
+                "status": VolunteerAssignment.AssignmentStatus.INVITED,
+                "title": f"Recojo de donación #{donation.id}",
+                "description": f"Dirección: {donation.pickup_address}",
+                "scheduled_date": timezone.now()
+            }
+        )
+        
+        if not created and assignment.status != VolunteerAssignment.AssignmentStatus.INVITED:
+            return Response({"error": f"El voluntario ya está asociado con estado: {assignment.status}"}, status=400)
+            
+        assignment.status = VolunteerAssignment.AssignmentStatus.INVITED
+        assignment.save()
+        
+        Notification.objects.create(
+            user=volunteer,
+            title="Invitación a Recojo",
+            message=f"Has sido seleccionado para recoger la donación #{donation.id}.",
+            notification_type=Notification.NotificationType.DONATION
+        )
+        
+        return Response({"message": "Invitación enviada exitosamente."})
+
+    @action(detail=False, methods=["post"], url_path="respond-pickup", permission_classes=[permissions.IsAuthenticated])
+    def respond_pickup(self, request):
+        assignment_id = request.data.get("assignment_id")
+        from django.shortcuts import get_object_or_404
+        from volunteer.models import VolunteerAssignment
+        assignment = get_object_or_404(VolunteerAssignment, id=assignment_id, volunteer=request.user)
+        
+        if assignment.status != VolunteerAssignment.AssignmentStatus.INVITED:
+            return Response({"error": "No es una invitación válida."}, status=400)
+            
+        action_param = request.data.get("action")
+        if action_param == "accept":
+            assignment.status = VolunteerAssignment.AssignmentStatus.ACCEPTED
+            assignment.save()
+            return Response({"message": "Invitación aceptada."})
+        elif action_param == "reject":
+            assignment.delete()
+            return Response({"message": "Invitación rechazada."})
+        else:
+            return Response({"error": "Acción inválida."}, status=400)

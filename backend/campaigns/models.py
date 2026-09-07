@@ -243,6 +243,7 @@ class ActivityLocation(models.Model):
 class ActivityVolunteer(models.Model):
 
     class Status(models.TextChoices):
+        INVITED = "invited", "Invitado"
         APPLIED = "applied", "Postulado"
         APPROVED = "approved", "Aprobado"
         PRESENT = "present", "Presente"

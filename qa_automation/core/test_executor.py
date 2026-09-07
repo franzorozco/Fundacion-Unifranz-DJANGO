@@ -3,6 +3,128 @@ import time
 from playwright.sync_api import sync_playwright
 from core.ai_engine import QAAgent
 
+def find_brave_path():
+    import platform
+    system = platform.system()
+    if system == "Windows":
+        paths = [
+            r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe",
+            r"C:\Program Files (x86)\BraveSoftware\Brave-Browser\Application\brave.exe",
+        ]
+        local_app_data = os.environ.get("LOCALAPPDATA")
+        if local_app_data:
+            paths.append(os.path.join(local_app_data, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"))
+        for path in paths:
+            if os.path.exists(path):
+                return path
+    elif system == "Darwin":  # macOS
+        paths = [
+            "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+            os.path.expanduser("~/Applications/Brave Browser.app/Contents/MacOS/Brave Browser")
+        ]
+        for path in paths:
+            if os.path.exists(path):
+                return path
+    elif system == "Linux":
+        paths = [
+            "/usr/bin/brave-browser",
+            "/usr/bin/brave",
+            "/usr/local/bin/brave-browser"
+        ]
+        for path in paths:
+            if os.path.exists(path):
+                return path
+    return None
+
+def find_windows_default_browser():
+    try:
+        import winreg
+        reg_path = r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice"
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, reg_path) as key:
+            prog_id, _ = winreg.QueryValueEx(key, "ProgId")
+            return prog_id
+    except Exception:
+        return None
+
+def launch_configured_browser(p, log_func, headless=False, slow_mo=700):
+    browser_type = os.getenv("BROWSER_TYPE", "brave").lower()
+    browser_path = os.getenv("BROWSER_PATH")
+    
+    # Si hay una ruta específica al ejecutable en el .env, usarla
+    if browser_path and os.path.exists(browser_path):
+        log_func(f"[INFO] Lanzando navegador desde ruta específica: {browser_path}")
+        return p.chromium.launch(executable_path=browser_path, headless=headless, slow_mo=slow_mo)
+    
+    # Lanzar Brave
+    def launch_brave():
+        brave_path = find_brave_path()
+        if brave_path:
+            log_func(f"[INFO] Lanzando Brave Browser desde: {brave_path}")
+            return p.chromium.launch(executable_path=brave_path, headless=headless, slow_mo=slow_mo)
+        return None
+
+    if browser_type == "default":
+        import platform
+        if platform.system() == "Windows":
+            prog_id = find_windows_default_browser()
+            if prog_id:
+                log_func(f"[INFO] Navegador predeterminado detectado (ProgId): {prog_id}")
+                prog_id_lower = prog_id.lower()
+                if "brave" in prog_id_lower:
+                    b = launch_brave()
+                    if b: return b
+                elif "chrome" in prog_id_lower:
+                    log_func("[INFO] Lanzando Chrome por canal 'chrome'")
+                    return p.chromium.launch(channel="chrome", headless=headless, slow_mo=slow_mo)
+                elif "edge" in prog_id_lower or "msedge" in prog_id_lower:
+                    log_func("[INFO] Lanzando Edge por canal 'msedge'")
+                    return p.chromium.launch(channel="msedge", headless=headless, slow_mo=slow_mo)
+                elif "firefox" in prog_id_lower:
+                    log_func("[INFO] Lanzando Firefox")
+                    return p.firefox.launch(headless=headless, slow_mo=slow_mo)
+        
+        # Si no se pudo determinar o no es de tipo conocido, buscar Brave como alta prioridad, luego Chrome, Edge, etc.
+        log_func("[INFO] No se pudo determinar el navegador predeterminado de forma precisa. Buscando Brave...")
+        b = launch_brave()
+        if b: return b
+        
+        log_func("[INFO] Brave no encontrado. Intentando canal 'chrome'...")
+        try:
+            return p.chromium.launch(channel="chrome", headless=headless, slow_mo=slow_mo)
+        except Exception:
+            pass
+            
+        log_func("[INFO] Chrome no encontrado. Intentando canal 'msedge'...")
+        try:
+            return p.chromium.launch(channel="msedge", headless=headless, slow_mo=slow_mo)
+        except Exception:
+            pass
+
+    elif browser_type == "brave":
+        b = launch_brave()
+        if b: return b
+        log_func("[WARNING] Brave Browser no fue encontrado en las rutas típicas. Intentando canal 'chrome'...")
+        try:
+            return p.chromium.launch(channel="chrome", headless=headless, slow_mo=slow_mo)
+        except Exception:
+            pass
+
+    elif browser_type == "chrome":
+        log_func("[INFO] Lanzando canal 'chrome'")
+        return p.chromium.launch(channel="chrome", headless=headless, slow_mo=slow_mo)
+        
+    elif browser_type == "msedge":
+        log_func("[INFO] Lanzando canal 'msedge'")
+        return p.chromium.launch(channel="msedge", headless=headless, slow_mo=slow_mo)
+        
+    elif browser_type == "chromium":
+        log_func("[INFO] Lanzando Chromium (predeterminado de Playwright)")
+        return p.chromium.launch(headless=headless, slow_mo=slow_mo)
+
+    # Fallback global si todo falla
+    log_func("[INFO] Lanzando Chromium por defecto (Playwright)")
+    return p.chromium.launch(headless=headless, slow_mo=slow_mo)
+
 def execute_autonomous_test(main_objective, reports_dir, log_callback=None, stop_event=None, pause_control=None):
     """
     Ejecuta un bucle ReAct donde el Agente GPT-4o decide autónomamente cómo lograr el objetivo
@@ -26,7 +148,7 @@ def execute_autonomous_test(main_objective, reports_dir, log_callback=None, stop
 
     with sync_playwright() as p:
         base_url = os.getenv("TARGET_URL", "http://localhost:3000")
-        browser = p.chromium.launch(headless=False, slow_mo=700)
+        browser = launch_configured_browser(p, log, headless=False, slow_mo=700)
         context = browser.new_context(viewport={"width": 1280, "height": 720}, base_url=base_url)
         page = context.new_page()
         

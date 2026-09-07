@@ -364,3 +364,26 @@ class KnowledgeManagementView(APIView):
                 {"error": "El fragmento especificado no existe."},
                 status=status.HTTP_404_NOT_FOUND
             )
+
+from .copilot import CopilotAgent
+
+class CopilotView(APIView):
+    """
+    Vista de API para generar contenido con el Copilot.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, *args, **kwargs):
+        context_type = request.data.get('context_type', '')
+        prompt = request.data.get('prompt', '')
+
+        if not context_type or not prompt:
+            return Response(
+                {"error": "Faltan parámetros 'context_type' o 'prompt'."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        agent = CopilotAgent(context_type, prompt)
+        result = agent.generate()
+
+        return Response(result, status=status.HTTP_200_OK)

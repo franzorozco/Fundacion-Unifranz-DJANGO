@@ -356,6 +356,7 @@ class VolunteerAvailability(models.Model):
 
 class VolunteerAssignment(models.Model):
     class AssignmentStatus(models.TextChoices):
+        INVITED = "invited", "Invitado"
         PENDING = "pending", "Pendiente"
         ACCEPTED = "accepted", "Aceptada"
         IN_PROGRESS = "in_progress", "En progreso"

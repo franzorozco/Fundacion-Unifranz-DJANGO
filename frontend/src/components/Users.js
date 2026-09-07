@@ -8,10 +8,12 @@ import {
   createUser,
   deleteUser,
   updateUser,
+  restoreUser
 } from "../services/authService";
 import LocationPicker from "./LocationPicker";
 
 import ConfirmModal from "./ConfirmModal/ConfirmModal";
+import UserReportPreviewModal from "./ReportPreviewModal/UserReportPreviewModal";
 
 import {
   Plus,
@@ -34,13 +36,15 @@ import {
   XCircle,
   CheckCircle,
   Clock,
-  ClipboardList
+  ClipboardList,
+  FileDown
 } from "lucide-react";
 
 function Users() {
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
   const [profileUser, setProfileUser] = useState(null);
 
@@ -457,14 +461,29 @@ function Users() {
 
   const handleDelete = (id) => {
     openConfirm({
-      title: "¿Eliminar usuario?",
-      message: "Esta acción eliminará al usuario de forma permanente. Esta operación no se puede deshacer.",
-      confirmText: "Sí, eliminar usuario",
+      title: "¿Desactivar usuario?",
+      message: "Esta acción dará de baja al usuario (Baja Lógica). El usuario no podrá iniciar sesión pero sus datos históricos se conservarán.",
+      confirmText: "Sí, dar de baja",
       variant: "danger",
       icon: "trash",
       onConfirm: async () => {
         closeConfirm();
         await deleteUser(id, token);
+        loadUsers();
+      },
+    });
+  };
+
+  const handleRestore = (id) => {
+    openConfirm({
+      title: "¿Restaurar usuario?",
+      message: "Esta acción volverá a activar al usuario para que pueda acceder nuevamente al sistema.",
+      confirmText: "Sí, restaurar",
+      variant: "success",
+      icon: "check",
+      onConfirm: async () => {
+        closeConfirm();
+        await restoreUser(id, token);
         loadUsers();
       },
     });
@@ -528,10 +547,16 @@ function Users() {
             <p className="subtitle">Gestiona las cuentas de los usuarios, roles y perfiles</p>
           </div>
 
-          <button className="primary-btn" onClick={openCreate}>
-            <Plus size={16} />
-            Nuevo usuario
-          </button>
+          <div style={{display: "flex", gap: "10px"}}>
+            <button className="secondary-btn" style={{display: "flex", alignItems: "center", gap: "8px", background: "#f8fafc", color: "#3b82f6", border: "1px solid #3b82f6", padding: "10px 16px", borderRadius: "10px", fontWeight: "600", cursor: "pointer"}} onClick={() => setReportModalOpen(true)}>
+              <FileDown size={16} />
+              Generar Reporte
+            </button>
+            <button className="primary-btn" onClick={openCreate}>
+              <Plus size={16} />
+              Nuevo usuario
+            </button>
+          </div>
         </div>
 
         {/* METRICS */}
@@ -691,10 +716,17 @@ function Users() {
                             Editar
                           </button>         
 
-                          <button className="small-btn delete-small" onClick={() => handleDelete(u.id)}>
-                            <Trash2 size={14} />
-                            Eliminar
-                          </button>
+                          {u.is_active ? (
+                            <button className="small-btn delete-small" onClick={() => handleDelete(u.id)}>
+                              <Trash2 size={14} />
+                              Dar de baja
+                            </button>
+                          ) : (
+                            <button className="small-btn" style={{color: 'var(--success)', borderColor: 'var(--success)'}} onClick={() => handleRestore(u.id)}>
+                              <CheckCircle size={14} />
+                              Restaurar
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1120,6 +1152,13 @@ function Users() {
         onConfirm={confirmState.onConfirm}
         onCancel={closeConfirm}
       />
+
+      {reportModalOpen && (
+        <UserReportPreviewModal 
+          onClose={() => setReportModalOpen(false)}
+          data={{ users, roles }}
+        />
+      )}
     </div>
   );
 }

@@ -1,11 +1,13 @@
 import React, { useState } from "react";
 import {
   X, Truck, User, Phone, MessageCircle, Star,
-  CheckCircle, MapPin, Loader2, Sparkles, AlertCircle
+  CheckCircle, MapPin, Loader2, Sparkles, AlertCircle, Send
 } from "lucide-react";
 import { GoogleMap, LoadScript, Marker } from "@react-google-maps/api";
 import { getPickupAssignments } from "../../services/TaskService";
+import { API_URL } from "../../services/api";
 import "./PickupAssignModal.css";
+import ConfirmModal from "../ConfirmModal/ConfirmModal";
 
 const GOOGLE_MAPS_API_KEY = "AIzaSyD2GCanK5Gxm26zDyPrKc7MNy7WhAJZK7M";
 
@@ -13,6 +15,27 @@ function PickupAssignModal({ donation, isOpen, onClose }) {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
+  const [successModal, setSuccessModal] = useState({ isOpen: false, title: "", message: "", variant: "success", icon: "check" });
+
+
+  const inviteVolunteer = async (volunteerId) => {
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`${API_URL}/api/tasks/invite-pickup/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ donation_id: donation.id, volunteer_id: volunteerId })
+      });
+      const data = await res.json();
+      if(res.ok) {
+        setSuccessModal({ isOpen: true, title: "¡Solicitud Enviada!", message: "La invitación ha sido enviada exitosamente al voluntario.", variant: "success", icon: "check" });
+      } else {
+        setSuccessModal({ isOpen: true, title: "Error", message: data.error || "Error al enviar la invitación.", variant: "danger", icon: "warning" });
+      }
+    } catch(e) {
+      setSuccessModal({ isOpen: true, title: "Error de conexión", message: "Error al enviar la invitación. Revisa tu conexión.", variant: "danger", icon: "warning" });
+    }
+  };
 
   const runAgent = async () => {
     setLoading(true);
@@ -150,6 +173,14 @@ function PickupAssignModal({ donation, isOpen, onClose }) {
                         </>
                       )}
                       <span className="pam-email">{c.email}</span>
+
+                      <button 
+                        onClick={() => inviteVolunteer(c.id)} 
+                        style={{ padding: "6px 12px", background: "#fef3c7", color: "#92400e", border: "1px solid #fde68a", borderRadius: "6px", display: "flex", alignItems: "center", gap: "6px", cursor: "pointer", fontWeight: "bold", marginLeft: "auto" }}
+                      >
+                        <Send size={14} /> Solicitar Apoyo
+                      </button>
+
                     </div>
                   </div>
                 </div>
@@ -158,6 +189,17 @@ function PickupAssignModal({ donation, isOpen, onClose }) {
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        isOpen={successModal.isOpen}
+        title={successModal.title}
+        message={successModal.message}
+        variant={successModal.variant}
+        icon={successModal.icon}
+        confirmText="Entendido"
+        showCancel={false}
+        onConfirm={() => setSuccessModal({ ...successModal, isOpen: false })}
+      />
     </div>
   );
 }

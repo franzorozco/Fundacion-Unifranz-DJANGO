@@ -12,6 +12,8 @@ import {
   createDonation,
 } from "../../services/donationService";
 import ConfirmModal from "../../components/ConfirmModal/ConfirmModal";
+import CopilotModal from "../../components/agents/CopilotModal";
+import toast from "react-hot-toast";
 
 import {
   MapPin,
@@ -43,6 +45,14 @@ function DonateCampaign() {
   const navigate = useNavigate();
   const [isDragging, setIsDragging] = useState(false);
   const [confirmState, setConfirmState] = useState({ open: false, onConfirm: null, title: "", message: "", confirmText: "", variant: "danger", showCancel: false });
+  const [isCopilotOpen, setIsCopilotOpen] = useState(false);
+
+  const handleCopilotGenerate = (data) => {
+    if (data.items && Array.isArray(data.items)) {
+      setItems(data.items);
+      toast.success("¡Ítems extraídos correctamente!");
+    }
+  };
   
   const openConfirm = ({ title, message, confirmText, variant, showCancel, onConfirm }) => {
     setConfirmState({ open: true, title, message, confirmText, variant, showCancel, onConfirm });
@@ -395,9 +405,18 @@ function DonateCampaign() {
                 Limpiar imágenes
               </button>
 
-              <h3>
-                <Package size={16} /> Artículos a donar
-              </h3>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+                <h3 style={{ margin: 0 }}>
+                  <Package size={16} /> Artículos a donar
+                </h3>
+                <button 
+                  type="button" 
+                  onClick={() => setIsCopilotOpen(true)}
+                  style={{ background: "linear-gradient(135deg, #4f46e5 0%, #8b5cf6 100%)", color: "white", border: "none", borderRadius: "8px", padding: "6px 12px", display: "flex", alignItems: "center", gap: "6px", cursor: "pointer", fontWeight: "600", fontSize: "0.85rem" }}
+                >
+                  <Sparkles size={14} /> Auto-completar
+                </button>
+              </div>
 
               {items.map((item, index) => (
                 <div key={index} className="donate-item">
@@ -499,6 +518,12 @@ function DonateCampaign() {
         showCancel={confirmState.showCancel}
         onConfirm={confirmState.onConfirm}
         onCancel={closeConfirm}
+      />
+      <CopilotModal 
+        isOpen={isCopilotOpen} 
+        onClose={() => setIsCopilotOpen(false)} 
+        contextType="donation_extraction" 
+        onGenerate={handleCopilotGenerate} 
       />
     </div>
   );

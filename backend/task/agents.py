@@ -343,3 +343,149 @@ class PickupAssignmentAgent:
         c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
         return self.EARTH_RADIUS_KM * c
+
+
+# =============================================================
+# AGENTE DE MATCHMAKING (SUGERENCIA DE VOLUNTARIOS)
+# =============================================================
+
+class VolunteerMatchmakerAgent:
+    """
+    Agente genérico para evaluar voluntarios contra una Actividad o Tarea.
+    Evalúa:
+        - Ubicación (ciudad)         -> 30 pts
+        - Habilidades (skills)       -> 50 pts
+        - Nivel de experiencia       -> 20 pts
+    """
+    def __init__(self, target, volunteers, is_campaign_activity=False):
+        self.target = target # Task o CampaignActivity
+        self.volunteers = volunteers
+        self.is_campaign_activity = is_campaign_activity
+
+    def suggest(self):
+        results = []
+        for v in self.volunteers:
+            score, reasoning_list = self._score_volunteer(v)
+            results.append({
+                "volunteer": v,
+                "score": score,
+                "reasoning": reasoning_list,
+                "is_recommended": score >= 60,
+            })
+
+        results.sort(key=lambda r: r["score"], reverse=True)
+
+        top_3 = results[:3]
+        for item in top_3:
+            llm_text = self._generate_llm_reasoning(item["volunteer"], item["reasoning"])
+            if llm_text:
+                item["reasoning"] = [llm_text]
+
+        return results
+
+    def _score_volunteer(self, volunteer):
+        score = 0
+        reasoning = []
+
+        loc_pts, loc_msg = self._location_score(volunteer)
+        skill_pts, skill_msg = self._skills_score(volunteer)
+        exp_pts, exp_msg = self._experience_score(volunteer)
+
+        score = loc_pts + skill_pts + exp_pts
+        score = min(int(score), 100)
+        reasoning = [loc_msg, skill_msg, exp_msg]
+
+        return score, reasoning
+
+    def _location_score(self, volunteer):
+        target_city = None
+        if self.is_campaign_activity:
+            try:
+                target_city = self.target.location.city
+            except:
+                if self.target.campaign and self.target.campaign.city:
+                    target_city = self.target.campaign.city
+        else:
+            target_city = self.target.city
+
+        if not target_city:
+            return 30, "La actividad no requiere una ciudad específica."
+
+        profile = getattr(volunteer, 'profile', None)
+        vol_city = profile.ciudad if profile and profile.ciudad else ""
+
+        if vol_city.lower().strip() == target_city.lower().strip():
+            return 30, f"✅ Reside en la misma ciudad ({target_city})."
+        elif vol_city:
+            return 10, f"⚠️ Reside en otra ciudad ({vol_city} vs {target_city})."
+        else:
+            return 5, "ℹ️ No tiene ciudad registrada."
+
+    def _skills_score(self, volunteer):
+        target_skills = []
+        if self.is_campaign_activity:
+            target_skills = [req.skill for req in self.target.skill_requirements.all()]
+        else:
+            target_skills = list(self.target.required_skills.all())
+
+        if not target_skills:
+            return 50, "✅ La actividad no requiere habilidades específicas."
+
+        vol_skills = [us.skill for us in volunteer.skills.all()]
+        if not vol_skills:
+            return 0, "⚠️ El voluntario no tiene habilidades registradas."
+
+        matched = [s for s in target_skills if s in vol_skills]
+        ratio = len(matched) / len(target_skills)
+        pts = int(50 * ratio)
+
+        if ratio == 1.0:
+            msg = f"✅ Cumple todas las habilidades requeridas ({len(matched)}/{len(target_skills)})."
+        elif ratio > 0:
+            msg = f"⚠️ Cumple {len(matched)} de {len(target_skills)} habilidades requeridas."
+        else:
+            msg = f"❌ No cumple las habilidades solicitadas."
+
+        return pts, msg
+
+    def _experience_score(self, volunteer):
+        profile = getattr(volunteer, 'profile', None)
+        level = profile.experience_level if profile and profile.experience_level else 1
+        
+        pts = int((level / 5.0) * 20)
+        
+        if level >= 4:
+            msg = f"✅ Nivel de experiencia alto (nivel {level}/5)."
+        elif level == 3:
+            msg = f"ℹ️ Nivel de experiencia moderado (nivel {level}/5)."
+        else:
+            msg = f"ℹ️ Voluntario inicial (nivel {level}/5)."
+            
+        return pts, msg
+
+    def _generate_llm_reasoning(self, volunteer, reasoning_list):
+        import json
+        import urllib.request
+        
+        system_prompt = (
+            "Eres el Agente Matchmaker de Fundación Solidaria. Explica en 1 o 2 oraciones cortas por qué este voluntario "
+            "es un buen candidato para la tarea, basándote en los datos dados. Sé directo y profesional."
+        )
+        
+        prompt = (
+            f"Voluntario: {volunteer.username}. "
+            f"Hechos: {'; '.join(reasoning_list)}. "
+            "Explicación:"
+        )
+
+        try:
+            req = urllib.request.Request(
+                'http://127.0.0.1:11434/api/generate',
+                data=json.dumps({'model': 'llama3', 'system': system_prompt, 'prompt': prompt, 'stream': False}).encode('utf-8'),
+                headers={'Content-Type': 'application/json'}
+            )
+            with urllib.request.urlopen(req, timeout=10) as response:
+                result = json.loads(response.read().decode('utf-8'))
+                return result.get("response", "").strip()
+        except Exception:
+            return None

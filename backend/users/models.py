@@ -151,6 +151,7 @@ def create_default_roles_and_superuser(sender, **kwargs):
         {"codename": "apply_tasks", "name": "Postularse a tareas"},
         {"codename": "manage_collaborators", "name": "Administrar colaboradores"},
         {"codename": "publish_announcements", "name": "Publicar comunicados de campaña"},
+        {"codename": "use_ai_agent", "name": "Utilizar el Asistente IA"},
     ]
 
     perm_objs = {}
@@ -177,7 +178,8 @@ def create_default_roles_and_superuser(sender, **kwargs):
         perm_objs["manage_tasks"],
         perm_objs["manage_activities"],
         perm_objs["manage_collaborators"],
-        perm_objs["publish_announcements"]
+        perm_objs["publish_announcements"],
+        perm_objs["use_ai_agent"]
     ]
     coord_role.permissions.set(coord_permissions)
 

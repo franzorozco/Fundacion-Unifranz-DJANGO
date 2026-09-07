@@ -1,78 +1,248 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import "./Dashboard.css";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import Tilt from "react-parallax-tilt";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { Float, Stars, Html, OrbitControls } from "@react-three/drei";
+import * as THREE from 'three';
+import ReportPreviewModal from "./ReportPreviewModal/ReportPreviewModal";
 
-import {
-  Chart as ChartJS,
-  ArcElement,
-  Tooltip,
-  Legend,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-} from "chart.js";
-
-import { Pie, Bar } from "react-chartjs-2";
 import {
   DollarSign,
   Award,
   Users,
   Activity,
   FileDown,
-  PlusCircle,
-  TrendingUp,
-  Heart
+  ClipboardList,
+  AlertCircle
 } from "lucide-react";
 
 import { getCampaigns } from "../services/campaignService";
 import { getDonations } from "../services/donationService";
 import { getVolunteerApplications } from "../services/volunteerService";
 import { getUsers } from "../services/authService";
+import { getTasks } from "../services/TaskService";
+import helpRequestService from "../services/helpRequestService";
 
-ChartJS.register(
-  ArcElement,
-  Tooltip,
-  Legend,
-  CategoryScale,
-  LinearScale,
-  BarElement
-);
+// --- FONDO 3D ELEGANTE ---
+const FloatingBackground = () => {
+  const meshRef1 = useRef();
+  const meshRef2 = useRef();
+  
+  useFrame((state, delta) => {
+    meshRef1.current.rotation.x += delta * 0.1;
+    meshRef1.current.rotation.y += delta * 0.15;
+    meshRef2.current.rotation.x -= delta * 0.05;
+    meshRef2.current.rotation.y += delta * 0.1;
+  });
+
+  return (
+    <>
+      <ambientLight intensity={0.8} />
+      <directionalLight position={[10, 10, 5]} intensity={1.5} color="#ffffff" />
+      
+      {/* Geometrías empujadas muy al fondo (Z=-20) y con colores pastel muy sutiles */}
+      <Float speed={1.5} rotationIntensity={1} floatIntensity={2} position={[-8, 4, -20]}>
+        <mesh ref={meshRef1}>
+          <torusKnotGeometry args={[3, 0.5, 128, 32]} />
+          <meshStandardMaterial color="#bbf7d0" wireframe opacity={0.15} transparent />
+        </mesh>
+      </Float>
+
+      <Float speed={1} rotationIntensity={1.5} floatIntensity={2} position={[8, -4, -25]}>
+        <mesh ref={meshRef2}>
+          <icosahedronGeometry args={[4, 1]} />
+          <meshStandardMaterial color="#fbcfe8" wireframe opacity={0.15} transparent />
+        </mesh>
+      </Float>
+      
+      {/* Estrellas muy tenues y al fondo */}
+      <Stars radius={150} depth={50} count={3000} factor={4} saturation={0} fade speed={0.5} opacity={0.1} />
+    </>
+  );
+};
+
+// --- GRÁFICO PASTEL 3D NATIVO ---
+const PieSlice = ({ startAngle, length, color, label, value, index }) => {
+  const [hovered, setHovered] = useState(false);
+  const radius = 2.5;
+  const height = hovered ? 0.8 : 0.4;
+  
+  // Calcular posición del centro de la tajada para sacar la etiqueta
+  const midAngle = startAngle + length / 2;
+  const labelX = Math.cos(midAngle) * (radius + 1.2);
+  const labelZ = Math.sin(midAngle) * (radius + 1.2);
+
+  // Animar extrusión en hover
+  const groupRef = useRef();
+  useFrame(() => {
+    const targetY = hovered ? 0.3 : 0;
+    groupRef.current.position.y += (targetY - groupRef.current.position.y) * 0.1;
+  });
+
+  return (
+    <group ref={groupRef}>
+      <mesh 
+        onPointerOver={() => setHovered(true)} 
+        onPointerOut={() => setHovered(false)}
+        rotation={[Math.PI / 2, 0, 0]}
+        castShadow
+        receiveShadow
+      >
+        <cylinderGeometry args={[radius, radius, height, 32, 1, false, startAngle, length]} />
+        <meshStandardMaterial color={hovered ? new THREE.Color(color).lerp(new THREE.Color("white"), 0.2) : color} roughness={0.3} metalness={0.1} />
+      </mesh>
+      
+      {/* Etiqueta HTML flotante */}
+      {length > 0 && (
+        <Html position={[labelX, 0.5, labelZ]} center zIndexRange={[100, 0]}>
+          <div className="chart-label" style={{ transform: hovered ? 'scale(1.1)' : 'scale(1)' }}>
+            {label}: {value}
+          </div>
+        </Html>
+      )}
+    </group>
+  );
+};
+
+const ThreeDPieChart = ({ data }) => {
+  const total = data.reduce((a, b) => a + b.value, 0);
+  let currentAngle = 0;
+
+  return (
+    <Canvas camera={{ position: [0, 5, 6], fov: 45 }} shadows>
+      <ambientLight intensity={0.6} />
+      <directionalLight position={[5, 10, 5]} intensity={1.5} castShadow />
+      <OrbitControls enableZoom={false} minPolarAngle={Math.PI/4} maxPolarAngle={Math.PI/2.5} />
+      
+      <group position={[0, -0.5, 0]}>
+        {total === 0 ? (
+          <Html center><div className="chart-label">Sin donaciones</div></Html>
+        ) : (
+          data.map((item, i) => {
+            const length = (item.value / total) * Math.PI * 2;
+            const slice = <PieSlice key={i} index={i} startAngle={currentAngle} length={length} color={item.color} label={item.label} value={item.value} />;
+            currentAngle += length;
+            return slice;
+          })
+        )}
+      </group>
+    </Canvas>
+  );
+};
+
+// --- GRÁFICO DE BARRAS 3D NATIVO ---
+const BarColumn = ({ value, maxValue, index, totalBars, label }) => {
+  const [hovered, setHovered] = useState(false);
+  
+  // Normalizar altura
+  const maxHeight = 4;
+  const height = maxValue > 0 ? (value / maxValue) * maxHeight : 0.1;
+  
+  // Posicionar barras en línea
+  const spacing = 1.2;
+  const startX = -((totalBars - 1) * spacing) / 2;
+  const x = startX + index * spacing;
+
+  return (
+    <group position={[x, 0, 0]}>
+      <mesh 
+        position={[0, height / 2, 0]} 
+        onPointerOver={() => setHovered(true)} 
+        onPointerOut={() => setHovered(false)}
+        castShadow
+        receiveShadow
+      >
+        <boxGeometry args={[0.8, height, 0.8]} />
+        <meshStandardMaterial color={hovered ? "#0ea5e9" : "#14b8a6"} roughness={0.2} metalness={0.2} />
+      </mesh>
+
+      {/* Etiqueta del valor arriba de la barra */}
+      {hovered && (
+        <Html position={[0, height + 0.5, 0]} center zIndexRange={[100, 0]}>
+          <div className="chart-label" style={{background: "#0ea5e9", color: "white"}}>Bs {value.toFixed(0)}</div>
+        </Html>
+      )}
+
+      {/* Etiqueta inferior */}
+      <Html position={[0, -0.5, 0]} center zIndexRange={[100, 0]}>
+        <div className="chart-label-bar">{label}</div>
+      </Html>
+    </group>
+  );
+};
+
+const ThreeDBarChart = ({ campaigns }) => {
+  const maxVal = Math.max(...campaigns.map(c => parseFloat(c.collected_amount || 0)), 1);
+
+  return (
+    <Canvas camera={{ position: [0, 3, 8], fov: 45 }} shadows>
+      <ambientLight intensity={0.6} />
+      <directionalLight position={[5, 10, 5]} intensity={1.5} castShadow />
+      <OrbitControls enableZoom={false} enablePan={false} minPolarAngle={Math.PI/3} maxPolarAngle={Math.PI/2.2} />
+      
+      <group position={[0, -1.5, 0]}>
+        {/* Plataforma base */}
+        <mesh position={[0, -0.1, 0]} receiveShadow>
+          <boxGeometry args={[campaigns.length * 1.5 + 1, 0.2, 2]} />
+          <meshStandardMaterial color="#f1f5f9" />
+        </mesh>
+
+        {campaigns.length === 0 ? (
+          <Html center><div className="chart-label">Sin campañas</div></Html>
+        ) : (
+          campaigns.map((c, i) => (
+            <BarColumn 
+              key={c.id} 
+              index={i} 
+              totalBars={campaigns.length} 
+              value={parseFloat(c.collected_amount || 0)} 
+              maxValue={maxVal} 
+              label={c.title.length > 10 ? c.title.substring(0, 8) + ".." : c.title} 
+            />
+          ))
+        )}
+      </group>
+    </Canvas>
+  );
+};
+
 
 function Dashboard() {
   const [campaigns, setCampaigns] = useState([]);
   const [donaciones, setDonaciones] = useState([]);
   const [volunteers, setVolunteers] = useState([]);
   const [users, setUsers] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [aidRequests, setAidRequests] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
   const navigate = useNavigate();
 
-  // =====================================================
-  // CARGAR DATOS REALES
-  // =====================================================
   const loadDashboardData = async () => {
     const token = localStorage.getItem("token");
     setLoading(true);
 
     try {
-      const [campaignsRes, donationsRes, volunteersRes, usersRes] = await Promise.all([
+      const [campaignsRes, donationsRes, volunteersRes, usersRes, tasksRes, requestsRes] = await Promise.all([
         getCampaigns().catch(e => { console.error(e); return { data: [] }; }),
         getDonations().catch(e => { console.error(e); return { data: [] }; }),
         getVolunteerApplications().catch(e => { console.error(e); return { data: [] }; }),
-        getUsers(token).catch(e => { console.error(e); return { data: [] }; })
+        getUsers(token).catch(e => { console.error(e); return { data: [] }; }),
+        getTasks().catch(e => { console.error(e); return []; }),
+        helpRequestService.getAllRequests().catch(e => { console.error(e); return []; })
       ]);
 
-      const camps = Array.isArray(campaignsRes.data) ? campaignsRes.data : campaignsRes.data.results || [];
-      const dons = Array.isArray(donationsRes.data) ? donationsRes.data : donationsRes.data.results || [];
-      const vols = Array.isArray(volunteersRes.data) ? volunteersRes.data : volunteersRes.data.results || [];
-      const usrs = Array.isArray(usersRes.data) ? usersRes.data : (usersRes.results || usersRes || []);
+      setCampaigns(Array.isArray(campaignsRes.data) ? campaignsRes.data : campaignsRes.data.results || []);
+      setDonaciones(Array.isArray(donationsRes.data) ? donationsRes.data : donationsRes.data.results || []);
+      setVolunteers(Array.isArray(volunteersRes.data) ? volunteersRes.data : volunteersRes.data.results || []);
+      setUsers(Array.isArray(usersRes.data) ? usersRes.data : (usersRes.results || usersRes || []));
+      setTasks(Array.isArray(tasksRes) ? tasksRes : (tasksRes.results || []));
+      setAidRequests(Array.isArray(requestsRes) ? requestsRes : (requestsRes.results || []));
 
-      setCampaigns(camps);
-      setDonaciones(dons);
-      setVolunteers(vols);
-      setUsers(usrs);
     } catch (error) {
       console.error("Error cargando datos del dashboard", error);
     } finally {
@@ -89,300 +259,188 @@ function Dashboard() {
     loadDashboardData();
   }, [navigate]);
 
-  // =====================================================
-  // CALCULO DE METRICAS
-  // =====================================================
-  // Monto total aprobado
-  const totalRecaudadoBs = donaciones
-    .filter((d) => d.status === "approved")
-    .reduce((sum, d) => sum + parseFloat(d.amount || 0), 0);
-
+  // ================= METRICAS =================
+  const totalRecaudadoBs = donaciones.filter((d) => d.status === "approved").reduce((sum, d) => sum + parseFloat(d.amount || 0), 0);
   const campañasActivas = campaigns.filter((c) => c.status === "active").length;
-  const voluntariosAprobados = volunteers.filter((v) => v.status === "approved").length;
-  const donacionesPendientes = donaciones.filter((d) => d.status === "pending").length;
+  
+  const activeUsers = users.filter(u => u.is_active);
+  const activeVolunteers = activeUsers.filter(u => u.role?.name === "Voluntario").length;
 
-  // Gráfico de pastel (Estado de Donaciones)
-  const approvedDons = donaciones.filter(d => d.status === "approved").length;
-  const pendingDons = donaciones.filter(d => d.status === "pending").length;
-  const rejectedDons = donaciones.filter(d => d.status === "rejected").length;
+  const pendingTasks = tasks.filter(t => t.status === "pending" || t.status === "in_progress").length;
+  const pendingRequests = aidRequests.filter(r => r.status === "pending").length;
 
-  const pieData = {
-    labels: ["Aprobadas", "Pendientes", "Rechazadas"],
-    datasets: [
-      {
-        data: [approvedDons, pendingDons, rejectedDons],
-        backgroundColor: ["#10b981", "#f59e0b", "#ef4444"],
-        borderWidth: 1,
-      },
-    ],
-  };
+  // Datos para gráficos 3D
+  const pieDonationData = [
+    { label: "Aprobadas", value: donaciones.filter(d => d.status === "approved").length, color: "#10b981" },
+    { label: "Pendientes", value: donaciones.filter(d => d.status === "pending").length, color: "#f59e0b" },
+    { label: "Rechazadas", value: donaciones.filter(d => d.status === "rejected").length, color: "#ef4444" }
+  ].filter(d => d.value > 0);
 
-  // Gráfico de barras (Recaudación de campañas)
-  const limitCampaigns = campaigns.slice(0, 6);
-  const barData = {
-    labels: limitCampaigns.map(c => c.title.length > 15 ? c.title.substring(0, 15) + "..." : c.title),
-    datasets: [
-      {
-        label: "Recaudado (Bs)",
-        data: limitCampaigns.map(c => parseFloat(c.collected_amount || 0)),
-        backgroundColor: "#14b8a6",
-      },
-      {
-        label: "Meta (Bs)",
-        data: limitCampaigns.map(c => parseFloat(c.goal_amount || 0)),
-        backgroundColor: "#cbd5e1",
-      }
-    ],
-  };
+  const topCampaigns = campaigns.slice(0, 6);
 
-  // =====================================================
-  // EXPORTAR REPORTE A PDF
-  // =====================================================
-  const exportPDF = () => {
-    const doc = new jsPDF();
-    const currentDate = new Date().toLocaleDateString("es-ES", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit"
-    });
-
-    // Cabecera branding
-    doc.setFillColor(20, 184, 166); // Teal
-    doc.rect(0, 0, 210, 40, "F");
-
-    doc.setTextColor(255, 255, 255);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(22);
-    doc.text("FUNDACIÓN UNIFRANZ", 14, 25);
-    
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
-    doc.text("Reporte Ejecutivo de Gestión y Métricas", 14, 32);
-    doc.text(`Fecha: ${currentDate}`, 150, 32);
-
-    // Sección 1: KPIs
-    doc.setTextColor(15, 23, 42);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(14);
-    doc.text("1. Resumen Ejecutivo (Métricas Clave)", 14, 55);
-
-    autoTable(doc, {
-      startY: 60,
-      head: [["Métrica del Sistema", "Valor Actual"]],
-      body: [
-        ["Monto Total Recaudado", `${totalRecaudadoBs.toFixed(2)} Bs`],
-        ["Campañas Activas de Ayuda", `${campañasActivas} de ${campaigns.length}`],
-        ["Voluntarios Oficiales Aprobados", `${voluntariosAprobados} voluntarios`],
-        ["Solicitudes de Donación Pendientes", `${donacionesPendientes} pendientes`],
-        ["Usuarios Totales Registrados", `${users.length} usuarios`],
-      ],
-      theme: "striped",
-      headStyles: { fillColor: [20, 184, 166] },
-      styles: { fontSize: 10 }
-    });
-
-    // Sección 2: Campañas
-    const nextY = doc.lastAutoTable.finalY + 15;
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(14);
-    doc.text("2. Desglose de Campañas Sociales", 14, nextY);
-
-    const campaignsBody = campaigns.map((c) => [
-      c.id,
-      c.title,
-      c.status === "active" ? "Activo" : "Inactivo",
-      `${parseFloat(c.goal_amount || 0).toFixed(2)} Bs`,
-      `${parseFloat(c.collected_amount || 0).toFixed(2)} Bs`,
-      `${((parseFloat(c.collected_amount || 0) / parseFloat(c.goal_amount || 1)) * 100).toFixed(1)}%`
-    ]);
-
-    autoTable(doc, {
-      startY: nextY + 5,
-      head: [["ID", "Título de Campaña", "Estado", "Meta Bs", "Recaudado Bs", "Progreso"]],
-      body: campaignsBody,
-      theme: "grid",
-      headStyles: { fillColor: [59, 130, 246] },
-      styles: { fontSize: 9 }
-    });
-
-    // Sección 3: Historial
-    const nextY2 = doc.lastAutoTable.finalY + 15;
-    let startY3 = nextY2;
-    if (startY3 > 230) {
-      doc.addPage();
-      startY3 = 20;
-    }
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(14);
-    doc.text("3. Historial Reciente de Donaciones Recibidas", 14, startY3);
-
-    const recentDons = donaciones.slice(0, 10).map((d) => [
-      d.id,
-      d.donor?.email || d.donor?.username || "Anónimo",
-      d.destination_type === "campaign" ? `Campaña: ${d.campaign?.title || "N/A"}` : "General",
-      `${parseFloat(d.amount || 0).toFixed(2)} Bs`,
-      d.status === "approved" ? "Aprobado" : d.status === "pending" ? "Pendiente" : "Rechazado"
-    ]);
-
-    autoTable(doc, {
-      startY: startY3 + 5,
-      head: [["ID", "Donante", "Destino", "Monto", "Estado"]],
-      body: recentDons,
-      theme: "striped",
-      headStyles: { fillColor: [236, 72, 153] },
-      styles: { fontSize: 9 }
-    });
-
-    // Pie de página
-    const totalPages = doc.internal.getNumberOfPages();
-    for (let i = 1; i <= totalPages; i++) {
-      doc.setPage(i);
-      doc.setFontSize(8);
-      doc.setTextColor(150);
-      doc.text(
-        "Fundación Unifranz - Todos los derechos reservados. Reporte de uso interno de la administración.",
-        14,
-        285
-      );
-      doc.text(`Página ${i} de ${totalPages}`, 180, 285);
-    }
-
-    doc.save(`Reporte_Ejecutivo_Unifranz_${new Date().toISOString().slice(0,10)}.pdf`);
+  const reportData = {
+    totalRecaudadoBs,
+    campañasActivas,
+    activeVolunteers,
+    pendingTasks,
+    pendingRequests,
+    campaigns,
+    donaciones,
+    tasks,
+    aidRequests
   };
 
   return (
     <div className="layout">
+      {/* 3D Canvas Background Lejano y Sutil */}
+      <div className="three-canvas-container">
+        <Canvas camera={{ position: [0, 0, 10], fov: 50 }}>
+          <FloatingBackground />
+        </Canvas>
+      </div>
+
       <Sidebar />
 
       <div className="content">
-        {/* HEADER */}
         <header className="dashboard-header">
           <div>
-            <h1>Panel Principal</h1>
-            <p className="subtitle">
-              Métricas reales y resumen general del sistema
-            </p>
+            <h1>Panel Principal 3D</h1>
+            <p className="subtitle">Métricas interactivas, logística y operaciones.</p>
           </div>
-
           <div className="header-actions">
-            <button className="primary-btn" onClick={exportPDF}>
-              <FileDown size={16} />
-              Exportar Reporte PDF
+            <button className="primary-btn" onClick={() => setReportModalOpen(true)}>
+              <FileDown size={18} />
+              Generar Reporte
             </button>
           </div>
         </header>
 
         {loading ? (
-          <div className="loading">Cargando métricas y análisis...</div>
+          <div className="loading">Construyendo entorno 3D...</div>
         ) : (
           <>
-            {/* STATS */}
+            {/* STATS 3D */}
             <section className="stats">
-              <div className="stat-card">
-                <div className="stat-icon-wrapper" style={{ background: "rgba(20, 184, 166, 0.1)", color: "#14b8a6", display: "inline-flex", padding: "10px", borderRadius: "12px", width: "fit-content", marginBottom: "12px" }}>
-                  <DollarSign size={20} />
+              <Tilt tiltMaxAngleX={10} tiltMaxAngleY={10} perspective={1000} scale={1.02} transitionSpeed={2000}>
+                <div className="stat-card-inner">
+                  <div className="stat-icon-wrapper"><DollarSign size={24} /></div>
+                  <h3>Recaudación Total</h3>
+                  <p>{totalRecaudadoBs.toFixed(2)} <span style={{fontSize: "1rem"}}>Bs</span></p>
                 </div>
-                <h3>Recaudación Total</h3>
-                <p>{totalRecaudadoBs.toFixed(2)} Bs</p>
-              </div>
+              </Tilt>
 
-              <div className="stat-card">
-                <div className="stat-icon-wrapper" style={{ background: "rgba(59, 130, 246, 0.1)", color: "#3b82f6", display: "inline-flex", padding: "10px", borderRadius: "12px", width: "fit-content", marginBottom: "12px" }}>
-                  <Activity size={20} />
+              <Tilt tiltMaxAngleX={10} tiltMaxAngleY={10} perspective={1000} scale={1.02} transitionSpeed={2000}>
+                <div className="stat-card-inner">
+                  <div className="stat-icon-wrapper" style={{color:"#3b82f6", background:"rgba(59,130,246,0.1)"}}>
+                    <Activity size={24} />
+                  </div>
+                  <h3>Campañas Activas</h3>
+                  <p>{campañasActivas}</p>
                 </div>
-                <h3>Campañas Activas</h3>
-                <p>{campañasActivas}</p>
-              </div>
+              </Tilt>
 
-              <div className="stat-card">
-                <div className="stat-icon-wrapper" style={{ background: "rgba(236, 72, 153, 0.1)", color: "#ec4899", display: "inline-flex", padding: "10px", borderRadius: "12px", width: "fit-content", marginBottom: "12px" }}>
-                  <Award size={20} />
+              <Tilt tiltMaxAngleX={10} tiltMaxAngleY={10} perspective={1000} scale={1.02} transitionSpeed={2000}>
+                <div className="stat-card-inner">
+                  <div className="stat-icon-wrapper" style={{color:"#f59e0b", background:"rgba(245,158,11,0.1)"}}>
+                    <ClipboardList size={24} />
+                  </div>
+                  <h3>Tareas Operativas</h3>
+                  <p>{pendingTasks}</p>
                 </div>
-                <h3>Voluntarios Aprobados</h3>
-                <p>{voluntariosAprobados}</p>
-              </div>
+              </Tilt>
 
-              <div className="stat-card">
-                <div className="stat-icon-wrapper" style={{ background: "rgba(168, 85, 247, 0.1)", color: "#a855f7", display: "inline-flex", padding: "10px", borderRadius: "12px", width: "fit-content", marginBottom: "12px" }}>
-                  <Users size={20} />
+              <Tilt tiltMaxAngleX={10} tiltMaxAngleY={10} perspective={1000} scale={1.02} transitionSpeed={2000}>
+                <div className="stat-card-inner">
+                  <div className="stat-icon-wrapper" style={{color:"#ef4444", background:"rgba(239,68,68,0.1)"}}>
+                    <AlertCircle size={24} />
+                  </div>
+                  <h3>Solicitudes de Ayuda</h3>
+                  <p>{pendingRequests}</p>
                 </div>
-                <h3>Usuarios Registrados</h3>
-                <p>{users.length}</p>
-              </div>
+              </Tilt>
+
+              <Tilt tiltMaxAngleX={10} tiltMaxAngleY={10} perspective={1000} scale={1.02} transitionSpeed={2000}>
+                <div className="stat-card-inner">
+                  <div className="stat-icon-wrapper" style={{color:"#a855f7", background:"rgba(168,85,247,0.1)"}}>
+                    <Users size={24} />
+                  </div>
+                  <h3>Voluntarios Disp.</h3>
+                  <p>{activeVolunteers}</p>
+                </div>
+              </Tilt>
             </section>
 
-            {/* GRAFICAS */}
+            {/* CHARTS NATIVOS 3D */}
             <section className="charts">
-              <div className="chart-card">
-                <h3>Estado de Donaciones Recibidas</h3>
-                <div style={{ height: "260px", display: "flex", justifyContent: "center", alignItems: "center" }}>
-                  <Pie data={pieData} options={{ maintainAspectRatio: false }} />
+              <Tilt tiltMaxAngleX={5} tiltMaxAngleY={5} perspective={1500} transitionSpeed={2000} style={{height: "100%"}}>
+                <div className="chart-card-inner">
+                  <h3>Estado de Donaciones</h3>
+                  <div className="chart-container-3d">
+                    <ThreeDPieChart data={pieDonationData} />
+                  </div>
                 </div>
-              </div>
+              </Tilt>
 
-              <div className="chart-card">
-                <h3>Recaudado vs Meta (Campañas)</h3>
-                <div style={{ height: "260px" }}>
-                  <Bar data={barData} options={{ maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }} />
+              <Tilt tiltMaxAngleX={5} tiltMaxAngleY={5} perspective={1500} transitionSpeed={2000} style={{height: "100%"}}>
+                <div className="chart-card-inner">
+                  <h3>Recaudación por Campaña</h3>
+                  <div className="chart-container-3d">
+                    <ThreeDBarChart campaigns={topCampaigns} />
+                  </div>
                 </div>
-              </div>
+              </Tilt>
             </section>
 
-            {/* LISTAS */}
-            <section className="donaciones-section">
-              <h2>Campañas y Progreso de Recaudación</h2>
-              {campaigns.length === 0 ? (
-                <div className="empty-state">
-                  <h3>No hay campañas registradas todavía</h3>
-                  <p>Cuando agregues campañas en el panel de Campañas aparecerán aquí.</p>
-                </div>
-              ) : (
-                <div className="cards">
-                  {campaigns.slice(0, 6).map((c) => {
-                    const pct = c.goal_amount > 0 ? Math.round((parseFloat(c.collected_amount || 0) / parseFloat(c.goal_amount)) * 100) : 0;
-                    return (
-                      <div className="card" key={c.id}>
-                        <div className="card-header">
-                          <h3>{c.title}</h3>
-                          <span className={`estado ${c.status === "active" ? "activo" : "completado"}`}>
-                            {c.status === "active" ? "Activo" : "Inactivo"}
-                          </span>
+            {/* LISTS */}
+            <section className="dashboard-lists">
+              <div className="list-section">
+                <h2>Últimas Tareas Operativas</h2>
+                {tasks.length === 0 ? (
+                  <div className="empty-state">No hay tareas creadas.</div>
+                ) : (
+                  tasks.slice(0, 4).map(t => (
+                    <Tilt key={t.id} tiltMaxAngleX={5} tiltMaxAngleY={5} perspective={1000}>
+                      <div className="list-item" onClick={() => navigate('/coordinator-tasks')}>
+                        <div className="item-info">
+                          <span className="item-title">{t.title}</span>
+                          <span className="item-subtitle">Voluntarios requeridos: {t.required_volunteers}</span>
                         </div>
-
-                        <p className="descripcion">
-                          {c.description?.length > 100 ? c.description.substring(0, 100) + "..." : c.description || "Sin descripción disponible."}
-                        </p>
-
-                        <div style={{ display: "flex", flexDirection: "column", gap: "6px", margin: "10px 0" }}>
-                          <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem", fontWeight: "600", color: "var(--text-light)" }}>
-                            <span>Progreso: {pct}%</span>
-                            <span>{c.collected_amount} / {c.goal_amount} Bs</span>
-                          </div>
-                          <div style={{ width: "100%", background: "#e2e8f0", height: "8px", borderRadius: "4px", overflow: "hidden" }}>
-                            <div style={{ width: `${Math.min(pct, 100)}%`, background: pct >= 100 ? "var(--success)" : "var(--primary)", height: "100%" }}></div>
-                          </div>
-                        </div>
-
-                        <div className="card-actions">
-                          <button
-                            onClick={() => navigate(`/campaigns`)}
-                            className="ver-btn"
-                          >
-                            Ir a Campañas
-                          </button>
-                        </div>
+                        <span className={`item-badge ${t.status}`}>{t.status}</span>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
+                    </Tilt>
+                  ))
+                )}
+              </div>
+
+              <div className="list-section">
+                <h2>Solicitudes de Ayuda (Urgente)</h2>
+                {aidRequests.length === 0 ? (
+                  <div className="empty-state">No hay solicitudes pendientes.</div>
+                ) : (
+                  aidRequests.slice(0, 4).map(r => (
+                    <Tilt key={r.id} tiltMaxAngleX={5} tiltMaxAngleY={5} perspective={1000}>
+                      <div className="list-item" onClick={() => navigate('/aid-requests')}>
+                        <div className="item-info">
+                          <span className="item-title">{r.title}</span>
+                          <span className="item-subtitle">{r.category} • {r.city}</span>
+                        </div>
+                        <span className={`item-badge ${r.status}`}>{r.status}</span>
+                      </div>
+                    </Tilt>
+                  ))
+                )}
+              </div>
             </section>
           </>
         )}
       </div>
+
+      {reportModalOpen && (
+        <ReportPreviewModal 
+          onClose={() => setReportModalOpen(false)} 
+          data={reportData} 
+        />
+      )}
     </div>
   );
 }

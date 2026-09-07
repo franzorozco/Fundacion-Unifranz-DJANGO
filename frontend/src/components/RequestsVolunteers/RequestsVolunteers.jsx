@@ -12,6 +12,7 @@ import {
   motion,
   AnimatePresence
 } from "framer-motion";
+import VolunteerRequestsReportPreviewModal from "../ReportPreviewModal/VolunteerRequestsReportPreviewModal";
 import {
   CheckCircle,
   XCircle,
@@ -23,7 +24,8 @@ import {
   CalendarPlus,
   ClipboardCheck,
   AlertCircle,
-  Search
+  Search,
+  FileDown
 } from "lucide-react";
 
 function RequestsVolunteers() {
@@ -32,6 +34,8 @@ function RequestsVolunteers() {
   const [search, setSearch] = useState("");
   const [selectedApplication, setSelectedApplication] =
     useState(null);
+
+  const [reportModalOpen, setReportModalOpen] = useState(false);
 
   const [showScheduleModal, setShowScheduleModal] =
     useState(false);
@@ -184,15 +188,21 @@ function RequestsVolunteers() {
           </p>
         </div>
 
-        <button
-          className="primary-btn"
-          onClick={() =>
-            navigate("/volunteer-interviews")
-          }
-        >
-          <CalendarPlus size={16} />
-            Ver entrevistas agendadas
-        </button>
+        <div style={{display: "flex", gap: "10px"}}>
+          <button className="secondary-btn" style={{display: "flex", alignItems: "center", gap: "8px", background: "#ecfdf5", color: "#10b981", border: "1px solid #10b981", padding: "10px 16px", borderRadius: "10px", fontWeight: "600", cursor: "pointer"}} onClick={() => setReportModalOpen(true)}>
+            <FileDown size={16} />
+            Generar Reporte
+          </button>
+          <button
+            className="primary-btn"
+            onClick={() =>
+              navigate("/volunteer-interviews")
+            }
+          >
+            <CalendarPlus size={16} />
+              Ver entrevistas agendadas
+          </button>
+        </div>
 
       </div>
         {/* TOOLBAR */}
@@ -788,6 +798,13 @@ function RequestsVolunteers() {
         )
       }
       </AnimatePresence>
+
+      {reportModalOpen && (
+        <VolunteerRequestsReportPreviewModal 
+          onClose={() => setReportModalOpen(false)}
+          data={{ applications }}
+        />
+      )}
 
     </div>
   );

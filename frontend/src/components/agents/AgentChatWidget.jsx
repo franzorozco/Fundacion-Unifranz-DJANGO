@@ -77,6 +77,57 @@ const AgentChart = ({ chart }) => {
   );
 };
 
+// Utilidad para parsear markdown simple (negritas y cursivas)
+const formatMarkdown = (text) => {
+  if (!text) return null;
+  
+  // Dividimos primero por saltos de línea
+  const lines = text.split("\n");
+  
+  return lines.map((line, lineIndex) => {
+    // Si la línea está vacía, retornar un br
+    if (line.trim() === "") return <br key={`br-${lineIndex}`} />;
+    
+    // Parsear viñetas
+    let isListItem = false;
+    let content = line;
+    if (line.trim().startsWith("•") || line.trim().startsWith("- ") || line.trim().startsWith("* ")) {
+      isListItem = true;
+      content = line.replace(/^[•\-*]\s*/, "");
+    }
+
+    // Dividimos por tokens de Markdown
+    // Este regex busca texto entre ** (negrita) o texto entre * (cursiva)
+    const parts = content.split(/(\*\*.*?\*\*|\*.*?\*)/g);
+    
+    const formattedLine = parts.map((part, partIndex) => {
+      if (part.startsWith("**") && part.endsWith("**")) {
+        return <strong key={`bold-${lineIndex}-${partIndex}`}>{part.slice(2, -2)}</strong>;
+      }
+      if (part.startsWith("*") && part.endsWith("*")) {
+        return <em key={`italic-${lineIndex}-${partIndex}`}>{part.slice(1, -1)}</em>;
+      }
+      return <span key={`text-${lineIndex}-${partIndex}`}>{part}</span>;
+    });
+
+    if (isListItem) {
+      return (
+        <div key={`line-${lineIndex}`} style={{ display: 'flex', marginBottom: '4px' }}>
+          <span style={{ marginRight: '8px', color: 'var(--primary)' }}>•</span>
+          <span>{formattedLine}</span>
+        </div>
+      );
+    }
+
+    return (
+      <span key={`line-${lineIndex}`}>
+        {formattedLine}
+        <br />
+      </span>
+    );
+  });
+};
+
 export const AgentChatWidget = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([]);
@@ -241,13 +292,10 @@ export const AgentChatWidget = () => {
                   className={`agent-message-wrapper ${msg.sender}`}
                 >
                   <div className="agent-message-bubble">
-                    {/* Renderizado de saltos de línea */}
-                    {msg.text.split("\n").map((line, i) => (
-                      <span key={i}>
-                        {line}
-                        <br />
-                      </span>
-                    ))}
+                    {/* Renderizado con parseo de Markdown básico */}
+                    <div>
+                      {formatMarkdown(msg.text)}
+                    </div>
                     
                     {/* Renderizado de gráficos si vienen en la respuesta del agente */}
                     {msg.meta?.charts && msg.meta.charts.map((chart, idx) => (

@@ -62,6 +62,33 @@ class UserViewSet(viewsets.ModelViewSet):
             
         return queryset
 
+    def destroy(self, request, *args, **kwargs):
+        """Baja lógica (Soft Delete). Desactiva al usuario en lugar de borrarlo físicamente."""
+        instance = self.get_object()
+        instance.is_active = False
+        instance.save()
+        return Response({"status": "user deactivated"}, status=204)
+
+    @action(detail=True, methods=['post'], url_path='restore')
+    def restore(self, request, pk=None):
+        """Restaura un usuario inactivo (Baja Lógica -> Activo)."""
+        instance = self.get_object()
+        instance.is_active = True
+        instance.save()
+        return Response({"status": "user restored"})
+
+    @action(detail=True, methods=['post'], url_path='discharge-volunteer')
+    def discharge_volunteer(self, request, pk=None):
+        """Cambia el rol de un colaborador a 'Invitado' para darlo de baja operativamente."""
+        instance = self.get_object()
+        guest_role = Role.objects.filter(name__iexact="Invitado").first()
+        if not guest_role:
+            return Response({"error": "El rol 'Invitado' no existe en el sistema."}, status=400)
+        
+        instance.role = guest_role
+        instance.save()
+        return Response({"status": "volunteer discharged, role changed to guest"})
+
 
 class RoleViewSet(viewsets.ModelViewSet):
     queryset = Role.objects.all()
@@ -131,3 +158,49 @@ class NotificationViewSet(viewsets.ModelViewSet):
     def unread_count(self, request):
         count = Notification.objects.filter(user=request.user, is_read=False).count()
         return Response({"count": count})
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def pending_invitations(request):
+    user = request.user
+    
+    # Tareas
+    from task.models import TaskVolunteer
+    task_invites = TaskVolunteer.objects.filter(volunteer=user, status=TaskVolunteer.VolunteerStatus.INVITED)
+    
+    # Actividades de Campaña
+    from campaigns.models import ActivityVolunteer
+    campaign_invites = ActivityVolunteer.objects.filter(user=user, status=ActivityVolunteer.Status.INVITED)
+    
+    # Recojo de Donaciones
+    from volunteer.models import VolunteerAssignment
+    donation_invites = VolunteerAssignment.objects.filter(volunteer=user, status=VolunteerAssignment.AssignmentStatus.INVITED)
+    
+    data = {
+        "tasks": [
+            {
+                "id": ti.task.id,
+                "title": ti.task.title,
+                "city": ti.task.city,
+                "scheduled_date": ti.task.scheduled_date,
+            } for ti in task_invites
+        ],
+        "campaign_activities": [
+            {
+                "id": ci.activity.id,
+                "title": ci.activity.title,
+                "campaign_title": ci.activity.campaign.title if ci.activity.campaign else None,
+                "start_date": ci.activity.start_time,
+            } for ci in campaign_invites
+        ],
+        "donations": [
+            {
+                "id": di.id, # the assignment id
+                "title": di.title,
+                "description": di.description,
+                "scheduled_date": di.scheduled_date,
+                "donation_id": di.donation.id if di.donation else None
+            } for di in donation_invites
+        ]
+    }
+    return Response(data)

@@ -161,6 +161,7 @@ class Task(models.Model):
 class TaskVolunteer(models.Model):
 
     class VolunteerStatus(models.TextChoices):
+        INVITED = "invited", "Invitado"
         PENDING = "pending", "Pendiente"
         ACCEPTED = "accepted", "Aceptado"
         REJECTED = "rejected", "Rechazado"

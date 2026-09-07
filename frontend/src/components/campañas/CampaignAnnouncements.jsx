@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
-import { Megaphone, AlertCircle, Plus, Trash2, CheckCircle2, AlertTriangle } from "lucide-react";
+import { Megaphone, AlertCircle, Plus, Trash2, CheckCircle2, AlertTriangle, Sparkles } from "lucide-react";
 import api from "../../services/api";
 import "./CampaignAnnouncements.css";
+import CopilotModal from "../agents/CopilotModal";
 
 export default function CampaignAnnouncements({ campaignId, canPublishOverride }) {
   const [announcements, setAnnouncements] = useState([]);
@@ -12,6 +13,12 @@ export default function CampaignAnnouncements({ campaignId, canPublishOverride }
   const [isUrgent, setIsUrgent] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [isCopilotOpen, setIsCopilotOpen] = useState(false);
+
+  const handleCopilotGenerate = (data) => {
+    if (data.title) setTitle(data.title);
+    if (data.content) setContent(data.content);
+  };
 
   // Determine user permissions
   const token = localStorage.getItem("token");
@@ -111,9 +118,18 @@ export default function CampaignAnnouncements({ campaignId, canPublishOverride }
       {/* Creation form (only visible to coordinators and admins) */}
       {canPublish && (
         <div className="announcement-form-card glass-card">
-          <div className="card-header-with-icon">
-            <Megaphone className="icon-megaphone" size={20} />
-            <h3>Publicar Nuevo Comunicado</h3>
+          <div className="card-header-with-icon" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <Megaphone className="icon-megaphone" size={20} />
+              <h3 style={{ margin: 0 }}>Publicar Nuevo Comunicado</h3>
+            </div>
+            <button 
+              type="button" 
+              onClick={() => setIsCopilotOpen(true)}
+              style={{ background: "linear-gradient(135deg, #4f46e5 0%, #8b5cf6 100%)", color: "white", border: "none", borderRadius: "8px", padding: "6px 12px", display: "flex", alignItems: "center", gap: "6px", cursor: "pointer", fontWeight: "600", fontSize: "0.85rem" }}
+            >
+              <Sparkles size={14} /> Copilot AI
+            </button>
           </div>
           
           <form onSubmit={handleSubmit} className="announcement-form">
@@ -215,6 +231,13 @@ export default function CampaignAnnouncements({ campaignId, canPublishOverride }
           </div>
         )}
       </div>
+
+      <CopilotModal 
+        isOpen={isCopilotOpen} 
+        onClose={() => setIsCopilotOpen(false)} 
+        contextType="announcement" 
+        onGenerate={handleCopilotGenerate} 
+      />
     </div>
   );
 }

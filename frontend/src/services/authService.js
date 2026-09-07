@@ -107,4 +107,24 @@ export const deleteUser = async (id, token) => {
   });
 };
 
+export const restoreUser = async (id, token) => {
+  const res = await fetch(`${API}${id}/restore/`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  return res;
+};
+
+export const dischargeVolunteer = async (id, token) => {
+  const res = await fetch(`${API}${id}/discharge-volunteer/`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  return res;
+};
+
 

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
-import { X, Save, MapPin, Target, Calendar } from "lucide-react";
+import { X, Save, MapPin, Target, Calendar, Sparkles } from "lucide-react";
 import "./TaskForm.css"; // We will create a small CSS or use inline styles, but let's stick to the main UI
+import CopilotModal from "../agents/CopilotModal";
+import toast from "react-hot-toast";
 
 const TaskForm = ({ isOpen, onClose, onSave, task, skillsList = [] }) => {
     const [formData, setFormData] = useState({
@@ -13,8 +15,30 @@ const TaskForm = ({ isOpen, onClose, onSave, task, skillsList = [] }) => {
         status: "open",
         scheduled_date: "",
         deadline: "",
+        deadline: "",
         required_skills: []
     });
+
+    const [isCopilotOpen, setIsCopilotOpen] = useState(false);
+
+    const handleCopilotGenerate = (data) => {
+        setFormData(prev => ({
+            ...prev,
+            title: data.title || prev.title,
+            description: data.description || prev.description,
+            required_volunteers: data.required_volunteers || prev.required_volunteers,
+        }));
+        // Si suggested_skills viene en data, intentamos matchearlas por nombre con skillsList
+        if (data.suggested_skills && Array.isArray(data.suggested_skills)) {
+            const matchedSkills = skillsList
+                .filter(s => data.suggested_skills.some(ds => s.name.toLowerCase().includes(ds.toLowerCase()) || ds.toLowerCase().includes(s.name.toLowerCase())))
+                .map(s => s.id);
+            if (matchedSkills.length > 0) {
+                setFormData(prev => ({ ...prev, required_skills: [...new Set([...prev.required_skills, ...matchedSkills])] }));
+            }
+        }
+        toast.success("¡Contenido de la tarea generado por Copilot!");
+    };
 
     useEffect(() => {
         if (task) {
@@ -72,8 +96,17 @@ const TaskForm = ({ isOpen, onClose, onSave, task, skillsList = [] }) => {
     return (
         <div className="task-modal-overlay">
             <div className="task-modal-content">
-                <div className="task-modal-header">
-                    <h2>{task ? "Editar Tarea" : "Nueva Tarea"}</h2>
+                <div className="task-modal-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+                        <h2 style={{ margin: 0 }}>{task ? "Editar Tarea" : "Nueva Tarea"}</h2>
+                        <button 
+                            type="button" 
+                            onClick={() => setIsCopilotOpen(true)}
+                            style={{ background: "linear-gradient(135deg, #4f46e5 0%, #8b5cf6 100%)", color: "white", border: "none", borderRadius: "8px", padding: "6px 12px", display: "flex", alignItems: "center", gap: "6px", cursor: "pointer", fontWeight: "600", fontSize: "0.85rem" }}
+                        >
+                            <Sparkles size={14} /> Copilot AI
+                        </button>
+                    </div>
                     <button onClick={onClose} className="close-btn"><X size={24} /></button>
                 </div>
                 
@@ -224,6 +257,12 @@ const TaskForm = ({ isOpen, onClose, onSave, task, skillsList = [] }) => {
                         </button>
                     </div>
                 </form>
+                <CopilotModal 
+                    isOpen={isCopilotOpen} 
+                    onClose={() => setIsCopilotOpen(false)} 
+                    contextType="task" 
+                    onGenerate={handleCopilotGenerate} 
+                />
             </div>
         </div>
     );

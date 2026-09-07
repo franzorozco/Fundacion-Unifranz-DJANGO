@@ -39,6 +39,9 @@ function IncomigDonations() {
   const [pickupDonation, setPickupDonation] = useState(null);
   const [showPickupModal, setShowPickupModal] = useState(false);
 
+  const [aiAnalysis, setAiAnalysis] = useState(null);
+  const [analyzing, setAnalyzing] = useState(false);
+
   const showToastMessage = (message, type = "success") => {
     setToast({ message, type });
     setTimeout(() => {
@@ -48,6 +51,7 @@ function IncomigDonations() {
 
   const openReview = (donation) => {
     setSelectedDonation(donation);
+    setAiAnalysis(null);
     setShowModal(true);
   };
 
@@ -64,6 +68,27 @@ function IncomigDonations() {
     } catch (error) {
       console.error("Error loading donations", error);
       showToastMessage("Error al conectar con el servidor", "error");
+    }
+  };
+
+  const handleAnalyzeDonation = async (donationId) => {
+    try {
+      setAnalyzing(true);
+      setAiAnalysis(null);
+      const API_URL = process.env.REACT_APP_API_URL || "http://127.0.0.1:8000";
+      const res = await fetch(`${API_URL}/api/donations/${donationId}/analyze/`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if(res.ok) {
+        const data = await res.json();
+        setAiAnalysis(data);
+      } else {
+        showToastMessage("Error al analizar con IA", "error");
+      }
+    } catch(e) {
+      showToastMessage("Fallo de conexión", "error");
+    } finally {
+      setAnalyzing(false);
     }
   };
 
@@ -526,6 +551,60 @@ function IncomigDonations() {
                       </div>
                     )}
                   </div>
+                </div>
+
+                {/* AI ANALYSIS BLOCK */}
+                <div className="profile-section" style={{ gridColumn: "span 3", background: "linear-gradient(to right, #fdf4ff, #faf5ff)", borderColor: "#e879f9" }}>
+                  <h3 style={{ color: "#a21caf", display: "flex", alignItems: "center", gap: "8px", margin: 0, paddingBottom: "12px" }}>
+                    <Sparkles size={20} /> Asistente de Logística IA
+                  </h3>
+                  <p style={{ color: "var(--text-light)", marginBottom: "12px", fontSize: "0.95rem" }}>
+                    Utiliza Inteligencia Artificial para categorizar, tasar y cruzar esta donación con campañas activas de forma automática.
+                  </p>
+                  
+                  {!aiAnalysis && !analyzing && (
+                    <button className="primary-btn" onClick={() => handleAnalyzeDonation(selectedDonation.id)} style={{ background: "linear-gradient(135deg, #d946ef, #9333ea)", border: "none", display: "inline-flex", alignItems: "center", gap: "8px", padding: "10px 20px" }}>
+                      <Sparkles size={18} /> Iniciar Análisis de Donación
+                    </button>
+                  )}
+
+                  {analyzing && (
+                    <div style={{ padding: "16px", color: "#9333ea", display: "flex", alignItems: "center", gap: "10px", fontWeight: "600" }}>
+                      <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
+                      <span className="spinner" style={{ width: "20px", height: "20px", border: "3px solid rgba(147, 51, 234, 0.3)", borderTopColor: "#9333ea", borderRadius: "50%", animation: "spin 1s linear infinite" }}></span>
+                      El Agente está analizando los ítems y buscando campañas compatibles...
+                    </div>
+                  )}
+
+                  {aiAnalysis && (
+                    <div style={{ marginTop: "16px", background: "white", padding: "20px", borderRadius: "12px", border: "1px solid #f0abfc", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+                      <div style={{ gridColumn: aiAnalysis.is_urgent ? "span 2" : "span 1" }}>
+                        {aiAnalysis.is_urgent && (
+                          <div style={{ background: "#fef2f2", color: "#b91c1c", padding: "10px", borderRadius: "8px", fontWeight: "bold", marginBottom: "12px", display: "flex", alignItems: "center", gap: "8px" }}>
+                            <AlertCircle size={18}/> ¡ATENCIÓN! Esta donación ha sido marcada como URGENTE por la IA.
+                          </div>
+                        )}
+                        <p style={{ margin: "0 0 8px" }}><strong style={{ color: "#7e22ce" }}>Categoría Sugerida:</strong> {aiAnalysis.category}</p>
+                        <p style={{ margin: "0 0 8px" }}><strong style={{ color: "#7e22ce" }}>Valoración Estimada:</strong> {aiAnalysis.estimated_value}</p>
+                        <p style={{ margin: "0 0 8px" }}><strong style={{ color: "#7e22ce" }}>Volumen Logístico:</strong> {aiAnalysis.logistics_volume}</p>
+                      </div>
+
+                      <div style={{ gridColumn: "span 1", borderLeft: "2px solid #f3e8ff", paddingLeft: "16px" }}>
+                        <h4 style={{ margin: "0 0 10px", color: "#86198f" }}>🎯 Campañas Recomendadas</h4>
+                        {aiAnalysis.suggested_campaigns && aiAnalysis.suggested_campaigns.length > 0 ? (
+                          <ul style={{ paddingLeft: "20px", margin: 0, color: "#4b5563", fontSize: "0.95rem" }}>
+                            {aiAnalysis.suggested_campaigns.map((c, i) => (
+                              <li key={i} style={{ marginBottom: "6px" }}>
+                                <strong>Campaña #{c.id} ({c.title || "Compatible"}):</strong> {c.reason}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p style={{ color: "#6b7280", margin: 0, fontStyle: "italic", fontSize: "0.95rem" }}>No se encontraron campañas activas que necesiten esto.</p>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* ACTION BLOCK FOR REVIEWING PENDING DONATIONS */}

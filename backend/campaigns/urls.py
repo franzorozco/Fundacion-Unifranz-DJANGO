@@ -16,7 +16,7 @@ from .views import (
     record_attendance,
     record_completion,
     coordinator_activities,
-    coordinator_mark_attendance
+    coordinator_mark_attendance, suggest_volunteers_for_activity, invite_volunteer_to_activity, respond_activity_invitation
 )
 from .views import ActivityVolunteerViewSet, CampaignAnnouncementViewSet
 router = DefaultRouter()
@@ -28,6 +28,10 @@ router.register(r"announcements", CampaignAnnouncementViewSet)
 
 
 urlpatterns = [
+    path("activities/<int:pk>/suggest-volunteers/", suggest_volunteers_for_activity),
+    path("activities/<int:pk>/invite-volunteer/", invite_volunteer_to_activity),
+    path("activities/<int:pk>/respond-invitation/", respond_activity_invitation),
+
     path("", include(router.urls)),
 
     path("activities/<int:pk>/apply/", apply_to_activity),

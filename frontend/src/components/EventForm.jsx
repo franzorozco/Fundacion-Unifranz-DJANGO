@@ -4,9 +4,10 @@ import ActivityMapSelectable from "./ActivityMapSelectable";
 import { getSkills } from "../services/skillService";
 import { getUsers } from "../services/authService";
 import toast from "react-hot-toast";
-import { MapPin, Target, Users, Type, AlignLeft, ShieldCheck, CheckCircle2, Award } from "lucide-react";
+import { MapPin, Target, Users, Type, AlignLeft, ShieldCheck, CheckCircle2, Award, Sparkles } from "lucide-react";
 import SkillsForm from "./SkillsForm";
 import "./EventForm.css";
+import CopilotModal from "./agents/CopilotModal";
 
 export default function EventForm({ campaign, onClose, initialData }) {
 
@@ -23,6 +24,17 @@ export default function EventForm({ campaign, onClose, initialData }) {
     requires_transport: false,
     responsable: "",
   });
+
+  const [isCopilotOpen, setIsCopilotOpen] = useState(false);
+
+  const handleCopilotGenerate = (data) => {
+    setForm(prev => ({
+      ...prev,
+      title: data.title || prev.title,
+      description: data.description || prev.description,
+    }));
+    toast.success("¡Detalles del evento generados por Copilot!");
+  };
 
   const [location, setLocation] = useState({
     address: "",
@@ -228,7 +240,16 @@ export default function EventForm({ campaign, onClose, initialData }) {
           <div className="campaign-form-modern">
             
             <div className="form-section">
-              <h3 className="form-section-title"><Target size={20} /> Datos del Evento</h3>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+                <h3 className="form-section-title" style={{ margin: 0 }}><Target size={20} /> Datos del Evento</h3>
+                <button 
+                  type="button" 
+                  onClick={() => setIsCopilotOpen(true)}
+                  style={{ background: "linear-gradient(135deg, #4f46e5 0%, #8b5cf6 100%)", color: "white", border: "none", borderRadius: "8px", padding: "6px 12px", display: "flex", alignItems: "center", gap: "6px", cursor: "pointer", fontWeight: "600", fontSize: "0.85rem" }}
+                >
+                  <Sparkles size={14} /> Copilot AI
+                </button>
+              </div>
               
               <div className="input-group-modern" style={{ marginBottom: '15px' }}>
                 <label><Type size={14} style={{ display: 'inline', marginRight: '4px' }}/> Título de la Actividad</label>
@@ -426,6 +447,12 @@ export default function EventForm({ campaign, onClose, initialData }) {
           </button>
         </div>
       </form>
+      <CopilotModal 
+        isOpen={isCopilotOpen} 
+        onClose={() => setIsCopilotOpen(false)} 
+        contextType="event" 
+        onGenerate={handleCopilotGenerate} 
+      />
     </div>
   );
 }

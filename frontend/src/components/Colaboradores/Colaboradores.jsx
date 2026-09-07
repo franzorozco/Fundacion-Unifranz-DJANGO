@@ -4,6 +4,7 @@ import "./Colaboradores.css";
 import { API_URL } from "../../services/api";
 import LocationPicker from "../LocationPicker";
 import ConfirmModal from "../ConfirmModal/ConfirmModal";
+import { dischargeVolunteer } from "../../services/authService";
 import {
   Search,
   Filter,
@@ -322,18 +323,15 @@ function Colaboradores() {
 
   const handleDeleteUser = (userId) => {
     openConfirm({
-      title: "¿Eliminar cuenta de colaborador?",
-      message: "Esta acción dará de baja definitiva al colaborador. No se puede deshacer.",
-      confirmText: "Sí, eliminar definitivamente",
+      title: "¿Dar de baja al colaborador?",
+      message: "El colaborador perderá el rol de Voluntario y pasará a ser Invitado. Ya no tendrá permisos operativos.",
+      confirmText: "Sí, dar de baja",
       variant: "danger",
       icon: "trash",
       onConfirm: async () => {
         closeConfirm();
         try {
-          const res = await fetch(`${API_URL}/api/users/${userId}/`, {
-            method: "DELETE",
-            headers: { Authorization: `Bearer ${token}` }
-          });
+          const res = await dischargeVolunteer(userId, token);
           if (res.ok) {
             loadData();
           } else {

@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import InteractiveBackground from "../../components/InteractiveBackground";
-import { Bell, Info, Calendar, Clipboard, Heart, Megaphone, Check, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
+import { Bell, Info, Calendar, Clipboard, Heart, Megaphone, Check, Trash2, ChevronLeft, ChevronRight, Sparkles, X } from "lucide-react";
 import api from "../../services/api";
 import "./NotificationsPage.css";
+import ConfirmModal from "../../components/ConfirmModal/ConfirmModal";
 
 export default function NotificationsPage() {
   const [notifications, setNotifications] = useState([]);
@@ -14,6 +15,61 @@ export default function NotificationsPage() {
   const [totalCount, setTotalCount] = useState(0);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
+
+  const [invitations, setInvitations] = useState({ tasks: [], campaign_activities: [], donations: [] });
+  const [loadingInvites, setLoadingInvites] = useState(false);
+  const [successModal, setSuccessModal] = useState({ isOpen: false, title: "", message: "", variant: "success", icon: "check" });
+
+  const fetchInvitations = async () => {
+    try {
+      setLoadingInvites(true);
+      const res = await api.get("/users/me/invitations/");
+      setInvitations(res.data);
+    } catch (e) {
+      console.error("Error fetching invitations", e);
+    } finally {
+      setLoadingInvites(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchInvitations();
+  }, []);
+
+  const respondInvitation = async (type, id, action) => {
+    try {
+      let endpoint = "";
+      if (type === "task") endpoint = `/tasks/${id}/respond_invitation/`;
+      if (type === "campaign") endpoint = `/activities/${id}/respond-invitation/`;
+      if (type === "donation") endpoint = `/tasks/respond-pickup/`;
+      
+      const body = type === "donation" ? { assignment_id: id, action } : { action };
+
+      await api.post(endpoint, body);
+      fetchInvitations();
+      
+      if (action === "accept") {
+        let extraInfo = "";
+        if (type === "task") extraInfo = "Recuerda estar presente en el lugar y horario indicado, y seguir las instrucciones del coordinador. ¡Gracias por tu compromiso!";
+        if (type === "campaign") extraInfo = "Tu participación es clave para esta campaña. Repasa los detalles en tu calendario y prepárate para hacer la diferencia.";
+        if (type === "donation") extraInfo = "Verifica la dirección de recojo con anticipación. Una vez recogidos los ítems, coordina su entrega con la Fundación.";
+        
+        setSuccessModal({ 
+          isOpen: true, 
+          title: "¡Solicitud Aceptada!", 
+          message: `La invitación ha sido aceptada correctamente. ${extraInfo}`, 
+          variant: "success", 
+          icon: "check" 
+        });
+      } else {
+        setSuccessModal({ isOpen: true, title: "Invitación Rechazada", message: "Has rechazado la invitación correctamente.", variant: "info", icon: "info" });
+      }
+    } catch (e) {
+      console.error(e);
+      setSuccessModal({ isOpen: true, title: "Error", message: "Hubo un problema al procesar tu respuesta.", variant: "danger", icon: "warning" });
+    }
+  };
+
   const navigate = useNavigate();
 
   const FILTERS = [
@@ -168,6 +224,63 @@ export default function NotificationsPage() {
             );
           })}
         </div>
+
+        
+        {/* Invitaciones Pendientes */}
+        {(!loadingInvites && (invitations.tasks.length > 0 || invitations.campaign_activities.length > 0 || invitations.donations.length > 0)) && (
+          <div className="notifications-list-card" style={{ marginBottom: "20px", border: "2px solid #d97706", background: "#fffbeb" }}>
+            <h3 style={{ padding: "20px 20px 0", margin: 0, color: "#92400e", display: "flex", alignItems: "center", gap: "8px" }}>
+              <Sparkles size={20} /> Solicitudes de Apoyo Recibidas
+            </h3>
+            <div className="notifications-items-wrapper" style={{ padding: "20px" }}>
+              
+              {invitations.tasks.map(t => (
+                <div key={`task-${t.id}`} style={{ background: "white", padding: "16px", borderRadius: "12px", border: "1px solid #fde68a", marginBottom: "12px" }}>
+                  <h4>Tarea: {t.title}</h4>
+                  <p style={{ color: "#64748b", fontSize: "0.9rem", margin: "4px 0 12px" }}>Un coordinador te ha seleccionado como candidato ideal para esta tarea.</p>
+                  <div style={{ display: "flex", gap: "10px" }}>
+                    <button className="primary-btn" onClick={() => respondInvitation("task", t.id, "accept")}><Check size={16}/> Aceptar</button>
+                    <button className="secondary-btn" onClick={() => respondInvitation("task", t.id, "reject")}><X size={16}/> Rechazar</button>
+                  </div>
+                </div>
+              ))}
+
+              {invitations.campaign_activities.map(a => (
+                <div key={`camp-${a.id}`} style={{ background: "white", padding: "16px", borderRadius: "12px", border: "1px solid #fde68a", marginBottom: "12px" }}>
+                  <h4>Actividad de Campaña: {a.title}</h4>
+                  <p style={{ color: "#64748b", fontSize: "0.9rem", margin: "4px 0 12px" }}>Un coordinador te ha seleccionado como candidato ideal para esta actividad.</p>
+                  <div style={{ display: "flex", gap: "10px" }}>
+                    <button className="primary-btn" onClick={() => respondInvitation("campaign", a.id, "accept")}><Check size={16}/> Aceptar</button>
+                    <button className="secondary-btn" onClick={() => respondInvitation("campaign", a.id, "reject")}><X size={16}/> Rechazar</button>
+                  </div>
+                </div>
+              ))}
+
+              {invitations.donations.map(d => (
+                <div key={`don-${d.id}`} style={{ background: "white", padding: "16px", borderRadius: "12px", border: "1px solid #fde68a", marginBottom: "12px" }}>
+                  <h4>Recojo de Donación: {d.title}</h4>
+                  <p style={{ color: "#64748b", fontSize: "0.9rem", margin: "4px 0 12px" }}>El agente de logística te ha asignado como el voluntario óptimo para este recojo.</p>
+                  <div style={{ display: "flex", gap: "10px" }}>
+                    <button className="primary-btn" onClick={() => respondInvitation("donation", d.id, "accept")}><Check size={16}/> Aceptar</button>
+                    <button className="secondary-btn" onClick={() => respondInvitation("donation", d.id, "reject")}><X size={16}/> Rechazar</button>
+                  </div>
+                </div>
+              ))}
+
+            </div>
+          </div>
+        )}
+
+        <ConfirmModal
+          isOpen={successModal.isOpen}
+          title={successModal.title}
+          message={successModal.message}
+          variant={successModal.variant}
+          icon={successModal.icon}
+          confirmText="Entendido"
+          showCancel={false}
+          onConfirm={() => setSuccessModal({ ...successModal, isOpen: false })}
+        />
 
         {/* Main List */}
         <div className="notifications-list-card">

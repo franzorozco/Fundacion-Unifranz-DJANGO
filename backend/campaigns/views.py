@@ -416,3 +416,83 @@ class CampaignAnnouncementViewSet(viewsets.ModelViewSet):
         if not (is_manager or is_creator or is_admin or self.request.user.has_perm("users.publish_announcements")):
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied("No tienes permisos para publicar comunicados en esta campaña.")
+from task.agents import VolunteerMatchmakerAgent
+from users.models import User, Notification
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def suggest_volunteers_for_activity(request, pk):
+    activity = get_object_or_404(CampaignActivity, pk=pk)
+    if not (request.user.is_superuser or request.user.has_perm("manage_activities") or request.user.has_perm("manage_campaigns") or activity.responsable == request.user or activity.campaign.manager == request.user or activity.campaign.created_by == request.user):
+        return Response({"error": "No tienes permiso."}, status=403)
+        
+    volunteers = User.objects.filter(is_active=True, role__permissions__codename='participate_activities').select_related('profile').prefetch_related('skills').distinct()
+    agent = VolunteerMatchmakerAgent(target=activity, volunteers=volunteers, is_campaign_activity=True)
+    ranked = agent.suggest()
+    
+    result = []
+    for r in ranked:
+        v = r["volunteer"]
+        result.append({
+            "id": v.id,
+            "username": v.username,
+            "email": v.email,
+            "telefono": getattr(v, 'telefono', None),
+            "city": getattr(getattr(v, 'profile', None), 'ciudad', None),
+            "experience_level": getattr(getattr(v, 'profile', None), 'experience_level', 1),
+            "agent_score": r["score"],
+            "agent_reasoning": r["reasoning"],
+            "is_recommended": r["is_recommended"],
+        })
+    return Response(result)
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def invite_volunteer_to_activity(request, pk):
+    activity = get_object_or_404(CampaignActivity, pk=pk)
+    if not (request.user.is_superuser or request.user.has_perm("manage_activities") or request.user.has_perm("manage_campaigns") or activity.responsable == request.user or activity.campaign.manager == request.user or activity.campaign.created_by == request.user):
+        return Response({"error": "No tienes permiso."}, status=403)
+
+    volunteer_id = request.data.get("volunteer_id")
+    volunteer = get_object_or_404(User, id=volunteer_id)
+    
+    relation, created = ActivityVolunteer.objects.get_or_create(
+        activity=activity,
+        user=volunteer,
+        defaults={"status": ActivityVolunteer.Status.INVITED}
+    )
+    
+    if not created and relation.status != ActivityVolunteer.Status.INVITED:
+        return Response({"error": f"El voluntario ya está asociado con estado: {relation.status}"}, status=400)
+        
+    relation.status = ActivityVolunteer.Status.INVITED
+    relation.save()
+    
+    Notification.objects.create(
+        user=volunteer,
+        title="Invitación a Actividad",
+        message=f"Has sido invitado a participar en la actividad '{activity.title}' por tu compatibilidad.",
+        notification_type=Notification.NotificationType.ACTIVITY
+    )
+    
+    return Response({"message": "Invitación enviada exitosamente."})
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def respond_activity_invitation(request, pk):
+    activity = get_object_or_404(CampaignActivity, pk=pk)
+    try:
+        relation = ActivityVolunteer.objects.get(activity=activity, user=request.user, status=ActivityVolunteer.Status.INVITED)
+    except ActivityVolunteer.DoesNotExist:
+        return Response({"error": "No tienes una invitación pendiente para esta actividad."}, status=404)
+        
+    action = request.data.get("action")
+    if action == "accept":
+        relation.status = ActivityVolunteer.Status.APPROVED
+        relation.save()
+        return Response({"message": "Invitación aceptada. ¡Gracias por participar!"})
+    elif action == "reject":
+        relation.delete()
+        return Response({"message": "Invitación rechazada."})
+    else:
+        return Response({"error": "Acción inválida."}, status=400)

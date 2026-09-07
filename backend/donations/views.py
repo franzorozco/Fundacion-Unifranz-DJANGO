@@ -218,3 +218,24 @@ class MyActivityView(APIView):
                 for a in activities
             ]
         })
+
+# =========================
+# AGENTE: ANALIZAR DONACIÓN
+# =========================
+from django.shortcuts import get_object_or_404
+from campaigns.models import Campaign
+from .agents import DonationAnalysisAgent
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def analyze_donation(request, donation_id):
+    if not (request.user.is_superuser or request.user.has_perm("manage_donations")):
+        return Response({"error": "No tienes permiso para analizar donaciones."}, status=403)
+        
+    donation = get_object_or_404(Donation, id=donation_id)
+    active_campaigns = Campaign.objects.filter(status=Campaign.CampaignStatus.ACTIVE)
+    
+    agent = DonationAnalysisAgent(donation=donation, active_campaigns=active_campaigns)
+    result = agent.analyze()
+    
+    return Response(result)

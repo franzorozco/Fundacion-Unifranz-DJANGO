@@ -10,15 +10,15 @@
   --pink: #ec4899;
   --blue: #3b82f6;
   --text: #0f172a;
-  --text-mid: #334155;
+  --text-mid: #ffffff;
   --text-light: #64748b;
   --border: #e2e8f0;
   --bg: #f8fafc;
   --white: #ffffff;
   --radius-lg: 24px;
   --radius-xl: 32px;
-  --shadow: 0 4px 24px rgba(15, 23, 42, 0.07);
-  --shadow-lg: 0 20px 60px rgba(15, 23, 42, 0.12);
+  --shadow: 0 4px 24px rgba(255, 255, 255, 0.07);
+  --shadow-lg: 0 20px 60px rgba(255, 255, 255, 0.12);
 }
 
 .home {

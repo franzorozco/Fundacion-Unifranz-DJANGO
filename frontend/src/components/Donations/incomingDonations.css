@@ -455,7 +455,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 999;
+  z-index: 2000;
   padding: 24px;
 }
 
@@ -473,24 +473,25 @@
 }
 
 .modal-header {
-  background: linear-gradient(135deg, #1e293b, #0f172a);
+  background: #ffffff;
   padding: 24px 32px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  color: white;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
 }
 
 .modal-header h2 {
   margin: 0;
   font-size: 1.5rem;
   font-weight: 800;
-  color: white;
+  color: var(--text);
 }
 
 .modal-header .cancel-btn {
-  background: rgba(255, 255, 255, 0.1);
-  color: white;
+  background: #f1f5f9;
+  color: var(--text-light);
   width: 36px;
   height: 36px;
   border-radius: 8px;
@@ -505,7 +506,8 @@
 }
 
 .modal-header .cancel-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: #cbd5e1;
+  color: var(--text);
   transform: scale(1.05);
 }
 

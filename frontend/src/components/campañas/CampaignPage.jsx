@@ -13,6 +13,7 @@ import { getSkills } from "../../services/skillService";
 import EventForm from "../EventForm";
 import SkillsForm from "../SkillsForm";
 import ConfirmModal from "../ConfirmModal/ConfirmModal";
+import CampaignReportPreviewModal from "../ReportPreviewModal/CampaignReportPreviewModal";
 import {
   getCampaigns,
   createCampaign,
@@ -37,7 +38,8 @@ import {
   X,
   Target,
   User,
-  QrCode
+  QrCode,
+  FileDown
 } from "lucide-react";
 
 import QRCode from "react-qr-code";
@@ -59,6 +61,7 @@ function Campaigns() {
 
   const [editing, setEditing] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [orderBy, setOrderBy] = useState("id_asc");
 
@@ -253,10 +256,16 @@ function Campaigns() {
             <h1>Campañas Sociales</h1>
             <p className="subtitle">Gestión de campañas, asignación de actividades, ubicaciones y habilidades</p>
           </div>
-          <button className="primary-btn" onClick={openCreate}>
-            <Plus size={16} />
-            Nueva campaña
-          </button>
+          <div style={{display: "flex", gap: "10px"}}>
+            <button className="secondary-btn" style={{display: "flex", alignItems: "center", gap: "8px", background: "#fdf2f8", color: "#ec4899", border: "1px solid #ec4899", padding: "10px 16px", borderRadius: "10px", fontWeight: "600", cursor: "pointer"}} onClick={() => setReportModalOpen(true)}>
+              <FileDown size={16} />
+              Generar Reporte
+            </button>
+            <button className="primary-btn" onClick={openCreate}>
+              <Plus size={16} />
+              Nueva campaña
+            </button>
+          </div>
         </div>
 
         {/* TOOLBAR */}
@@ -848,6 +857,13 @@ function Campaigns() {
         onConfirm={confirmState.onConfirm}
         onCancel={closeConfirm}
       />
+
+      {reportModalOpen && (
+        <CampaignReportPreviewModal 
+          onClose={() => setReportModalOpen(false)}
+          data={{ campaigns }}
+        />
+      )}
     </div>
   );
 }

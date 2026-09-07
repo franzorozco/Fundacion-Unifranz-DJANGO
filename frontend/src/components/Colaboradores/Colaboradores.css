@@ -383,7 +383,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 999;
+  z-index: 2000;
   padding: 24px;
 }
 
@@ -401,24 +401,25 @@
 }
 
 .modal-header {
-  background: linear-gradient(135deg, #1e293b, #0f172a);
+  background: #ffffff;
   padding: 20px 32px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  color: white;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
 }
 
 .modal-header h2 {
   margin: 0;
   font-size: 1.4rem;
   font-weight: 800;
-  color: white;
+  color: var(--text);
 }
 
 .modal-header .cancel-btn {
-  background: rgba(255, 255, 255, 0.1);
-  color: white;
+  background: #f1f5f9;
+  color: var(--text-light);
   width: 36px;
   height: 36px;
   border-radius: 8px;
@@ -429,10 +430,12 @@
   padding: 0;
   border: none;
   cursor: pointer;
+  transition: all 0.2s ease;
 }
 
 .modal-header .cancel-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: #cbd5e1;
+  color: var(--text);
 }
 
 .full-modal-content {
@@ -443,14 +446,8 @@
 
 .full-modal-content.grid-3 {
   display: grid;
-  grid-template-columns: 350px 350px 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 24px;
-}
-
-@media (max-width: 1100px) {
-  .full-modal-content.grid-3 {
-    grid-template-columns: 1fr;
-  }
 }
 
 .profile-section {
@@ -478,6 +475,54 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.form-group label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-light);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.form-group input:not([type="checkbox"]),
+.form-group select,
+.form-group textarea,
+.profile-section input:not([type="checkbox"]),
+.profile-section select,
+.profile-section textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  color: var(--text) !important;
+  font-size: 0.92rem;
+  transition: all 0.2s ease;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus,
+.profile-section input:focus,
+.profile-section select:focus,
+.profile-section textarea:focus {
+  border-color: var(--primary);
+  background: white;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.08);
+  outline: none;
 }
 
 /* Detail tabs styling */

@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import Sidebar from "../Sidebar";
 import "./Solicitudes.css";
 import { getApplications, updateApplication } from "../../services/volunteerService";
-import { CheckCircle, XCircle, Clock, Check, Eye, X, Search, ClipboardList, Bot, Award } from "lucide-react";
+import { CheckCircle, XCircle, Clock, Check, Eye, X, Search, ClipboardList, Bot, Award, FileDown } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import RequestsReportPreviewModal from "../ReportPreviewModal/RequestsReportPreviewModal";
 
 function SolicitudesPage() {
   const [applications, setApplications] = useState([]);
@@ -13,6 +14,7 @@ function SolicitudesPage() {
   // Modal states
   const [selectedApplication, setSelectedApplication] = useState(null);
   const [showModal, setShowModal] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
   const [adminComment, setAdminComment] = useState("");
   const [loadingAction, setLoadingAction] = useState(false);
 
@@ -158,6 +160,10 @@ function SolicitudesPage() {
             <h1>Postulantes a Actividades</h1>
             <p className="subtitle">Gestión y evaluación de postulaciones de voluntarios</p>
           </div>
+          <button className="secondary-btn" style={{display: "flex", alignItems: "center", gap: "8px", background: "#ecfdf5", color: "#10b981", border: "1px solid #10b981", padding: "10px 16px", borderRadius: "10px", fontWeight: "600", cursor: "pointer"}} onClick={() => setReportModalOpen(true)}>
+            <FileDown size={16} />
+            Generar Reporte
+          </button>
         </div>
 
         {/* METRIC CARDS */}
@@ -531,6 +537,13 @@ function SolicitudesPage() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {reportModalOpen && (
+        <RequestsReportPreviewModal 
+          onClose={() => setReportModalOpen(false)}
+          data={{ applications }}
+        />
+      )}
     </div>
   );
 }

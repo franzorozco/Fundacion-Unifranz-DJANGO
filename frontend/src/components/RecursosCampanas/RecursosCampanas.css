@@ -267,7 +267,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 999;
+  z-index: 2000;
   padding: 20px;
 }
 
@@ -284,30 +284,37 @@
 }
 
 .modal-header {
-  background: linear-gradient(135deg, #1e293b, #0f172a);
+  background: #ffffff;
   padding: 20px 24px;
-  color: white;
+  color: var(--text);
   display: flex;
   justify-content: space-between;
   align-items: center;
+  border-bottom: 1px solid var(--border);
 }
 
 .modal-header h2 {
   margin: 0;
   font-size: 1.25rem;
   font-weight: 800;
-  color: white;
+  color: var(--text);
 }
 
 .modal-header button {
-  background: rgba(255, 255, 255, 0.15);
+  background: #f1f5f9;
   border: none;
-  color: white;
+  color: var(--text-light);
   width: 32px;
   height: 32px;
   border-radius: 8px;
   font-weight: bold;
   cursor: pointer;
+  transition: all 0.2s;
+}
+
+.modal-header button:hover {
+  background: #cbd5e1;
+  color: var(--text);
 }
 
 .modal-body {

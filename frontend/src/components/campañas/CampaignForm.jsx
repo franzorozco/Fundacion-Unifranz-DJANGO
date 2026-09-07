@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { createCampaign, updateCampaign } from "../../services/campaignService";
-import { Image as ImageIcon, MapPin, Target, Calendar, Settings, FileText, CheckCircle2 } from "lucide-react";
+import { Image as ImageIcon, MapPin, Target, Calendar, Settings, FileText, CheckCircle2, Sparkles } from "lucide-react";
 import toast from "react-hot-toast";
 import { getUsers } from "../../services/authService";
+import CopilotModal from "../agents/CopilotModal";
 
 export default function CampaignForm({ initialData, onSuccess }) {
 
@@ -22,6 +23,20 @@ const [form, setForm] = useState({
   priority: 1,
   manager: "",
 });
+
+const [isCopilotOpen, setIsCopilotOpen] = useState(false);
+
+const handleCopilotGenerate = (data) => {
+  setForm(prev => ({
+    ...prev,
+    title: data.title || prev.title,
+    description: data.description || prev.description,
+    category: data.category || prev.category,
+    goal_amount: data.goal_amount || prev.goal_amount,
+    tags: data.tags || prev.tags,
+  }));
+  toast.success("¡Contenido generado por Copilot!");
+};
 
   // 👇 ESTE ES CLAVE
   useEffect(() => {
@@ -272,7 +287,16 @@ const handleDrop = (e) => {
           
           {/* SECCIÓN 1: INFORMACIÓN PRINCIPAL */}
           <div className="form-section">
-            <h3 className="form-section-title"><FileText size={20} /> Información Principal</h3>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "15px" }}>
+              <h3 className="form-section-title" style={{ margin: 0 }}><FileText size={20} /> Información Principal</h3>
+              <button 
+                type="button" 
+                onClick={() => setIsCopilotOpen(true)}
+                style={{ background: "linear-gradient(135deg, #4f46e5 0%, #8b5cf6 100%)", color: "white", border: "none", borderRadius: "8px", padding: "8px 16px", display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontWeight: "600", fontSize: "0.9rem" }}
+              >
+                <Sparkles size={16} /> Copilot AI
+              </button>
+            </div>
             
             <div className="input-group-modern" style={{ marginBottom: '15px' }}>
               <label>Título de la campaña</label>
@@ -497,6 +521,12 @@ const handleDrop = (e) => {
         </button>
       </div>
     </form>
+    <CopilotModal 
+      isOpen={isCopilotOpen} 
+      onClose={() => setIsCopilotOpen(false)} 
+      contextType="campaign" 
+      onGenerate={handleCopilotGenerate} 
+    />
   </div>
 );
 }

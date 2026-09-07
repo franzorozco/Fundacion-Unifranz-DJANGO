@@ -617,7 +617,7 @@ function AppRoutes() {
   return (
     <BrowserRouter>
       <AnimatedRoutes token={token} />
-      {token && <AgentChatWidget />}
+      {token && (permissions.includes("use_ai_agent") || permissions.includes("view_admin_dashboard")) && <AgentChatWidget />}
     </BrowserRouter>
   );
 }
