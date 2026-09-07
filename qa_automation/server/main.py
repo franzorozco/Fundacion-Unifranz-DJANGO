@@ -6,11 +6,17 @@ load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 import threading
 import queue
 import asyncio
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
+from typing import Optional, List
 import sys
+import smtplib
+from email.mime.multipart import MIMEMultipart
+from email.mime.base import MIMEBase
+from email.mime.text import MIMEText
+from email import encoders
 
 # Añadir el root al path para importar core
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -23,7 +29,20 @@ import re
 import json
 import uuid
 
+# ── Importar módulos de tipos de prueba ───────────────────────────────────────
+from core.test_types.unit_tester import UnitTester, KNOWN_ENDPOINTS
+from core.test_types.integration_tester import IntegrationTester
+from core.test_types.regression_tester import RegressionTester
+from core.test_types.whitebox_analyzer import WhiteboxAnalyzer, BACKEND_ROOT
+from core.test_types.performance_tester import PerformanceTester
+from core.test_types.security_scanner import SecurityScanner
+from core.test_types.compatibility_tester import CompatibilityTester
+from core.test_types.selenium_tester import SeleniumTester
+
 app = FastAPI(title="TQA Dashboard")
+
+# URL del backend Django (configurable via .env o parámetro)
+DEFAULT_API_URL = os.getenv("API_URL", "http://127.0.0.1:8000")
 
 def build_selenium_side(titulo, target_url, raw_results):
     test_id = str(uuid.uuid4())
@@ -112,6 +131,22 @@ pause_control = {
 class TestParams(BaseModel):
     objective: str
     target_url: str
+    engine: Optional[str] = "playwright"
+    audit_data: Optional[dict] = {}
+
+
+class ShareReportParams(BaseModel):
+    filename: str
+    email_to: Optional[str] = "ftanzorozco2@gmail.com"
+
+
+class SuiteParams(BaseModel):
+    test_type: str          # 'functional'|'unit'|'integration'|'regression'|'whitebox'|'performance'|'security'|'compatibility'
+    objective: Optional[str] = ""
+    target_url: str         # URL del frontend
+    api_url: Optional[str] = "http://127.0.0.1:8000"
+    custom_endpoints: Optional[List[dict]] = None  # Para pruebas unitarias manuales
+    audit_data: Optional[dict] = {}
 
 # Montar frontend estático
 static_dir = os.path.join(os.path.dirname(__file__), "static")
@@ -158,9 +193,9 @@ async def websocket_endpoint(websocket: WebSocket):
     except WebSocketDisconnect:
         active_websockets.remove(websocket)
 
-def run_test_thread(objective, target_url):
+def run_test_thread(objective, target_url, engine="playwright", audit_data=None):
     global current_task
-    sync_log("[SYSTEM] SISTEMA QA AUTÓNOMO INICIADO DESDE WEB")
+    sync_log(f"[SYSTEM] SISTEMA QA AUTÓNOMO INICIADO DESDE WEB (Motor: {engine.upper()})")
     
     # Inyectar url dinámicamente
     os.environ["TARGET_URL"] = target_url
@@ -169,7 +204,7 @@ def run_test_thread(objective, target_url):
     pause_control["is_paused"] = False
     pause_control["step_by_step"] = False
 
-    results = execute_autonomous_test(objective, reports_dir, log_callback=sync_log, stop_event=stop_event, pause_control=pause_control)
+    results = execute_autonomous_test(objective, reports_dir, log_callback=sync_log, stop_event=stop_event, pause_control=pause_control, engine=engine)
     
     if results:
         sync_log("[INFO] Consolidando resultados y generando reporte Word...")
@@ -195,6 +230,7 @@ def run_test_thread(objective, target_url):
         
         test_data = {
             "titulo": resumen_data.get("titulo", "Prueba Autónoma de QA"),
+            "audit_data": audit_data or {},
             "id": test_id,
             "autor": "Agente ReAct Qwen3",
             "caso_uso": "Validación Autónoma",
@@ -249,13 +285,16 @@ def run_test_thread(objective, target_url):
     stop_event.clear()
 
 @app.post("/api/start")
-async def start_test(params: TestParams):
+async def start_test(request: Request, params: TestParams):
     global current_task
     if current_task and current_task.is_alive():
         return {"status": "error", "message": "Ya hay una prueba en ejecución"}
     
-    stop_event.clear()
-    current_task = threading.Thread(target=run_test_thread, args=(params.objective, params.target_url))
+    stop_event.clear()    
+    if params.audit_data is not None:
+        params.audit_data["ip"] = request.client.host
+
+    current_task = threading.Thread(target=run_test_thread, args=(params.objective, params.target_url, params.engine, params.audit_data))
     current_task.start()
     return {"status": "ok", "message": "Prueba iniciada en segundo plano"}
 
@@ -306,6 +345,256 @@ async def download_report(filename: str):
     if os.path.exists(filepath):
         return FileResponse(path=filepath, filename=filename, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
     return {"error": "Reporte no encontrado"}
+
+@app.post("/api/share-report")
+async def share_report(params: ShareReportParams):
+    smtp_user = os.getenv("SMTP_USER", "ftanzorozco2@gmail.com")
+    smtp_password = os.getenv("SMTP_PASSWORD")
+    
+    if not smtp_password:
+        return {"status": "error", "message": "Falta configurar SMTP_PASSWORD en el archivo .env"}
+        
+    filepath = os.path.join(reports_dir, params.filename)
+    if not os.path.exists(filepath):
+        return {"status": "error", "message": "Reporte no encontrado."}
+        
+    try:
+        msg = MIMEMultipart()
+        msg['From'] = smtp_user
+        msg['To'] = params.email_to
+        msg['Subject'] = f"Reporte TQA: {params.filename}"
+        
+        body = "Hola,\n\nAdjunto el reporte de QA generado automáticamente por el sistema TQA Dashboard.\n\nSaludos."
+        msg.attach(MIMEText(body, 'plain'))
+        
+        with open(filepath, "rb") as attachment:
+            part = MIMEBase("application", "octet-stream")
+            part.set_payload(attachment.read())
+        
+        encoders.encode_base64(part)
+        part.add_header("Content-Disposition", f"attachment; filename= {params.filename}")
+        msg.attach(part)
+        
+        server = smtplib.SMTP("smtp.gmail.com", 587)
+        server.starttls()
+        server.login(smtp_user, smtp_password)
+        server.send_message(msg)
+        server.quit()
+        
+        return {"status": "ok", "message": "Enviado con éxito"}
+    except Exception as e:
+        return {"status": "error", "message": f"Error SMTP: {str(e)}"}
+
+@app.get("/api/endpoints")
+async def get_known_endpoints():
+    """Devuelve la lista de endpoints conocidos del backend para las pruebas unitarias."""
+    return JSONResponse(content={"endpoints": KNOWN_ENDPOINTS})
+
+
+@app.get("/api/reports")
+async def list_reports():
+    """Lista los reportes generados disponibles para descarga."""
+    files = []
+    try:
+        for fname in os.listdir(reports_dir):
+            fpath = os.path.join(reports_dir, fname)
+            if os.path.isfile(fpath):
+                ext = os.path.splitext(fname)[1].lower()
+                size = os.path.getsize(fpath)
+                files.append({
+                    "name": fname,
+                    "ext": ext,
+                    "size_kb": round(size / 1024, 1)
+                })
+        files.sort(key=lambda x: x["name"], reverse=True)
+    except Exception as e:
+        return JSONResponse(content={"error": str(e)}, status_code=500)
+    return JSONResponse(content={"reports": files})
+
+@app.get("/api/stats")
+async def list_stats():
+    """Calcula y devuelve métricas basadas en los reportes JSON guardados."""
+    stats = {
+        "total": 0,
+        "passed": 0,
+        "failed": 0,
+        "by_type": {}
+    }
+    
+    try:
+        if os.path.exists(reports_dir):
+            for fname in os.listdir(reports_dir):
+                if fname.endswith(".json") and fname.startswith("suite_"):
+                    fpath = os.path.join(reports_dir, fname)
+                    stats["total"] += 1
+                    try:
+                        with open(fpath, "r", encoding="utf-8") as f:
+                            data = json.load(f)
+                            # Extraer tipo
+                            test_type = data.get("type", "unknown")
+                            stats["by_type"][test_type] = stats["by_type"].get(test_type, 0) + 1
+                            
+                            # Inferir pass/fail. La mayoría tienen 'summary' con 'passed'/'failed'
+                            # o podemos inferir desde el global 'quality_score' o 'security_score'
+                            summary = data.get("summary", {})
+                            if "failed" in summary and summary["failed"] > 0:
+                                stats["failed"] += 1
+                            elif "errors" in summary and summary["errors"] > 0:
+                                stats["failed"] += 1
+                            elif "críticos" in summary and summary.get("críticos", 0) > 0:
+                                stats["failed"] += 1
+                            else:
+                                # Consideramos 'passed' por defecto si existe y no hay errores explícitos
+                                stats["passed"] += 1
+                    except Exception:
+                        pass
+    except Exception as e:
+        return JSONResponse(content={"error": str(e)}, status_code=500)
+        
+    return JSONResponse(content=stats)
+def run_suite_thread(suite_params: SuiteParams):
+    """Thread que ejecuta el tipo de prueba seleccionado y loguea via WebSocket."""
+    global current_task
+    test_type = suite_params.test_type
+    frontend_url = suite_params.target_url
+    api_url = suite_params.api_url or DEFAULT_API_URL
+
+    sync_log(f"[SYSTEM] ══════════════════════════════════════")
+    sync_log(f"[SYSTEM] 🚀 INICIANDO SUITE: {test_type.upper()}")
+    sync_log(f"[SYSTEM] ══════════════════════════════════════")
+
+    result_data = None
+
+    try:
+        if test_type == "unit":
+            tester = UnitTester(
+                base_url=api_url,
+                log_callback=sync_log,
+                custom_endpoints=suite_params.custom_endpoints
+            )
+            result_data = tester.run()
+
+        elif test_type == "integration":
+            tester = IntegrationTester(
+                frontend_url=frontend_url,
+                api_url=api_url,
+                objective=suite_params.objective or "Verificar integración frontend-backend",
+                reports_dir=reports_dir,
+                log_callback=sync_log,
+                stop_event=stop_event
+            )
+            result_data = tester.run()
+
+        elif test_type == "regression":
+            tester = RegressionTester(
+                frontend_url=frontend_url,
+                reports_dir=reports_dir,
+                log_callback=sync_log,
+                stop_event=stop_event
+            )
+            result_data = tester.run()
+
+        elif test_type == "whitebox":
+            tester = WhiteboxAnalyzer(
+                log_callback=sync_log,
+                backend_root=BACKEND_ROOT
+            )
+            result_data = tester.run()
+
+        elif test_type == "performance":
+            tester = PerformanceTester(
+                frontend_url=frontend_url,
+                api_url=api_url,
+                reports_dir=reports_dir,
+                log_callback=sync_log
+            )
+            result_data = tester.run()
+
+        elif test_type == "security":
+            tester = SecurityScanner(
+                frontend_url=frontend_url,
+                api_url=api_url,
+                reports_dir=reports_dir,
+                log_callback=sync_log
+            )
+            result_data = tester.run()
+
+        elif test_type == "compatibility":
+            tester = CompatibilityTester(
+                frontend_url=frontend_url,
+                reports_dir=reports_dir,
+                log_callback=sync_log,
+                stop_event=stop_event
+            )
+            result_data = tester.run()
+
+        elif test_type == "selenium_suite":
+            tester = SeleniumTester(
+                frontend_url=frontend_url,
+                reports_dir=reports_dir,
+                log_callback=sync_log
+            )
+            result_data = tester.run()
+
+        else:
+            sync_log(f"[ERROR] Tipo de prueba desconocido: {test_type}")
+            current_task = None
+            stop_event.clear()
+            return
+
+    except Exception as e:
+        sync_log(f"[ERROR] Error ejecutando suite '{test_type}': {e}")
+        current_task = None
+        stop_event.clear()
+        return
+
+    # ── Guardar resultado como JSON ───────────────────────────────────────
+    if result_data:
+        result_data["audit_data"] = suite_params.audit_data or {}
+        result_filename = f"suite_{test_type}_{uuid.uuid4().hex[:8]}.json"
+        result_path = os.path.join(reports_dir, result_filename)
+        try:
+            with open(result_path, "w", encoding="utf-8") as f:
+                json.dump(result_data, f, ensure_ascii=False, indent=2)
+            sync_log(f"[SUCCESS] Resultados guardados en JSON: {result_filename}")
+            
+            # Generar Reporte Word
+            try:
+                doc_filename = f"Reporte_{test_type.capitalize()}_{uuid.uuid4().hex[:8]}.docx"
+                doc_path = os.path.join(reports_dir, doc_filename)
+                doc_gen = DocGenerator()
+                doc_gen.generate_suite_report(test_type, result_data, doc_path)
+                sync_log(f"[SUCCESS] Reporte Word generado: {doc_filename}")
+                sync_log(f"[SUITE_DONE] {test_type}|{result_filename}|{doc_filename}")
+            except Exception as doc_err:
+                sync_log(f"[ERROR] Error generando Word: {doc_err}")
+                sync_log(f"[SUITE_DONE] {test_type}|{result_filename}")
+                
+        except Exception as e:
+            sync_log(f"[ERROR] No se pudieron guardar los resultados: {e}")
+
+    current_task = None
+    stop_event.clear()
+
+
+@app.post("/api/run-suite")
+async def run_suite(request: Request, params: SuiteParams):
+    """Inicia la ejecución de un tipo de prueba específico."""
+    global current_task
+    if current_task and current_task.is_alive():
+        return {"status": "error", "message": "Ya hay una prueba en ejecución"}
+
+    stop_event.clear()
+    pause_control["is_paused"] = False
+    pause_control["step_by_step"] = False
+    
+    if params.audit_data is not None:
+        params.audit_data["ip"] = request.client.host
+
+    current_task = threading.Thread(target=run_suite_thread, args=(params,))
+    current_task.start()
+    return {"status": "ok", "message": f"Suite '{params.test_type}' iniciada"}
+
 
 @app.get("/")
 async def serve_index():

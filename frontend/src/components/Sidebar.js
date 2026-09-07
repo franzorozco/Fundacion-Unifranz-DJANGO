@@ -285,7 +285,7 @@ function Sidebar() {
 
   return (
     <>
-      <button className="menu-toggle" onClick={() => setOpen(!open)}>
+      <button className="sidebar-menu-toggle" onClick={() => setOpen(!open)}>
         <Menu size={24} />
       </button>
 

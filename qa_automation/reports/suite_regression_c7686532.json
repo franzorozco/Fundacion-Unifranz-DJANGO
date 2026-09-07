@@ -1,0 +1,23 @@
+{
+  "type": "regression",
+  "timestamp": "2026-06-08T20:20:12.704812",
+  "frontend_url": "http://localhost:3000",
+  "summary": {
+    "total": 1,
+    "passed": 0,
+    "failed": 1,
+    "pass_rate": 0.0,
+    "regressions": 1
+  },
+  "results": [
+    {
+      "test_id": "TC-001",
+      "filename": "TC-001_Inicio_de_Sesi_n.feature",
+      "objective": "Inicio de Sesión con Credenciales. Given que se inicia la sesión When se inicia la sesión con éxito Then la sesión se inicia exitosamente And no se presentan errores Given que se inicia la sesión con credenciales When se inicia la sesión con credenciales Then la sesión se inicia con credenciales fallida And se presenta un error de selector And se muestra la siguiente evidencia en el reporte: E:\\\\django\\\\Fundacion_con_Django\\\\qa_automation\\\\reports\\\\evidencia_paso_5.png",
+      "status": "FALLA",
+      "steps_executed": 2,
+      "error": "El agente no completó el objetivo exitosamente",
+      "evidence_dir": "E:\\django\\Fundacion_con_Django\\qa_automation\\reports\\regression\\TC-001"
+    }
+  ]
+}

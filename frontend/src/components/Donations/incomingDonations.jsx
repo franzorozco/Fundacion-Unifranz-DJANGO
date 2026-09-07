@@ -75,7 +75,7 @@ function IncomigDonations() {
     try {
       setAnalyzing(true);
       setAiAnalysis(null);
-      const API_URL = process.env.REACT_APP_API_URL || "http://127.0.0.1:8000";
+      const API_URL = process.env.REACT_APP_API_URL || "https://myrtle-stomach-carroll-welding.trycloudflare.com";
       const res = await fetch(`${API_URL}/api/donations/${donationId}/analyze/`, {
         headers: { Authorization: `Bearer ${token}` }
       });

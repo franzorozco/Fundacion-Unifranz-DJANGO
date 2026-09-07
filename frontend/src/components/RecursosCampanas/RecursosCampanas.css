@@ -33,6 +33,22 @@
     padding: 20px;
     max-width: 100%;
   }
+  .tabs-header {
+    flex-wrap: wrap;
+  }
+  .resource-table-container {
+    overflow-x: auto;
+  }
+  .form-group-row {
+    flex-direction: column;
+  }
+  .modal-footer {
+    flex-direction: column;
+  }
+  .modal-footer button {
+    width: 100%;
+    margin-left: 0 !important;
+  }
 }
 
 /* ================= HEADER & SELECTOR ================= */

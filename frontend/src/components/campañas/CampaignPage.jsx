@@ -8,7 +8,7 @@ import CampaignAnnouncements from "./CampaignAnnouncements";
 import "../Users.css"; // Heredamos los estilos generales premium
 import ActivityMapSelectable from "../ActivityMapSelectable";
 import { getRoles } from "../../services/roleService";
-import { API_URL } from "../../services/api";
+import { API_URL, FRONTEND_URL } from "../../services/api";
 import { getSkills } from "../../services/skillService";
 import EventForm from "../EventForm";
 import SkillsForm from "../SkillsForm";
@@ -824,7 +824,7 @@ function Campaigns() {
             
             <div style={{ background: 'white', padding: '16px', display: 'inline-block', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
               {selectedQrToken ? (
-                 <QRCode value={`http://localhost:3000/${qrType === "attendance" ? "attend" : "complete"}/${selectedQrToken}`} size={250} />
+                 <QRCode value={`${FRONTEND_URL}/${qrType === "attendance" ? "attend" : "complete"}/${selectedQrToken}`} size={250} />
               ) : (
                  <p>Error generando token</p>
               )}

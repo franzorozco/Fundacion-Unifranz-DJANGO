@@ -76,46 +76,7 @@ class Campaign(models.Model):
     def __str__(self):
         return self.title
 
-    class CampaignStatus(models.TextChoices):
-        DRAFT = "draft", "Borrador"
-        ACTIVE = "active", "Activa"
-        PAUSED = "paused", "Pausada"
-        FINISHED = "finished", "Finalizada"
 
-    title = models.CharField(max_length=255)
-    description = models.TextField()
-
-    # 🖼️ NUEVO
-    image = models.ImageField(upload_to="campaigns/", null=True, blank=True)
-
-    created_by = models.ForeignKey(
-        User,
-        on_delete=models.CASCADE,
-        related_name="campaigns"
-    )
-
-    status = models.CharField(
-        max_length=20,
-        choices=CampaignStatus.choices,
-        default=CampaignStatus.DRAFT
-    )
-
-    start_date = models.DateField()
-    end_date = models.DateField(null=True, blank=True)
-
-    # 🎯 META MÁS REAL
-    goal_description = models.TextField(blank=True, null=True)
-    goal_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
-
-    # 📍 UBICACIÓN GENERAL
-    city = models.CharField(max_length=100, blank=True, null=True)
-    country = models.CharField(max_length=100, default="Bolivia")
-
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    def __str__(self):
-        return self.title
         
 # =========================
 # ACTIVIDADES DE CAMPAÑA

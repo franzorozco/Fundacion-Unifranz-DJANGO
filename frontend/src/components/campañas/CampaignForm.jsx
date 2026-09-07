@@ -173,8 +173,23 @@ const handleCopilotGenerate = (data) => {
     const formData = new FormData();
     Object.keys(form).forEach((key) => {
       const val = form[key];
+      // DRF rejects string URLs for ImageFields. Only append if it's a File object.
+      if (key === "image" && typeof val === "string") {
+        return;
+      }
+      
       if (val !== null && val !== undefined && val !== "") {
-        formData.append(key, val);
+        // Asegurar que si es un archivo se envíe explícitamente con su nombre
+        if (key === "image" && typeof val === "object" && val.name) {
+          let fileName = val.name;
+          if (fileName.length > 50) {
+            const ext = fileName.includes('.') ? fileName.split('.').pop() : 'jpg';
+            fileName = `img_${Date.now()}.${ext}`;
+          }
+          formData.append(key, val, fileName);
+        } else {
+          formData.append(key, val);
+        }
       } else if (val === false || val === 0) {
         formData.append(key, val);
       } else if (key === "manager") {
@@ -197,7 +212,11 @@ const handleCopilotGenerate = (data) => {
     } catch (error) {
       console.error("Error al guardar campaña:", error);
       console.error("Detalles del servidor:", error.response?.data);
-      toast.error("Hubo un error al guardar. Verifica los campos e inténtalo de nuevo.");
+      if (error.response?.data?.image) {
+        console.error("MENSAJE EXACTO DEL ERROR DE IMAGEN:", error.response.data.image[0]);
+      }
+      const serverDetails = error.response?.data ? JSON.stringify(error.response.data) : "";
+      toast.error(`Hubo un error al guardar. Detalles: ${serverDetails}`);
     }
   };
 

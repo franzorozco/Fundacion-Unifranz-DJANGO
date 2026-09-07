@@ -405,16 +405,17 @@ function DonateCampaign() {
                 Limpiar imágenes
               </button>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', flexWrap: 'wrap', gap: '10px' }}>
                 <h3 style={{ margin: 0 }}>
                   <Package size={16} /> Artículos a donar
                 </h3>
                 <button 
                   type="button" 
+                  className="copilot-trigger-btn"
                   onClick={() => setIsCopilotOpen(true)}
-                  style={{ background: "linear-gradient(135deg, #4f46e5 0%, #8b5cf6 100%)", color: "white", border: "none", borderRadius: "8px", padding: "6px 12px", display: "flex", alignItems: "center", gap: "6px", cursor: "pointer", fontWeight: "600", fontSize: "0.85rem" }}
+                  style={{ background: "linear-gradient(135deg, #4f46e5 0%, #8b5cf6 100%)", color: "white", border: "none", borderRadius: "8px", padding: "8px 16px", display: "flex", alignItems: "center", gap: "6px", cursor: "pointer", fontWeight: "700", fontSize: "0.9rem", boxShadow: "0 4px 10px rgba(139, 92, 246, 0.3)" }}
                 >
-                  <Sparkles size={14} /> Auto-completar
+                  <Sparkles size={16} /> Auto-completar con IA
                 </button>
               </div>
 

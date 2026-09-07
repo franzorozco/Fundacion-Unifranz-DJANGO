@@ -1,0 +1,1472 @@
+{
+  "type": "whitebox",
+  "timestamp": "2026-06-08T21:03:37.778358",
+  "backend_root": "E:\\django\\Fundacion_con_Django\\backend",
+  "summary": {
+    "files_analyzed": 31,
+    "total_findings": 100,
+    "errors": 3,
+    "warnings": 65,
+    "info": 32,
+    "quality_score": 0
+  },
+  "findings_by_file": {
+    "campaigns/views.py": [
+      {
+        "severity": "WARNING",
+        "issue": "La función `api_cancel_application` en views.py no tiene bloque try/except",
+        "line": 215,
+        "recommendation": "Envuelve la lógica de la vista en try/except para manejar errores inesperados.",
+        "file": "campaigns/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de paginación en la vista CampaignActivityViewSet",
+        "line": 0,
+        "recommendation": "Agregar paginación a la vista CampaignActivityViewSet utilizando el método `paginate_queryset` de `viewsets.ModelViewSet`",
+        "file": "campaigns/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de paginación en la vista CampaignAnnouncementViewSet",
+        "line": 0,
+        "recommendation": "Agregar paginación a la vista CampaignAnnouncementViewSet utilizando el método `paginate_queryset` de `viewsets.ModelViewSet`",
+        "file": "campaigns/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de paginación en la vista ActivityVolunteerViewSet",
+        "line": 0,
+        "recommendation": "Agregar paginación a la vista ActivityVolunteerViewSet utilizando el método `paginate_queryset` de `viewsets.ModelViewSet`",
+        "file": "campaigns/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Lógica de negocio en serializers que debería estar en models/services",
+        "line": 0,
+        "recommendation": "Mover la lógica de negocio relacionada con la validación de datos a los modelos o servicios correspondientes",
+        "file": "campaigns/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de índice en el campo `manager` del modelo `Campaign`",
+        "line": 0,
+        "recommendation": "Agregar un índice al campo `manager` del modelo `Campaign` para mejorar las búsquedas frecuentes",
+        "file": "campaigns/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de índice en el campo `responsable` del modelo `CampaignActivity`",
+        "line": 0,
+        "recommendation": "Agregar un índice al campo `responsable` del modelo `CampaignActivity` para mejorar las búsquedas frecuentes",
+        "file": "campaigns/views.py"
+      }
+    ],
+    "campaigns/models.py": [
+      {
+        "severity": "WARNING",
+        "issue": "Falta de uso de select_related o prefetch_related en la relación CampaignActivity.campaign",
+        "line": 0,
+        "recommendation": "Agregar select_related o prefetch_related en la relación CampaignActivity.campaign para evitar Queries N+1",
+        "file": "campaigns/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de índice en el campo Campaign.title",
+        "line": 0,
+        "recommendation": "Agregar un índice en el campo Campaign.title para mejorar las búsquedas frecuentes",
+        "file": "campaigns/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de índice en el campo Campaign.description",
+        "line": 0,
+        "recommendation": "Agregar un índice en el campo Campaign.description para mejorar las búsquedas frecuentes",
+        "file": "campaigns/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de índice en el campo Campaign.manager",
+        "line": 0,
+        "recommendation": "Agregar un índice en el campo Campaign.manager para mejorar las búsquedas frecuentes",
+        "file": "campaigns/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de índice en el campo Campaign.created_by",
+        "line": 0,
+        "recommendation": "Agregar un índice en el campo Campaign.created_by para mejorar las búsquedas frecuentes",
+        "file": "campaigns/models.py"
+      }
+    ],
+    "users/views.py": [
+      {
+        "severity": "INFO",
+        "issue": "Permiso `AllowAny` — verifica que este endpoint no expone datos sensibles",
+        "line": 2,
+        "code_snippet": "from rest_framework.permissions import IsAuthenticated, AllowAny",
+        "recommendation": "Revisar y corregir antes de desplegar en producción.",
+        "file": "users/views.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "Permiso `AllowAny` — verifica que este endpoint no expone datos sensibles",
+        "line": 30,
+        "code_snippet": "return [permissions.AllowAny()]",
+        "recommendation": "Revisar y corregir antes de desplegar en producción.",
+        "file": "users/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de paginación en la vista UserViewSet",
+        "line": 0,
+        "recommendation": "Agregar paginación a la vista UserViewSet utilizando el método `paginate_queryset` de `rest_framework.viewsets.ModelViewSet`",
+        "file": "users/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de paginación en la vista RoleViewSet",
+        "line": 0,
+        "recommendation": "Agregar paginación a la vista RoleViewSet utilizando el método `paginate_queryset` de `rest_framework.viewsets.ModelViewSet`",
+        "file": "users/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de paginación en la vista SkillViewSet",
+        "line": 0,
+        "recommendation": "Agregar paginación a la vista SkillViewSet utilizando el método `paginate_queryset` de `rest_framework.viewsets.ModelViewSet`",
+        "file": "users/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Queries N+1 en la vista UserViewSet",
+        "line": 0,
+        "recommendation": "Agregar `select_related` o `prefetch_related` a la vista UserViewSet para evitar consultas N+1",
+        "file": "users/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Lógica de negocio en el método `get_queryset` de la vista UserViewSet",
+        "line": 0,
+        "recommendation": "Mover la lógica de negocio a un servicio o modelo para mantener la separación de responsabilidades",
+        "file": "users/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de índice en el campo `role` del modelo `User`",
+        "line": 0,
+        "recommendation": "Agregar un índice al campo `role` del modelo `User` para mejorar las consultas",
+        "file": "users/views.py"
+      }
+    ],
+    "users/models.py": [
+      {
+        "severity": "ERROR",
+        "issue": "Contraseña por defecto débil en código fuente",
+        "line": 205,
+        "code_snippet": "admin_password = \"123456\"",
+        "recommendation": "Revisar y corregir antes de desplegar en producción.",
+        "file": "users/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de uso de select_related o prefetch_related en la relación User-VolunteerProfile",
+        "line": 0,
+        "recommendation": "Agregar select_related o prefetch_related en la relación User-VolunteerProfile para evitar Queries N+1",
+        "file": "users/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de uso de select_related o prefetch_related en la relación User-Availability",
+        "line": 0,
+        "recommendation": "Agregar select_related o prefetch_related en la relación User-Availability para evitar Queries N+1",
+        "file": "users/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de uso de select_related o prefetch_related en la relación User-UserSkill",
+        "line": 0,
+        "recommendation": "Agregar select_related o prefetch_related en la relación User-UserSkill para evitar Queries N+1",
+        "file": "users/models.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "El campo 'lat' y 'lng' en la clase VolunteerProfile no tienen índices para búsquedas frecuentes",
+        "line": 0,
+        "recommendation": "Agregar un índice a los campos 'lat' y 'lng' en la clase VolunteerProfile para mejorar el rendimiento de las búsquedas",
+        "file": "users/models.py"
+      }
+    ],
+    "donations/views.py": [
+      {
+        "severity": "WARNING",
+        "issue": "La función `api_all_donations` en views.py no tiene bloque try/except",
+        "line": 115,
+        "recommendation": "Envuelve la lógica de la vista en try/except para manejar errores inesperados.",
+        "file": "donations/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "La función `api_user_donations` en views.py no tiene bloque try/except",
+        "line": 126,
+        "recommendation": "Envuelve la lógica de la vista en try/except para manejar errores inesperados.",
+        "file": "donations/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "La función `api_campaign_donations` en views.py no tiene bloque try/except",
+        "line": 139,
+        "recommendation": "Envuelve la lógica de la vista en try/except para manejar errores inesperados.",
+        "file": "donations/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "La función `api_update_status` en views.py no tiene bloque try/except",
+        "line": 160,
+        "recommendation": "Envuelve la lógica de la vista en try/except para manejar errores inesperados.",
+        "file": "donations/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "La función `api_donation_value` en views.py no tiene bloque try/except",
+        "line": 179,
+        "recommendation": "Envuelve la lógica de la vista en try/except para manejar errores inesperados.",
+        "file": "donations/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "La función `api_campaign_summary` en views.py no tiene bloque try/except",
+        "line": 189,
+        "recommendation": "Envuelve la lógica de la vista en try/except para manejar errores inesperados.",
+        "file": "donations/views.py"
+      },
+      {
+        "severity": "ERROR",
+        "issue": "Falta de paginación en la vista DonationDetailView",
+        "line": 0,
+        "recommendation": "Agregar paginación a la vista DonationDetailView utilizando el método `paginate_queryset` de `rest_framework.pagination.PageNumberPagination`",
+        "file": "donations/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Lógica de negocio en la vista api_create_donation",
+        "line": 0,
+        "recommendation": "Mover la lógica de negocio a un servicio o modelo para mejorar la separación de responsabilidades y facilitar la prueba y mantenimiento",
+        "file": "donations/views.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "Falta de índices en el campo `donor_id` del modelo `Donation`",
+        "line": 0,
+        "recommendation": "Agregar un índice al campo `donor_id` del modelo `Donation` para mejorar el rendimiento de las consultas",
+        "file": "donations/views.py"
+      }
+    ],
+    "donations/models.py": [
+      {
+        "severity": "WARNING",
+        "issue": "Falta de paginación en la vista que retorna datos sensibles",
+        "line": 0,
+        "recommendation": "Agregar paginación a la vista para evitar la exposición de grandes cantidades de datos",
+        "file": "donations/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de autenticación en algunos endpoints",
+        "line": 0,
+        "recommendation": "Agregar autenticación a los endpoints que requieren acceso restringido",
+        "file": "donations/models.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "Lógica de negocio en serializers que debería estar en models/services",
+        "line": 0,
+        "recommendation": "Mover la lógica de negocio a servicios específicos en el modelo o en un servicio separado",
+        "file": "donations/models.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "Falta de índices en campos de modelo para búsquedas frecuentes",
+        "line": 0,
+        "recommendation": "Agregar índices a los campos de modelo que se utilizan frecuentemente en consultas",
+        "file": "donations/models.py"
+      }
+    ],
+    "volunteer/views.py": [
+      {
+        "severity": "WARNING",
+        "issue": "La función `under_review` en views.py no tiene bloque try/except",
+        "line": 156,
+        "recommendation": "Envuelve la lógica de la vista en try/except para manejar errores inesperados.",
+        "file": "volunteer/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "La función `schedule_interview` en views.py no tiene bloque try/except",
+        "line": 175,
+        "recommendation": "Envuelve la lógica de la vista en try/except para manejar errores inesperados.",
+        "file": "volunteer/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de paginación en la vista que devuelve datos sensibles",
+        "line": 0,
+        "recommendation": "Agregar paginación a la vista para evitar devolver demasiados datos a la vez",
+        "file": "volunteer/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Lógica de negocio en serializer que debería estar en modelo o servicio",
+        "line": 0,
+        "recommendation": "Mover la lógica de negocio a un modelo o servicio para mantener la separación de responsabilidades",
+        "file": "volunteer/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de índice en campo de modelo para búsquedas frecuentes",
+        "line": 0,
+        "recommendation": "Agregar índice al campo de modelo para mejorar el rendimiento de las búsquedas",
+        "file": "volunteer/views.py"
+      }
+    ],
+    "volunteer/models.py": [
+      {
+        "severity": "INFO",
+        "issue": "El modelo `VolunteerAvailability` no tiene método `__str__` definido",
+        "line": 327,
+        "recommendation": "Agrega un __str__ para mejor legibilidad en el admin de Django.",
+        "file": "volunteer/models.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "El modelo `VolunteerAssignmentLog` no tiene método `__str__` definido",
+        "line": 460,
+        "recommendation": "Agrega un __str__ para mejor legibilidad en el admin de Django.",
+        "file": "volunteer/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de índice en el campo 'ci' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+        "line": 0,
+        "recommendation": "Agregar un índice en el campo 'ci' del modelo VolunteerApplication.",
+        "file": "volunteer/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de índice en el campo 'telefono' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+        "line": 0,
+        "recommendation": "Agregar un índice en el campo 'telefono' del modelo VolunteerApplication.",
+        "file": "volunteer/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de índice en el campo 'direccion' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+        "line": 0,
+        "recommendation": "Agregar un índice en el campo 'direccion' del modelo VolunteerApplication.",
+        "file": "volunteer/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de índice en el campo 'ciudad' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+        "line": 0,
+        "recommendation": "Agregar un índice en el campo 'ciudad' del modelo VolunteerApplication.",
+        "file": "volunteer/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de índice en el campo 'ocupacion' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+        "line": 0,
+        "recommendation": "Agregar un índice en el campo 'ocupacion' del modelo VolunteerApplication.",
+        "file": "volunteer/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de índice en el campo 'genero' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+        "line": 0,
+        "recommendation": "Agregar un índice en el campo 'genero' del modelo VolunteerApplication.",
+        "file": "volunteer/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de índice en el campo 'disponibilidad' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+        "line": 0,
+        "recommendation": "Agregar un índice en el campo 'disponibilidad' del modelo VolunteerApplication.",
+        "file": "volunteer/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de índice en el campo 'salud' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+        "line": 0,
+        "recommendation": "Agregar un índice en el campo 'salud' del modelo VolunteerApplication.",
+        "file": "volunteer/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de índice en el campo 'motivacion' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+        "line": 0,
+        "recommendation": "Agregar un índice en el campo 'motivacion' del modelo VolunteerApplication.",
+        "file": "volunteer/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de índice en el campo 'experiencia' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+        "line": 0,
+        "recommendation": "Agregar un índice en el campo 'experiencia' del modelo VolunteerApplication.",
+        "file": "volunteer/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de índice en el campo 'admin_comment' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+        "line": 0,
+        "recommendation": "Agregar un índice en el campo 'admin_comment' del modelo VolunteerApplication.",
+        "file": "volunteer/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de índice en el campo 'reviewed_by' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+        "line": 0,
+        "recommendation": "Agregar un índice en el campo 'reviewed_by' del modelo VolunteerApplication.",
+        "file": "volunteer/models.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "El campo 'foto_actual' del modelo VolunteerApplication no tiene un índice, pero es un campo de imagen, por lo que no es probable que se utilice en consultas de búsqueda.",
+        "line": 0,
+        "recommendation": "No es necesario agregar un índice en el campo 'foto_actual' del modelo VolunteerApplication.",
+        "file": "volunteer/models.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "El campo 'carnet_identidad' del modelo VolunteerApplication no tiene un índice, pero es un campo de archivo, por lo que no es probable que se utilice en consultas de búsqueda.",
+        "line": 0,
+        "recommendation": "No es necesario agregar un índice en el campo 'carnet_identidad' del modelo VolunteerApplication.",
+        "file": "volunteer/models.py"
+      }
+    ],
+    "aid_requests/views.py": [
+      {
+        "severity": "WARNING",
+        "issue": "Falta de paginación en la vista HelpRequestViewSet",
+        "line": 0,
+        "recommendation": "Agregar paginación a la vista HelpRequestViewSet para evitar la exposición de datos sensibles",
+        "file": "aid_requests/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Lógica de negocio en serializers que debería estar en models/services",
+        "line": 0,
+        "recommendation": "Mover la lógica de negocio relacionada con la asignación de verificadores a un servicio o modelo",
+        "file": "aid_requests/views.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "Falta de índice en el campo 'user' del modelo HelpRequest",
+        "line": 0,
+        "recommendation": "Agregar un índice al campo 'user' del modelo HelpRequest para mejorar las búsquedas",
+        "file": "aid_requests/views.py"
+      }
+    ],
+    "aid_requests/models.py": [
+      {
+        "severity": "WARNING",
+        "issue": "Falta de uso de select_related o prefetch_related en la relación HelpRequestItem con HelpRequest",
+        "line": 0,
+        "recommendation": "Agregar select_related o prefetch_related en la relación HelpRequestItem con HelpRequest en la vista que utiliza esta relación",
+        "file": "aid_requests/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de uso de select_related o prefetch_related en la relación HelpRequestVerificationAssignment con HelpRequest",
+        "line": 0,
+        "recommendation": "Agregar select_related o prefetch_related en la relación HelpRequestVerificationAssignment con HelpRequest en la vista que utiliza esta relación",
+        "file": "aid_requests/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de uso de select_related o prefetch_related en la relación HelpRequestVerificationReport con HelpRequest",
+        "line": 0,
+        "recommendation": "Agregar select_related o prefetch_related en la relación HelpRequestVerificationReport con HelpRequest en la vista que utiliza esta relación",
+        "file": "aid_requests/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "La vista que retorna datos sensibles (como el email del usuario) no tiene paginación",
+        "line": 0,
+        "recommendation": "Agregar paginación a la vista que retorna datos sensibles",
+        "file": "aid_requests/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "El endpoint que crea un HelpRequest no requiere autenticación",
+        "line": 0,
+        "recommendation": "Agregar autenticación al endpoint que crea un HelpRequest",
+        "file": "aid_requests/models.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "La lógica de negocio en serializers debería estar en models/services",
+        "line": 0,
+        "recommendation": "Mover la lógica de negocio a models/services",
+        "file": "aid_requests/models.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "El campo 'lat' y 'lng' de la clase HelpRequest no tiene índice para búsquedas frecuentes",
+        "line": 0,
+        "recommendation": "Agregar índice a los campos 'lat' y 'lng' de la clase HelpRequest",
+        "file": "aid_requests/models.py"
+      }
+    ],
+    "task/views.py": [
+      {
+        "severity": "INFO",
+        "issue": "Permiso `AllowAny` — verifica que este endpoint no expone datos sensibles",
+        "line": 52,
+        "code_snippet": "permissions.AllowAny()",
+        "recommendation": "Revisar y corregir antes de desplegar en producción.",
+        "file": "task/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de paginación en la vista TaskViewSet",
+        "line": 0,
+        "recommendation": "Agregar paginación a la vista TaskViewSet utilizando la clase Paginator de Django Rest Framework",
+        "file": "task/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Lógica de negocio en serializers que debería estar en models/services",
+        "line": 0,
+        "recommendation": "Mover la lógica de negocio relacionada con la creación y actualización de tareas a un servicio o modelo correspondiente",
+        "file": "task/views.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "Falta de índices en campos de modelo para búsquedas frecuentes",
+        "line": 0,
+        "recommendation": "Agregar índices a los campos de modelo que se utilizan frecuentemente en consultas, como `is_deleted` y `created_by`",
+        "file": "task/views.py"
+      }
+    ],
+    "task/models.py": [
+      {
+        "severity": "WARNING",
+        "issue": "Falta de uso de select_related o prefetch_related en la relación TaskVolunteer.task",
+        "line": 0,
+        "recommendation": "Usar select_related o prefetch_related para evitar consultas N+1",
+        "file": "task/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de uso de select_related o prefetch_related en la relación TaskVolunteer.volunteer",
+        "line": 0,
+        "recommendation": "Usar select_related o prefetch_related para evitar consultas N+1",
+        "file": "task/models.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "La clase TaskVolunteer.status utiliza un TextChoices con un nombre de campo que no sigue la convención de nombres de Python",
+        "line": 0,
+        "recommendation": "Renombrar el campo status a un nombre que siga la convención de nombres de Python",
+        "file": "task/models.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "La clase TaskVolunteer.VolunteerStatus utiliza un nombre que no sigue la convención de nombres de Python",
+        "line": 0,
+        "recommendation": "Renombrar la clase VolunteerStatus a un nombre que siga la convención de nombres de Python",
+        "file": "task/models.py"
+      }
+    ],
+    "core/views.py": [
+      {
+        "severity": "INFO",
+        "issue": "Permiso `AllowAny` — verifica que este endpoint no expone datos sensibles",
+        "line": 10,
+        "code_snippet": "from rest_framework.permissions import AllowAny",
+        "recommendation": "Revisar y corregir antes de desplegar en producción.",
+        "file": "core/views.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "Permiso `AllowAny` — verifica que este endpoint no expone datos sensibles",
+        "line": 25,
+        "code_snippet": "permission_classes = [AllowAny]",
+        "recommendation": "Revisar y corregir antes de desplegar en producción.",
+        "file": "core/views.py"
+      },
+      {
+        "severity": "ERROR",
+        "issue": "Falta de paginación en la vista MyActivityView",
+        "line": 0,
+        "recommendation": "Agregar paginación utilizando `paginate_queryset` o `paginate_queryset_list`",
+        "file": "core/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Queries N+1 en la vista MyActivityView",
+        "line": 0,
+        "recommendation": "Agregar `select_related` o `prefetch_related` para evitar consultas adicionales",
+        "file": "core/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Vista social_login_success no requiere autenticación",
+        "line": 0,
+        "recommendation": "Agregar `permission_classes = [IsAuthenticated]` a la vista",
+        "file": "core/views.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "Lógica de negocio en la vista MyActivityView",
+        "line": 0,
+        "recommendation": "Considerar mover la lógica de negocio a un servicio o modelo",
+        "file": "core/views.py"
+      }
+    ],
+    "core/models.py": [
+      {
+        "severity": "INFO",
+        "issue": "El modelo `Donacion` no tiene método `__str__` definido",
+        "line": 3,
+        "recommendation": "Agrega un __str__ para mejor legibilidad en el admin de Django.",
+        "file": "core/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "La clase Donacion no tiene campos definidos. Es posible que deba agregar campos para almacenar información sobre las donaciones.",
+        "line": 0,
+        "recommendation": "Agregar campos necesarios para la clase Donacion, como nombre, monto, fecha de donación, etc.",
+        "file": "core/models.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "No se han encontrado queries N+1, select_related o prefetch_related en el código proporcionado.",
+        "line": 0,
+        "recommendation": "Revisar el código para asegurarse de que se están utilizando select_related o prefetch_related en las consultas que involucran relaciones entre modelos.",
+        "file": "core/models.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "No se han encontrado vistas que retornan datos sensibles sin paginación.",
+        "line": 0,
+        "recommendation": "Revisar las vistas para asegurarse de que se están utilizando paginación adecuada para proteger la privacidad de los datos.",
+        "file": "core/models.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "No se han encontrado endpoints que deberían requerir autenticación y no la tienen.",
+        "line": 0,
+        "recommendation": "Revisar las rutas de la aplicación para asegurarse de que se están utilizando autenticación adecuada para proteger los endpoints sensibles.",
+        "file": "core/models.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "No se han encontrado lógica de negocio en serializers que debería estar en models/services.",
+        "line": 0,
+        "recommendation": "Revisar los serializers para asegurarse de que no contienen lógica de negocio que debería estar en modelos o servicios.",
+        "file": "core/models.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "No se han encontrado campos de modelo sin índices para búsquedas frecuentes.",
+        "line": 0,
+        "recommendation": "Revisar los modelos para asegurarse de que los campos que se buscan frecuentemente tienen índices adecuados para mejorar el rendimiento de las consultas.",
+        "file": "core/models.py"
+      }
+    ],
+    "agents/views.py": [
+      {
+        "severity": "WARNING",
+        "issue": "Queries N+1: El método `conversation.messages.all().order_by('created_at')[:15]` puede generar un problema de Queries N+1. Se recomienda utilizar `select_related()` o `prefetch_related()` para mejorar el rendimiento.",
+        "line": 24,
+        "recommendation": "Reemplazar `conversation.messages.all().order_by('created_at')[:15]` con `conversation.messages.select_related('conversation').order_by('created_at')[:15]` o `conversation.messages.prefetch_related('conversation').order_by('created_at')[:15]`",
+        "file": "agents/views.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Queries N+1: El método `AgentMessage.objects.create()` puede generar un problema de Queries N+1. Se recomienda utilizar `select_related()` o `prefetch_related()` para mejorar el rendimiento.",
+        "line": 43,
+        "recommendation": "Reemplazar `AgentMessage.objects.create()` con `AgentMessage.objects.select_related('conversation').create()` o `AgentMessage.objects.prefetch_related('conversation').create()`",
+        "file": "agents/views.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "La vista `AgentChatView` no tiene paginación. Se recomienda agregar paginación para evitar problemas de rendimiento.",
+        "line": 0,
+        "recommendation": "Agregar paginación utilizando `paginate_queryset()` o `paginate_queryset()`",
+        "file": "agents/views.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "La vista `AgentChatView` no tiene autenticación. Se recomienda agregar autenticación utilizando `permission_classes`.",
+        "line": 0,
+        "recommendation": "Agregar `permission_classes = [IsAuthenticated]` en la vista `AgentChatView`",
+        "file": "agents/views.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "La lógica de negocio de la respuesta del agente se encuentra en la vista. Se recomienda moverla a un servicio o modelo.",
+        "line": 0,
+        "recommendation": "Mover la lógica de negocio a un servicio o modelo",
+        "file": "agents/views.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "El campo `title` del modelo `AgentConversation` no tiene índice. Se recomienda agregar un índice para mejorar las búsquedas.",
+        "line": 0,
+        "recommendation": "Agregar un índice en el campo `title` del modelo `AgentConversation`",
+        "file": "agents/views.py"
+      }
+    ],
+    "agents/models.py": [
+      {
+        "severity": "WARNING",
+        "issue": "Falta de uso de select_related o prefetch_related en la relación AgentMessage.conversation",
+        "line": 0,
+        "recommendation": "Agregar select_related o prefetch_related en la relación AgentMessage.conversation para evitar Queries N+1",
+        "file": "agents/models.py"
+      },
+      {
+        "severity": "WARNING",
+        "issue": "Falta de uso de select_related o prefetch_related en la relación AgentConversation.user",
+        "line": 0,
+        "recommendation": "Agregar select_related o prefetch_related en la relación AgentConversation.user para evitar Queries N+1",
+        "file": "agents/models.py"
+      },
+      {
+        "severity": "INFO",
+        "issue": "El campo DocumentKnowledge.embedding no tiene índice, lo que puede afectar las búsquedas frecuentes",
+        "line": 0,
+        "recommendation": "Agregar un índice al campo DocumentKnowledge.embedding para mejorar las búsquedas",
+        "file": "agents/models.py"
+      }
+    ],
+    "backend/settings.py": [
+      {
+        "severity": "INFO",
+        "issue": "DEBUG=True en configuración — no usar en producción",
+        "line": 8,
+        "code_snippet": "DEBUG = True",
+        "recommendation": "Revisar y corregir antes de desplegar en producción.",
+        "file": "backend/settings.py"
+      }
+    ]
+  },
+  "all_findings": [
+    {
+      "severity": "WARNING",
+      "issue": "La función `api_cancel_application` en views.py no tiene bloque try/except",
+      "line": 215,
+      "recommendation": "Envuelve la lógica de la vista en try/except para manejar errores inesperados.",
+      "file": "campaigns/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de paginación en la vista CampaignActivityViewSet",
+      "line": 0,
+      "recommendation": "Agregar paginación a la vista CampaignActivityViewSet utilizando el método `paginate_queryset` de `viewsets.ModelViewSet`",
+      "file": "campaigns/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de paginación en la vista CampaignAnnouncementViewSet",
+      "line": 0,
+      "recommendation": "Agregar paginación a la vista CampaignAnnouncementViewSet utilizando el método `paginate_queryset` de `viewsets.ModelViewSet`",
+      "file": "campaigns/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de paginación en la vista ActivityVolunteerViewSet",
+      "line": 0,
+      "recommendation": "Agregar paginación a la vista ActivityVolunteerViewSet utilizando el método `paginate_queryset` de `viewsets.ModelViewSet`",
+      "file": "campaigns/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Lógica de negocio en serializers que debería estar en models/services",
+      "line": 0,
+      "recommendation": "Mover la lógica de negocio relacionada con la validación de datos a los modelos o servicios correspondientes",
+      "file": "campaigns/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de índice en el campo `manager` del modelo `Campaign`",
+      "line": 0,
+      "recommendation": "Agregar un índice al campo `manager` del modelo `Campaign` para mejorar las búsquedas frecuentes",
+      "file": "campaigns/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de índice en el campo `responsable` del modelo `CampaignActivity`",
+      "line": 0,
+      "recommendation": "Agregar un índice al campo `responsable` del modelo `CampaignActivity` para mejorar las búsquedas frecuentes",
+      "file": "campaigns/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de uso de select_related o prefetch_related en la relación CampaignActivity.campaign",
+      "line": 0,
+      "recommendation": "Agregar select_related o prefetch_related en la relación CampaignActivity.campaign para evitar Queries N+1",
+      "file": "campaigns/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de índice en el campo Campaign.title",
+      "line": 0,
+      "recommendation": "Agregar un índice en el campo Campaign.title para mejorar las búsquedas frecuentes",
+      "file": "campaigns/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de índice en el campo Campaign.description",
+      "line": 0,
+      "recommendation": "Agregar un índice en el campo Campaign.description para mejorar las búsquedas frecuentes",
+      "file": "campaigns/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de índice en el campo Campaign.manager",
+      "line": 0,
+      "recommendation": "Agregar un índice en el campo Campaign.manager para mejorar las búsquedas frecuentes",
+      "file": "campaigns/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de índice en el campo Campaign.created_by",
+      "line": 0,
+      "recommendation": "Agregar un índice en el campo Campaign.created_by para mejorar las búsquedas frecuentes",
+      "file": "campaigns/models.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "Permiso `AllowAny` — verifica que este endpoint no expone datos sensibles",
+      "line": 2,
+      "code_snippet": "from rest_framework.permissions import IsAuthenticated, AllowAny",
+      "recommendation": "Revisar y corregir antes de desplegar en producción.",
+      "file": "users/views.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "Permiso `AllowAny` — verifica que este endpoint no expone datos sensibles",
+      "line": 30,
+      "code_snippet": "return [permissions.AllowAny()]",
+      "recommendation": "Revisar y corregir antes de desplegar en producción.",
+      "file": "users/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de paginación en la vista UserViewSet",
+      "line": 0,
+      "recommendation": "Agregar paginación a la vista UserViewSet utilizando el método `paginate_queryset` de `rest_framework.viewsets.ModelViewSet`",
+      "file": "users/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de paginación en la vista RoleViewSet",
+      "line": 0,
+      "recommendation": "Agregar paginación a la vista RoleViewSet utilizando el método `paginate_queryset` de `rest_framework.viewsets.ModelViewSet`",
+      "file": "users/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de paginación en la vista SkillViewSet",
+      "line": 0,
+      "recommendation": "Agregar paginación a la vista SkillViewSet utilizando el método `paginate_queryset` de `rest_framework.viewsets.ModelViewSet`",
+      "file": "users/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Queries N+1 en la vista UserViewSet",
+      "line": 0,
+      "recommendation": "Agregar `select_related` o `prefetch_related` a la vista UserViewSet para evitar consultas N+1",
+      "file": "users/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Lógica de negocio en el método `get_queryset` de la vista UserViewSet",
+      "line": 0,
+      "recommendation": "Mover la lógica de negocio a un servicio o modelo para mantener la separación de responsabilidades",
+      "file": "users/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de índice en el campo `role` del modelo `User`",
+      "line": 0,
+      "recommendation": "Agregar un índice al campo `role` del modelo `User` para mejorar las consultas",
+      "file": "users/views.py"
+    },
+    {
+      "severity": "ERROR",
+      "issue": "Contraseña por defecto débil en código fuente",
+      "line": 205,
+      "code_snippet": "admin_password = \"123456\"",
+      "recommendation": "Revisar y corregir antes de desplegar en producción.",
+      "file": "users/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de uso de select_related o prefetch_related en la relación User-VolunteerProfile",
+      "line": 0,
+      "recommendation": "Agregar select_related o prefetch_related en la relación User-VolunteerProfile para evitar Queries N+1",
+      "file": "users/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de uso de select_related o prefetch_related en la relación User-Availability",
+      "line": 0,
+      "recommendation": "Agregar select_related o prefetch_related en la relación User-Availability para evitar Queries N+1",
+      "file": "users/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de uso de select_related o prefetch_related en la relación User-UserSkill",
+      "line": 0,
+      "recommendation": "Agregar select_related o prefetch_related en la relación User-UserSkill para evitar Queries N+1",
+      "file": "users/models.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "El campo 'lat' y 'lng' en la clase VolunteerProfile no tienen índices para búsquedas frecuentes",
+      "line": 0,
+      "recommendation": "Agregar un índice a los campos 'lat' y 'lng' en la clase VolunteerProfile para mejorar el rendimiento de las búsquedas",
+      "file": "users/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "La función `api_all_donations` en views.py no tiene bloque try/except",
+      "line": 115,
+      "recommendation": "Envuelve la lógica de la vista en try/except para manejar errores inesperados.",
+      "file": "donations/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "La función `api_user_donations` en views.py no tiene bloque try/except",
+      "line": 126,
+      "recommendation": "Envuelve la lógica de la vista en try/except para manejar errores inesperados.",
+      "file": "donations/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "La función `api_campaign_donations` en views.py no tiene bloque try/except",
+      "line": 139,
+      "recommendation": "Envuelve la lógica de la vista en try/except para manejar errores inesperados.",
+      "file": "donations/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "La función `api_update_status` en views.py no tiene bloque try/except",
+      "line": 160,
+      "recommendation": "Envuelve la lógica de la vista en try/except para manejar errores inesperados.",
+      "file": "donations/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "La función `api_donation_value` en views.py no tiene bloque try/except",
+      "line": 179,
+      "recommendation": "Envuelve la lógica de la vista en try/except para manejar errores inesperados.",
+      "file": "donations/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "La función `api_campaign_summary` en views.py no tiene bloque try/except",
+      "line": 189,
+      "recommendation": "Envuelve la lógica de la vista en try/except para manejar errores inesperados.",
+      "file": "donations/views.py"
+    },
+    {
+      "severity": "ERROR",
+      "issue": "Falta de paginación en la vista DonationDetailView",
+      "line": 0,
+      "recommendation": "Agregar paginación a la vista DonationDetailView utilizando el método `paginate_queryset` de `rest_framework.pagination.PageNumberPagination`",
+      "file": "donations/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Lógica de negocio en la vista api_create_donation",
+      "line": 0,
+      "recommendation": "Mover la lógica de negocio a un servicio o modelo para mejorar la separación de responsabilidades y facilitar la prueba y mantenimiento",
+      "file": "donations/views.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "Falta de índices en el campo `donor_id` del modelo `Donation`",
+      "line": 0,
+      "recommendation": "Agregar un índice al campo `donor_id` del modelo `Donation` para mejorar el rendimiento de las consultas",
+      "file": "donations/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de paginación en la vista que retorna datos sensibles",
+      "line": 0,
+      "recommendation": "Agregar paginación a la vista para evitar la exposición de grandes cantidades de datos",
+      "file": "donations/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de autenticación en algunos endpoints",
+      "line": 0,
+      "recommendation": "Agregar autenticación a los endpoints que requieren acceso restringido",
+      "file": "donations/models.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "Lógica de negocio en serializers que debería estar en models/services",
+      "line": 0,
+      "recommendation": "Mover la lógica de negocio a servicios específicos en el modelo o en un servicio separado",
+      "file": "donations/models.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "Falta de índices en campos de modelo para búsquedas frecuentes",
+      "line": 0,
+      "recommendation": "Agregar índices a los campos de modelo que se utilizan frecuentemente en consultas",
+      "file": "donations/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "La función `under_review` en views.py no tiene bloque try/except",
+      "line": 156,
+      "recommendation": "Envuelve la lógica de la vista en try/except para manejar errores inesperados.",
+      "file": "volunteer/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "La función `schedule_interview` en views.py no tiene bloque try/except",
+      "line": 175,
+      "recommendation": "Envuelve la lógica de la vista en try/except para manejar errores inesperados.",
+      "file": "volunteer/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de paginación en la vista que devuelve datos sensibles",
+      "line": 0,
+      "recommendation": "Agregar paginación a la vista para evitar devolver demasiados datos a la vez",
+      "file": "volunteer/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Lógica de negocio en serializer que debería estar en modelo o servicio",
+      "line": 0,
+      "recommendation": "Mover la lógica de negocio a un modelo o servicio para mantener la separación de responsabilidades",
+      "file": "volunteer/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de índice en campo de modelo para búsquedas frecuentes",
+      "line": 0,
+      "recommendation": "Agregar índice al campo de modelo para mejorar el rendimiento de las búsquedas",
+      "file": "volunteer/views.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "El modelo `VolunteerAvailability` no tiene método `__str__` definido",
+      "line": 327,
+      "recommendation": "Agrega un __str__ para mejor legibilidad en el admin de Django.",
+      "file": "volunteer/models.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "El modelo `VolunteerAssignmentLog` no tiene método `__str__` definido",
+      "line": 460,
+      "recommendation": "Agrega un __str__ para mejor legibilidad en el admin de Django.",
+      "file": "volunteer/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de índice en el campo 'ci' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+      "line": 0,
+      "recommendation": "Agregar un índice en el campo 'ci' del modelo VolunteerApplication.",
+      "file": "volunteer/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de índice en el campo 'telefono' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+      "line": 0,
+      "recommendation": "Agregar un índice en el campo 'telefono' del modelo VolunteerApplication.",
+      "file": "volunteer/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de índice en el campo 'direccion' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+      "line": 0,
+      "recommendation": "Agregar un índice en el campo 'direccion' del modelo VolunteerApplication.",
+      "file": "volunteer/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de índice en el campo 'ciudad' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+      "line": 0,
+      "recommendation": "Agregar un índice en el campo 'ciudad' del modelo VolunteerApplication.",
+      "file": "volunteer/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de índice en el campo 'ocupacion' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+      "line": 0,
+      "recommendation": "Agregar un índice en el campo 'ocupacion' del modelo VolunteerApplication.",
+      "file": "volunteer/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de índice en el campo 'genero' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+      "line": 0,
+      "recommendation": "Agregar un índice en el campo 'genero' del modelo VolunteerApplication.",
+      "file": "volunteer/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de índice en el campo 'disponibilidad' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+      "line": 0,
+      "recommendation": "Agregar un índice en el campo 'disponibilidad' del modelo VolunteerApplication.",
+      "file": "volunteer/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de índice en el campo 'salud' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+      "line": 0,
+      "recommendation": "Agregar un índice en el campo 'salud' del modelo VolunteerApplication.",
+      "file": "volunteer/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de índice en el campo 'motivacion' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+      "line": 0,
+      "recommendation": "Agregar un índice en el campo 'motivacion' del modelo VolunteerApplication.",
+      "file": "volunteer/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de índice en el campo 'experiencia' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+      "line": 0,
+      "recommendation": "Agregar un índice en el campo 'experiencia' del modelo VolunteerApplication.",
+      "file": "volunteer/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de índice en el campo 'admin_comment' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+      "line": 0,
+      "recommendation": "Agregar un índice en el campo 'admin_comment' del modelo VolunteerApplication.",
+      "file": "volunteer/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de índice en el campo 'reviewed_by' del modelo VolunteerApplication, lo que puede afectar las consultas de búsqueda.",
+      "line": 0,
+      "recommendation": "Agregar un índice en el campo 'reviewed_by' del modelo VolunteerApplication.",
+      "file": "volunteer/models.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "El campo 'foto_actual' del modelo VolunteerApplication no tiene un índice, pero es un campo de imagen, por lo que no es probable que se utilice en consultas de búsqueda.",
+      "line": 0,
+      "recommendation": "No es necesario agregar un índice en el campo 'foto_actual' del modelo VolunteerApplication.",
+      "file": "volunteer/models.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "El campo 'carnet_identidad' del modelo VolunteerApplication no tiene un índice, pero es un campo de archivo, por lo que no es probable que se utilice en consultas de búsqueda.",
+      "line": 0,
+      "recommendation": "No es necesario agregar un índice en el campo 'carnet_identidad' del modelo VolunteerApplication.",
+      "file": "volunteer/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de paginación en la vista HelpRequestViewSet",
+      "line": 0,
+      "recommendation": "Agregar paginación a la vista HelpRequestViewSet para evitar la exposición de datos sensibles",
+      "file": "aid_requests/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Lógica de negocio en serializers que debería estar en models/services",
+      "line": 0,
+      "recommendation": "Mover la lógica de negocio relacionada con la asignación de verificadores a un servicio o modelo",
+      "file": "aid_requests/views.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "Falta de índice en el campo 'user' del modelo HelpRequest",
+      "line": 0,
+      "recommendation": "Agregar un índice al campo 'user' del modelo HelpRequest para mejorar las búsquedas",
+      "file": "aid_requests/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de uso de select_related o prefetch_related en la relación HelpRequestItem con HelpRequest",
+      "line": 0,
+      "recommendation": "Agregar select_related o prefetch_related en la relación HelpRequestItem con HelpRequest en la vista que utiliza esta relación",
+      "file": "aid_requests/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de uso de select_related o prefetch_related en la relación HelpRequestVerificationAssignment con HelpRequest",
+      "line": 0,
+      "recommendation": "Agregar select_related o prefetch_related en la relación HelpRequestVerificationAssignment con HelpRequest en la vista que utiliza esta relación",
+      "file": "aid_requests/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de uso de select_related o prefetch_related en la relación HelpRequestVerificationReport con HelpRequest",
+      "line": 0,
+      "recommendation": "Agregar select_related o prefetch_related en la relación HelpRequestVerificationReport con HelpRequest en la vista que utiliza esta relación",
+      "file": "aid_requests/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "La vista que retorna datos sensibles (como el email del usuario) no tiene paginación",
+      "line": 0,
+      "recommendation": "Agregar paginación a la vista que retorna datos sensibles",
+      "file": "aid_requests/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "El endpoint que crea un HelpRequest no requiere autenticación",
+      "line": 0,
+      "recommendation": "Agregar autenticación al endpoint que crea un HelpRequest",
+      "file": "aid_requests/models.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "La lógica de negocio en serializers debería estar en models/services",
+      "line": 0,
+      "recommendation": "Mover la lógica de negocio a models/services",
+      "file": "aid_requests/models.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "El campo 'lat' y 'lng' de la clase HelpRequest no tiene índice para búsquedas frecuentes",
+      "line": 0,
+      "recommendation": "Agregar índice a los campos 'lat' y 'lng' de la clase HelpRequest",
+      "file": "aid_requests/models.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "Permiso `AllowAny` — verifica que este endpoint no expone datos sensibles",
+      "line": 52,
+      "code_snippet": "permissions.AllowAny()",
+      "recommendation": "Revisar y corregir antes de desplegar en producción.",
+      "file": "task/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de paginación en la vista TaskViewSet",
+      "line": 0,
+      "recommendation": "Agregar paginación a la vista TaskViewSet utilizando la clase Paginator de Django Rest Framework",
+      "file": "task/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Lógica de negocio en serializers que debería estar en models/services",
+      "line": 0,
+      "recommendation": "Mover la lógica de negocio relacionada con la creación y actualización de tareas a un servicio o modelo correspondiente",
+      "file": "task/views.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "Falta de índices en campos de modelo para búsquedas frecuentes",
+      "line": 0,
+      "recommendation": "Agregar índices a los campos de modelo que se utilizan frecuentemente en consultas, como `is_deleted` y `created_by`",
+      "file": "task/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de uso de select_related o prefetch_related en la relación TaskVolunteer.task",
+      "line": 0,
+      "recommendation": "Usar select_related o prefetch_related para evitar consultas N+1",
+      "file": "task/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de uso de select_related o prefetch_related en la relación TaskVolunteer.volunteer",
+      "line": 0,
+      "recommendation": "Usar select_related o prefetch_related para evitar consultas N+1",
+      "file": "task/models.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "La clase TaskVolunteer.status utiliza un TextChoices con un nombre de campo que no sigue la convención de nombres de Python",
+      "line": 0,
+      "recommendation": "Renombrar el campo status a un nombre que siga la convención de nombres de Python",
+      "file": "task/models.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "La clase TaskVolunteer.VolunteerStatus utiliza un nombre que no sigue la convención de nombres de Python",
+      "line": 0,
+      "recommendation": "Renombrar la clase VolunteerStatus a un nombre que siga la convención de nombres de Python",
+      "file": "task/models.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "Permiso `AllowAny` — verifica que este endpoint no expone datos sensibles",
+      "line": 10,
+      "code_snippet": "from rest_framework.permissions import AllowAny",
+      "recommendation": "Revisar y corregir antes de desplegar en producción.",
+      "file": "core/views.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "Permiso `AllowAny` — verifica que este endpoint no expone datos sensibles",
+      "line": 25,
+      "code_snippet": "permission_classes = [AllowAny]",
+      "recommendation": "Revisar y corregir antes de desplegar en producción.",
+      "file": "core/views.py"
+    },
+    {
+      "severity": "ERROR",
+      "issue": "Falta de paginación en la vista MyActivityView",
+      "line": 0,
+      "recommendation": "Agregar paginación utilizando `paginate_queryset` o `paginate_queryset_list`",
+      "file": "core/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Queries N+1 en la vista MyActivityView",
+      "line": 0,
+      "recommendation": "Agregar `select_related` o `prefetch_related` para evitar consultas adicionales",
+      "file": "core/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Vista social_login_success no requiere autenticación",
+      "line": 0,
+      "recommendation": "Agregar `permission_classes = [IsAuthenticated]` a la vista",
+      "file": "core/views.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "Lógica de negocio en la vista MyActivityView",
+      "line": 0,
+      "recommendation": "Considerar mover la lógica de negocio a un servicio o modelo",
+      "file": "core/views.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "El modelo `Donacion` no tiene método `__str__` definido",
+      "line": 3,
+      "recommendation": "Agrega un __str__ para mejor legibilidad en el admin de Django.",
+      "file": "core/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "La clase Donacion no tiene campos definidos. Es posible que deba agregar campos para almacenar información sobre las donaciones.",
+      "line": 0,
+      "recommendation": "Agregar campos necesarios para la clase Donacion, como nombre, monto, fecha de donación, etc.",
+      "file": "core/models.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "No se han encontrado queries N+1, select_related o prefetch_related en el código proporcionado.",
+      "line": 0,
+      "recommendation": "Revisar el código para asegurarse de que se están utilizando select_related o prefetch_related en las consultas que involucran relaciones entre modelos.",
+      "file": "core/models.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "No se han encontrado vistas que retornan datos sensibles sin paginación.",
+      "line": 0,
+      "recommendation": "Revisar las vistas para asegurarse de que se están utilizando paginación adecuada para proteger la privacidad de los datos.",
+      "file": "core/models.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "No se han encontrado endpoints que deberían requerir autenticación y no la tienen.",
+      "line": 0,
+      "recommendation": "Revisar las rutas de la aplicación para asegurarse de que se están utilizando autenticación adecuada para proteger los endpoints sensibles.",
+      "file": "core/models.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "No se han encontrado lógica de negocio en serializers que debería estar en models/services.",
+      "line": 0,
+      "recommendation": "Revisar los serializers para asegurarse de que no contienen lógica de negocio que debería estar en modelos o servicios.",
+      "file": "core/models.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "No se han encontrado campos de modelo sin índices para búsquedas frecuentes.",
+      "line": 0,
+      "recommendation": "Revisar los modelos para asegurarse de que los campos que se buscan frecuentemente tienen índices adecuados para mejorar el rendimiento de las consultas.",
+      "file": "core/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Queries N+1: El método `conversation.messages.all().order_by('created_at')[:15]` puede generar un problema de Queries N+1. Se recomienda utilizar `select_related()` o `prefetch_related()` para mejorar el rendimiento.",
+      "line": 24,
+      "recommendation": "Reemplazar `conversation.messages.all().order_by('created_at')[:15]` con `conversation.messages.select_related('conversation').order_by('created_at')[:15]` o `conversation.messages.prefetch_related('conversation').order_by('created_at')[:15]`",
+      "file": "agents/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Queries N+1: El método `AgentMessage.objects.create()` puede generar un problema de Queries N+1. Se recomienda utilizar `select_related()` o `prefetch_related()` para mejorar el rendimiento.",
+      "line": 43,
+      "recommendation": "Reemplazar `AgentMessage.objects.create()` con `AgentMessage.objects.select_related('conversation').create()` o `AgentMessage.objects.prefetch_related('conversation').create()`",
+      "file": "agents/views.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "La vista `AgentChatView` no tiene paginación. Se recomienda agregar paginación para evitar problemas de rendimiento.",
+      "line": 0,
+      "recommendation": "Agregar paginación utilizando `paginate_queryset()` o `paginate_queryset()`",
+      "file": "agents/views.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "La vista `AgentChatView` no tiene autenticación. Se recomienda agregar autenticación utilizando `permission_classes`.",
+      "line": 0,
+      "recommendation": "Agregar `permission_classes = [IsAuthenticated]` en la vista `AgentChatView`",
+      "file": "agents/views.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "La lógica de negocio de la respuesta del agente se encuentra en la vista. Se recomienda moverla a un servicio o modelo.",
+      "line": 0,
+      "recommendation": "Mover la lógica de negocio a un servicio o modelo",
+      "file": "agents/views.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "El campo `title` del modelo `AgentConversation` no tiene índice. Se recomienda agregar un índice para mejorar las búsquedas.",
+      "line": 0,
+      "recommendation": "Agregar un índice en el campo `title` del modelo `AgentConversation`",
+      "file": "agents/views.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de uso de select_related o prefetch_related en la relación AgentMessage.conversation",
+      "line": 0,
+      "recommendation": "Agregar select_related o prefetch_related en la relación AgentMessage.conversation para evitar Queries N+1",
+      "file": "agents/models.py"
+    },
+    {
+      "severity": "WARNING",
+      "issue": "Falta de uso de select_related o prefetch_related en la relación AgentConversation.user",
+      "line": 0,
+      "recommendation": "Agregar select_related o prefetch_related en la relación AgentConversation.user para evitar Queries N+1",
+      "file": "agents/models.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "El campo DocumentKnowledge.embedding no tiene índice, lo que puede afectar las búsquedas frecuentes",
+      "line": 0,
+      "recommendation": "Agregar un índice al campo DocumentKnowledge.embedding para mejorar las búsquedas",
+      "file": "agents/models.py"
+    },
+    {
+      "severity": "INFO",
+      "issue": "DEBUG=True en configuración — no usar en producción",
+      "line": 8,
+      "code_snippet": "DEBUG = True",
+      "recommendation": "Revisar y corregir antes de desplegar en producción.",
+      "file": "backend/settings.py"
+    }
+  ],
+  "audit_data": {
+    "name": "Franz Orozco",
+    "role": "QA",
+    "os": "Windows",
+    "browser": "Chrome",
+    "ip": "127.0.0.1"
+  }
+}

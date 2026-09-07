@@ -1,0 +1,214 @@
+{
+  "type": "performance",
+  "timestamp": "2026-06-08T19:02:31.354120",
+  "frontend_url": "http://localhost:3000",
+  "api_url": "http://127.0.0.1:8000",
+  "thresholds": {
+    "FCP": 1800,
+    "LCP": 2500,
+    "TTI": 3800,
+    "DOMContentLoaded": 2000,
+    "load": 4000,
+    "api_avg_ms": 1000,
+    "api_p95_ms": 2000
+  },
+  "summary": {
+    "frontend_pages_tested": 4,
+    "frontend_passed": 3,
+    "frontend_failed": 1,
+    "api_endpoints_tested": 3,
+    "api_passed": 3,
+    "api_failed": 0
+  },
+  "frontend_results": [
+    {
+      "page": "Página Principal",
+      "path": "/",
+      "status": "FALLA",
+      "metrics": [
+        {
+          "metric": "FCP",
+          "value_ms": 2168,
+          "threshold_ms": 1800,
+          "status": "FALLA",
+          "delta_ms": 368
+        },
+        {
+          "metric": "LCP",
+          "value_ms": 2168,
+          "threshold_ms": 2500,
+          "status": "PASA",
+          "delta_ms": -332
+        },
+        {
+          "metric": "DOMContentLoaded",
+          "value_ms": 1599,
+          "threshold_ms": 2000,
+          "status": "PASA",
+          "delta_ms": -401
+        },
+        {
+          "metric": "load",
+          "value_ms": 3858,
+          "threshold_ms": 4000,
+          "status": "PASA",
+          "delta_ms": -142
+        }
+      ],
+      "resources_count": 7,
+      "screenshot": "E:\\django\\Fundacion_con_Django\\qa_automation\\reports\\perf_Página_Principal.png"
+    },
+    {
+      "page": "Login",
+      "path": "/login",
+      "status": "PASA",
+      "metrics": [
+        {
+          "metric": "FCP",
+          "value_ms": 276,
+          "threshold_ms": 1800,
+          "status": "PASA",
+          "delta_ms": -1524
+        },
+        {
+          "metric": "LCP",
+          "value_ms": 276,
+          "threshold_ms": 2500,
+          "status": "PASA",
+          "delta_ms": -2224
+        },
+        {
+          "metric": "DOMContentLoaded",
+          "value_ms": 177,
+          "threshold_ms": 2000,
+          "status": "PASA",
+          "delta_ms": -1823
+        },
+        {
+          "metric": "load",
+          "value_ms": 183,
+          "threshold_ms": 4000,
+          "status": "PASA",
+          "delta_ms": -3817
+        }
+      ],
+      "resources_count": 9,
+      "screenshot": "E:\\django\\Fundacion_con_Django\\qa_automation\\reports\\perf_Login.png"
+    },
+    {
+      "page": "Campañas",
+      "path": "/campaigns",
+      "status": "PASA",
+      "metrics": [
+        {
+          "metric": "FCP",
+          "value_ms": 176,
+          "threshold_ms": 1800,
+          "status": "PASA",
+          "delta_ms": -1624
+        },
+        {
+          "metric": "LCP",
+          "value_ms": 176,
+          "threshold_ms": 2500,
+          "status": "PASA",
+          "delta_ms": -2324
+        },
+        {
+          "metric": "DOMContentLoaded",
+          "value_ms": 112,
+          "threshold_ms": 2000,
+          "status": "PASA",
+          "delta_ms": -1888
+        },
+        {
+          "metric": "load",
+          "value_ms": 117,
+          "threshold_ms": 4000,
+          "status": "PASA",
+          "delta_ms": -3883
+        }
+      ],
+      "resources_count": 10,
+      "screenshot": "E:\\django\\Fundacion_con_Django\\qa_automation\\reports\\perf_Campañas.png"
+    },
+    {
+      "page": "Dashboard",
+      "path": "/dashboard",
+      "status": "PASA",
+      "metrics": [
+        {
+          "metric": "FCP",
+          "value_ms": 212,
+          "threshold_ms": 1800,
+          "status": "PASA",
+          "delta_ms": -1588
+        },
+        {
+          "metric": "LCP",
+          "value_ms": 212,
+          "threshold_ms": 2500,
+          "status": "PASA",
+          "delta_ms": -2288
+        },
+        {
+          "metric": "DOMContentLoaded",
+          "value_ms": 132,
+          "threshold_ms": 2000,
+          "status": "PASA",
+          "delta_ms": -1868
+        },
+        {
+          "metric": "load",
+          "value_ms": 137,
+          "threshold_ms": 4000,
+          "status": "PASA",
+          "delta_ms": -3863
+        }
+      ],
+      "resources_count": 10,
+      "screenshot": "E:\\django\\Fundacion_con_Django\\qa_automation\\reports\\perf_Dashboard.png"
+    }
+  ],
+  "api_load_results": [
+    {
+      "endpoint": "api/campaigns/",
+      "concurrent_users": 5,
+      "successful_requests": 5,
+      "failed_requests": 0,
+      "avg_ms": 241,
+      "p95_ms": 257,
+      "min_ms": 219,
+      "max_ms": 257,
+      "avg_status": "PASA",
+      "p95_status": "PASA",
+      "overall_status": "PASA"
+    },
+    {
+      "endpoint": "api/activities/",
+      "concurrent_users": 5,
+      "successful_requests": 5,
+      "failed_requests": 0,
+      "avg_ms": 614,
+      "p95_ms": 640,
+      "min_ms": 588,
+      "max_ms": 640,
+      "avg_status": "PASA",
+      "p95_status": "PASA",
+      "overall_status": "PASA"
+    },
+    {
+      "endpoint": "api/donations/all/",
+      "concurrent_users": 3,
+      "successful_requests": 3,
+      "failed_requests": 0,
+      "avg_ms": 174,
+      "p95_ms": 175,
+      "min_ms": 173,
+      "max_ms": 175,
+      "avg_status": "PASA",
+      "p95_status": "PASA",
+      "overall_status": "PASA"
+    }
+  ]
+}

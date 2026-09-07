@@ -106,7 +106,6 @@ function Navbar() {
       const hasDashboard = userPermissions.includes("view_admin_dashboard");
       return (
         <>
-          <NotificationDropdown unreadCount={unreadCount} setUnreadCount={setUnreadCount} />
           <Link to="/profile" className="profile-btn">
             <User size={18} />
             Mi perfil
@@ -136,12 +135,13 @@ function Navbar() {
 
   return (
     <nav className="navbar">
-      <Link to="/" className="logo" onClick={handleLogoClick}>
-        <img src="/logo_fundacion.png" alt="Fundación Solidaria" />
-      </Link>
-
-      <div className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)}>
-        {menuOpen ? <X size={24} /> : <Menu size={24} />}
+      <div className="navbar-left">
+        <div className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)}>
+          {menuOpen ? <X size={24} /> : <Menu size={24} />}
+        </div>
+        <Link to="/" className="logo" onClick={handleLogoClick}>
+          <img src="/logo_fundacion.png" alt="Fundación Solidaria" />
+        </Link>
       </div>
 
       <ul className={`menu ${menuOpen ? "active" : ""}`}>
@@ -154,8 +154,15 @@ function Navbar() {
         </li>
       </ul>
 
-      <div className="auth-buttons desktop-auth">
-        {renderAuthButtons()}
+      <div className="navbar-right">
+        {isLogged && (
+          <div className="navbar-notification">
+            <NotificationDropdown unreadCount={unreadCount} setUnreadCount={setUnreadCount} />
+          </div>
+        )}
+        <div className="auth-buttons desktop-auth">
+          {renderAuthButtons()}
+        </div>
       </div>
     </nav>
   );

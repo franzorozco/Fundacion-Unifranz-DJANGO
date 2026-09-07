@@ -252,3 +252,10 @@
   color: var(--primary-d);
   text-decoration: underline;
 }
+
+@media (max-width: 480px) {
+  .notification-dropdown-menu {
+    width: 320px;
+    right: -10px;
+  }
+}

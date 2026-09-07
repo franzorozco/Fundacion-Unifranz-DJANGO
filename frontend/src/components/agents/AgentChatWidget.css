@@ -419,3 +419,21 @@
   margin: 0;
   line-height: 1.5;
 }
+
+/* Responsive adjustments */
+@media (max-width: 480px) {
+  .agent-chat-container {
+    bottom: 90px;
+    right: 10px;
+    width: calc(100vw - 20px);
+    height: calc(100vh - 120px);
+    max-height: 600px;
+    z-index: 9998;
+  }
+  
+  .agent-chat-floating-btn {
+    bottom: 20px;
+    right: 20px;
+    z-index: 9999;
+  }
+}

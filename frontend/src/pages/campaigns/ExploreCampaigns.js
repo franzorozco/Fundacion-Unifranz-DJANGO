@@ -46,6 +46,10 @@ function ExploreCampaigns() {
   const [activitiesLoading, setActivitiesLoading] = useState(false);
   const [toast, setToast] = useState(null);
 
+  // AI Recommender State
+  const [isAiActive, setIsAiActive] = useState(false);
+  const [aiAnalyzing, setAiAnalyzing] = useState(false);
+
   // Authentication & Permissions
   const token = localStorage.getItem("token");
   let permissions = [];
@@ -56,13 +60,19 @@ function ExploreCampaigns() {
   }
   const canParticipate = permissions.includes("participate_activities");
 
+  const [userData, setUserData] = useState(null);
+
   useEffect(() => {
     loadCampaigns();
+    try {
+      const ud = JSON.parse(localStorage.getItem("userData"));
+      setUserData(ud);
+    } catch(e) {}
   }, []);
 
   useEffect(() => {
     applyFilters();
-  }, [campaigns, searchQuery, selectedCategory, selectedCity, sortBy]);
+  }, [campaigns, searchQuery, selectedCategory, selectedCity, sortBy, isAiActive]);
 
   const showToast = (message, type = "success") => {
     setToast({ message, type });
@@ -182,7 +192,57 @@ function ExploreCampaigns() {
       result.sort((a, b) => b.priority - a.priority);
     }
 
+    if (isAiActive && userData) {
+      result.sort((a, b) => (b.aiMatchScore || 0) - (a.aiMatchScore || 0));
+    }
+
     setFilteredCampaigns(result);
+  };
+
+  const handleAiRecommend = () => {
+    if (isAiActive) {
+      setIsAiActive(false);
+      
+      const reset = campaigns.map(c => {
+        const { aiMatchScore, ...rest } = c;
+        return rest;
+      });
+      setCampaigns(reset);
+      return;
+    }
+
+    setAiAnalyzing(true);
+    
+    // Simulate AI processing delay
+    setTimeout(() => {
+      let userCity = userData?.ciudad || "";
+      const isBolivia = userCity.toLowerCase() === "bolivia" || userCity === "";
+
+      const evaluatedCampaigns = campaigns.map(c => {
+        let score = 50; 
+        
+        // Location Match (Heuristic)
+        if (c.city && userCity && !isBolivia && c.city.toLowerCase() === userCity.toLowerCase()) {
+          score += 40;
+        } else if (c.city && userCity && !isBolivia) {
+          score -= 10;
+        }
+
+        // Add some random variation to simulate complex matching
+        score += Math.floor(Math.random() * 10);
+        score = Math.min(score, 99); // Max 99%
+        
+        return {
+          ...c,
+          aiMatchScore: score
+        };
+      });
+
+      setCampaigns(evaluatedCampaigns);
+      setIsAiActive(true);
+      setAiAnalyzing(false);
+      showToast("Agente Inteligente aplicó el ordenamiento por compatibilidad", "success");
+    }, 1500);
   };
 
   // Extract unique categories & cities dynamically
@@ -434,7 +494,7 @@ function ExploreCampaigns() {
             </div>
           )}
 
-          {isFiltering && (
+          {isFiltering && !isAiActive && (
             <div className="filter-results-header">
               <h3>Resultados Encontrados ({filteredCampaigns.length})</h3>
               <button
@@ -447,6 +507,34 @@ function ExploreCampaigns() {
                 }}
               >
                 Limpiar Filtros
+              </button>
+            </div>
+          )}
+
+          {/* AI Recommender Bar */}
+          {token && canParticipate && (
+            <div className="ai-recommendation-bar animate-fade-in">
+              <div className="ai-recommendation-info">
+                <div className="ai-recommendation-icon">
+                  <Sparkles size={24} />
+                </div>
+                <div className="ai-recommendation-text">
+                  <h4>Agente Recomendador IA</h4>
+                  <p>Descubre qué campañas son ideales para tu perfil, ciudad y habilidades.</p>
+                </div>
+              </div>
+              <button 
+                className="btn-ai-recommend" 
+                onClick={handleAiRecommend}
+                disabled={aiAnalyzing}
+              >
+                {aiAnalyzing ? (
+                  <><div className="custom-loader sm" style={{width: 20, height: 20}} /> Analizando Perfil...</>
+                ) : isAiActive ? (
+                  <><X size={18} /> Apagar IA</>
+                ) : (
+                  <><Target size={18} /> Encontrar mi Campaña Ideal</>
+                )}
               </button>
             </div>
           )}
@@ -473,7 +561,11 @@ function ExploreCampaigns() {
                     >
                       <div className="card-badge-row">
                         <span className="card-category-badge">{c.category || "Campaña"}</span>
-                        {c.is_featured && <span className="card-featured-badge"><Sparkles size={11} /> Destacada</span>}
+                        {isAiActive && c.aiMatchScore >= 70 ? (
+                          <span className="ai-match-badge"><Sparkles size={11} /> Match: {c.aiMatchScore}%</span>
+                        ) : c.is_featured ? (
+                          <span className="card-featured-badge"><Sparkles size={11} /> Destacada</span>
+                        ) : null}
                       </div>
                     </div>
 

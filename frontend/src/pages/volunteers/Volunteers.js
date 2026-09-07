@@ -503,7 +503,7 @@ const handleSubmit = async (e) => {
         headers["Authorization"] = `Bearer ${token}`;
       }
 
-      fetch("http://localhost:8000/api/users/?role=Voluntario", { headers })
+      fetch(`${API_URL}/api/users/?role=Voluntario`, { headers })
           .then(res => res.json())
           .then(data => {
             setVolunteers(Array.isArray(data) ? data : (data.results || []));
@@ -527,7 +527,7 @@ const handleSubmit = async (e) => {
         // OBTENER USUARIO
         // =====================================
 
-        fetch("http://localhost:8000/api/users/me/", {
+        fetch(`${API_URL}/api/users/me/`, {
           headers: {
             Authorization: `Bearer ${token}`
           }
@@ -674,7 +674,7 @@ const handleSubmit = async (e) => {
                   <img
                   src={
                       v.profile_image
-                      ? `http://localhost:8000${v.profile_image}`
+                      ? `${API_URL}${v.profile_image}`
                       : `https://ui-avatars.com/api/?name=${v.username}`
                   }
                   alt={v.username}
@@ -758,7 +758,7 @@ const handleSubmit = async (e) => {
               <img
               src={
                   user?.profile_image
-                  ? `http://localhost:8000${user.profile_image}`
+                  ? `${API_URL}${user.profile_image}`
                   : `https://ui-avatars.com/api/?name=${user?.username}`
               }
               alt="perfil"

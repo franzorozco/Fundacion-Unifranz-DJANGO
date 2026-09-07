@@ -1,0 +1,195 @@
+{
+  "type": "security",
+  "timestamp": "2026-06-08T20:46:33.691909",
+  "frontend_url": "http://localhost:3000",
+  "api_url": "http://127.0.0.1:8000",
+  "summary": {
+    "total_checks": 20,
+    "passed": 15,
+    "failed": 3,
+    "critical_findings": 0,
+    "warning_findings": 4,
+    "security_score": 80,
+    "risk_level": "MEDIO"
+  },
+  "results": [
+    {
+      "check": "Autenticación requerida",
+      "endpoint": "api/users/",
+      "status_code": 401,
+      "status": "PASA",
+      "severity": "OK",
+      "finding": "",
+      "recommendation": ""
+    },
+    {
+      "check": "Autenticación requerida",
+      "endpoint": "api/users/me/",
+      "status_code": 401,
+      "status": "PASA",
+      "severity": "OK",
+      "finding": "",
+      "recommendation": ""
+    },
+    {
+      "check": "Autenticación requerida",
+      "endpoint": "api/roles/",
+      "status_code": 401,
+      "status": "PASA",
+      "severity": "OK",
+      "finding": "",
+      "recommendation": ""
+    },
+    {
+      "check": "Autenticación requerida",
+      "endpoint": "api/profiles/",
+      "status_code": 401,
+      "status": "PASA",
+      "severity": "OK",
+      "finding": "",
+      "recommendation": ""
+    },
+    {
+      "check": "Autenticación requerida",
+      "endpoint": "api/donations/all/",
+      "status_code": 401,
+      "status": "PASA",
+      "severity": "OK",
+      "finding": "",
+      "recommendation": ""
+    },
+    {
+      "check": "Autenticación requerida",
+      "endpoint": "api/volunteer-applications/",
+      "status_code": 401,
+      "status": "PASA",
+      "severity": "OK",
+      "finding": "",
+      "recommendation": ""
+    },
+    {
+      "check": "Autenticación requerida",
+      "endpoint": "api/volunteer-interviews/",
+      "status_code": 401,
+      "status": "PASA",
+      "severity": "OK",
+      "finding": "",
+      "recommendation": ""
+    },
+    {
+      "check": "Autenticación requerida",
+      "endpoint": "api/help-requests/",
+      "status_code": 401,
+      "status": "PASA",
+      "severity": "OK",
+      "finding": "",
+      "recommendation": ""
+    },
+    {
+      "check": "Autenticación requerida",
+      "endpoint": "api/notifications/",
+      "status_code": 401,
+      "status": "PASA",
+      "severity": "OK",
+      "finding": "",
+      "recommendation": ""
+    },
+    {
+      "check": "Autenticación requerida",
+      "endpoint": "api/my-activity/",
+      "status_code": 401,
+      "status": "PASA",
+      "severity": "OK",
+      "finding": "",
+      "recommendation": ""
+    },
+    {
+      "check": "Headers de seguridad",
+      "header": "X-Content-Type-Options",
+      "present": true,
+      "status": "PASA",
+      "severity": "OK",
+      "finding": "",
+      "recommendation": ""
+    },
+    {
+      "check": "Headers de seguridad",
+      "header": "X-Frame-Options",
+      "present": true,
+      "status": "PASA",
+      "severity": "OK",
+      "finding": "",
+      "recommendation": ""
+    },
+    {
+      "check": "Headers de seguridad",
+      "header": "X-XSS-Protection",
+      "present": false,
+      "status": "FALLA",
+      "severity": "WARNING",
+      "finding": "Header de seguridad faltante: X-XSS-Protection",
+      "recommendation": "Añade el header 'X-XSS-Protection' en el middleware de Django."
+    },
+    {
+      "check": "Headers de seguridad",
+      "header": "Strict-Transport-Security",
+      "present": false,
+      "status": "FALLA",
+      "severity": "WARNING",
+      "finding": "Header de seguridad faltante: Strict-Transport-Security",
+      "recommendation": "Añade el header 'Strict-Transport-Security' en el middleware de Django."
+    },
+    {
+      "check": "Headers de seguridad",
+      "header": "Content-Security-Policy",
+      "present": false,
+      "status": "FALLA",
+      "severity": "WARNING",
+      "finding": "Header de seguridad faltante: Content-Security-Policy",
+      "recommendation": "Añade el header 'Content-Security-Policy' en el middleware de Django."
+    },
+    {
+      "check": "Info sensible en errores",
+      "url": "http://127.0.0.1:8000/api/nonexistent-endpoint/",
+      "status_code": 404,
+      "status": "AVISO",
+      "severity": "WARNING",
+      "finding": "Posible info sensible expuesta: exception, django, token",
+      "recommendation": "Configura DEBUG=False en producción y usa handlers de error personalizados."
+    },
+    {
+      "check": "Info sensible en errores",
+      "url": "http://127.0.0.1:8000/api/users/99999/",
+      "status_code": 401,
+      "status": "PASA",
+      "severity": "OK",
+      "finding": ""
+    },
+    {
+      "check": "XSS en formularios",
+      "inputs_tested": 0,
+      "status": "PASA",
+      "severity": "OK",
+      "finding": "Ningún payload XSS provocó ejecución de JavaScript (0 campos probados)"
+    },
+    {
+      "check": "Configuración CORS",
+      "status": "PASA",
+      "severity": "OK",
+      "finding": "CORS restringido a orígenes específicos: https://attacker.evil.com"
+    },
+    {
+      "check": "Seguridad de cookies",
+      "status": "INFO",
+      "severity": "INFO",
+      "finding": "No se detectaron cookies en la respuesta de login (usa JWT en header — correcto)"
+    }
+  ],
+  "audit_data": {
+    "name": "Franz Orozco",
+    "role": "QA",
+    "os": "Windows",
+    "browser": "Chrome",
+    "ip": "127.0.0.1"
+  }
+}

@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import Sidebar from "../../components/Sidebar";
 import helpRequestService from "../../services/helpRequestService";
-import api from "../../services/api";
+import api, { API_URL } from "../../services/api";
 import { toast, Toaster } from "react-hot-toast";
 import "./HelpRequestsVerification.css";
 
@@ -238,7 +238,7 @@ function HelpRequestsVerification() {
                       {req.verification_report.photos && req.verification_report.photos.length > 0 && (
                         <div className="report-photos">
                           {req.verification_report.photos.map(p => (
-                            <img key={p.id} src={`http://localhost:8000${p.image}`} alt="respaldo" />
+                            <img key={p.id} src={`${API_URL}${p.image}`} alt="respaldo" />
                           ))}
                         </div>
                       )}

@@ -125,11 +125,14 @@ def launch_configured_browser(p, log_func, headless=False, slow_mo=700):
     log_func("[INFO] Lanzando Chromium por defecto (Playwright)")
     return p.chromium.launch(headless=headless, slow_mo=slow_mo)
 
-def execute_autonomous_test(main_objective, reports_dir, log_callback=None, stop_event=None, pause_control=None):
+def execute_autonomous_test(main_objective, reports_dir, log_callback=None, stop_event=None, pause_control=None, engine="playwright"):
     """
     Ejecuta un bucle ReAct donde el Agente GPT-4o decide autónomamente cómo lograr el objetivo
     analizando el DOM iterativamente y recordando sus acciones previas.
     """
+    if engine == "selenium":
+        return execute_autonomous_test_selenium(main_objective, reports_dir, log_callback, stop_event, pause_control)
+        
     def log(msg):
         if log_callback:
             log_callback(msg)
@@ -381,4 +384,184 @@ def execute_autonomous_test(main_objective, reports_dir, log_callback=None, stop
                 
         browser.close()
         
+    return results
+
+def execute_autonomous_test_selenium(main_objective, reports_dir, log_callback=None, stop_event=None, pause_control=None):
+    def log(msg):
+        if log_callback: log_callback(msg)
+        else: print(msg)
+        
+    results = []
+    log("[INFO] Iniciando Selenium WebDriver y preparando Cerebro de IA...")
+    
+    try:
+        from core.ai_engine import QAAgent
+        agent = QAAgent(main_objective)
+    except ValueError as ve:
+        log(f"[ERROR] CRÍTICO: {ve}")
+        return results
+
+    from selenium import webdriver
+    from webdriver_manager.chrome import ChromeDriverManager
+    from selenium.webdriver.chrome.service import Service as ChromeService
+    from selenium.webdriver.common.by import By
+    import time
+    import os
+    
+    options = webdriver.ChromeOptions()
+    options.add_argument('--window-size=1280,720')
+    service = ChromeService(ChromeDriverManager().install())
+    driver = webdriver.Chrome(service=service, options=options)
+    driver.implicitly_wait(2)
+    
+    base_url = os.getenv("TARGET_URL", "http://localhost:3000")
+    log(f"[INFO] OBJETIVO MAESTRO ASIGNADO: \"{main_objective}\"")
+    log("[INFO] Navegando a la página principal de inicio usando Selenium...")
+    
+    try:
+        driver.get(base_url)
+        time.sleep(2)
+    except Exception as e:
+        log(f"[ERROR] Error inicial de navegación: {e}")
+        driver.quit()
+        return results
+        
+    step_num = 1
+    max_steps = 50
+    last_action_result = "Acabas de iniciar. Estás en la página de inicio. Analiza qué hacer ahora."
+    
+    while step_num <= max_steps:
+        if stop_event and stop_event.is_set():
+            log("[STOP] EJECUCIÓN DETENIDA POR EL USUARIO.")
+            break
+            
+        log(f"[STEP] Paso Autónomo {step_num} / {max_steps} [Motor: SELENIUM]")
+        
+        status = "Exitoso"
+        error_msg = ""
+        action_taken = ""
+        action = "none"
+        selector = ""
+        native_selector = ""
+        value = ""
+        
+        try:
+            log("[SCAN] Escaneando la interfaz visual con JS inyectado por Selenium...")
+            extracted_data = driver.execute_script(r"""
+                const elements = [];
+                let idCounter = 1;
+                document.querySelectorAll('a, button, input, select, textarea, [role="button"], .menu-item, [onclick]').forEach(el => {
+                    const style = window.getComputedStyle(el);
+                    if (style.display === 'none' || style.visibility === 'hidden' || el.offsetWidth === 0) return;
+                    
+                    const qid = "qa-el-" + idCounter++;
+                    el.setAttribute("data-qa-id", qid);
+                    
+                    let text = el.innerText || el.value || el.placeholder || el.name || '';
+                    let type = el.type || el.tagName.toLowerCase();
+                    
+                    let nativeSel = "";
+                    if (el.id) {
+                        nativeSel = "#" + el.id;
+                    } else if (el.name && ['input', 'textarea', 'select'].includes(el.tagName.toLowerCase())) {
+                        nativeSel = el.tagName.toLowerCase() + '[name="' + el.name + '"]';
+                    } else {
+                        nativeSel = `[data-qa-id="${qid}"]`;
+                    }
+
+                    elements.push({
+                        tag: el.tagName.toLowerCase(),
+                        type: type,
+                        text: text.trim().substring(0, 100),
+                        selector: `[data-qa-id="${qid}"]`,
+                        native_selector: nativeSel
+                    });
+                });
+                
+                let page_text = document.body.innerText.replace(/\s+/g, ' ').trim().substring(0, 2000);
+                return { elements: elements, text: page_text };
+            """)
+            
+            elements = extracted_data['elements'][:200]
+            page_text = extracted_data['text']
+            
+            log("[THINK] Razonando siguiente jugada...")
+            ai_decision = agent.get_next_action(elements, page_text, last_action_result, log_callback=log)
+            
+            if not ai_decision: raise Exception("Fallo crítico de comunicación con la IA.")
+            
+            action = ai_decision.get('action', 'fail')
+            selector = ai_decision.get('selector', '')
+            value = ai_decision.get('value', '')
+            reasoning = ai_decision.get('reasoning', '')
+            
+            matching_el = next((e for e in elements if e.get("selector") == selector), None)
+            native_selector = matching_el.get("native_selector", selector) if matching_el else selector
+            
+            log(f"[REASON] {reasoning}")
+            
+            if action == 'done':
+                log("[SUCCESS] ¡EL AGENTE DECLARA MISIÓN CUMPLIDA!")
+                action_taken = f"El Agente completó su objetivo: {reasoning}"
+                time.sleep(1)
+                screenshot_path = os.path.join(reports_dir, f"evidencia_FINAL_exito.png")
+                driver.save_screenshot(screenshot_path)
+                
+                results.append({
+                    "step": step_num, "url": driver.current_url, "description": "Validación final de Éxito",
+                    "status": "Exitoso", "error": "", "screenshot": screenshot_path, "expected": action_taken
+                })
+                break
+                
+            log(f"[ACTION] [{action.upper()}] en '{selector}' (Valor: '{value}')")
+            action_taken = f"[{action.upper()}] en {selector} con valor '{value}' -> Razón: {reasoning}"
+            
+            target_element = driver.find_element(By.CSS_SELECTOR, selector)
+            
+            if action == 'click':
+                driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", target_element)
+                time.sleep(0.5)
+                target_element.click()
+                time.sleep(2)
+                last_action_result = f"Hiciste clic exitosamente en {selector}."
+                
+            elif action == 'input':
+                driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", target_element)
+                time.sleep(0.5)
+                target_element.clear()
+                target_element.send_keys(value)
+                time.sleep(0.5)
+                last_action_result = f"Ingresaste correctamente el texto '{value}' en {selector}."
+                
+            elif action == 'select':
+                from selenium.webdriver.support.ui import Select
+                Select(target_element).select_by_value(value)
+                time.sleep(0.5)
+                last_action_result = f"Seleccionaste correctamente la opción '{value}' en {selector}."
+                
+            elif action == 'fail':
+                log("[FAIL] EL AGENTE NO PUDO ENCONTRAR SOLUCIÓN.")
+                raise Exception(f"El Agente se rindió autónomamente. Razón: {reasoning}")
+            
+        except Exception as e:
+            status = "Fallido"
+            error_msg = str(e)
+            log(f"[ERROR] Falló la ejecución: {error_msg}")
+            last_action_result = f"ERROR AL INTENTAR TU ACCIÓN ANTERIOR: {error_msg}. Intenta otra estrategia."
+            
+        time.sleep(1)
+        screenshot_path = os.path.join(reports_dir, f"evidencia_paso_{step_num}.png")
+        try: driver.save_screenshot(screenshot_path)
+        except: pass
+            
+        results.append({
+            "step": step_num, "url": driver.current_url, "description": f"Paso Razonado {step_num}",
+            "status": status, "error": error_msg, "screenshot": screenshot_path, "expected": action_taken,
+            "raw_action": action, "raw_selector": selector, "raw_native_selector": native_selector, "raw_value": value
+        })
+        
+        step_num += 1
+        if step_num > max_steps: log("[STOP] Se detuvo el Agente por seguridad (Alcanzó límite).")
+            
+    driver.quit()
     return results

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import Navbar from "../../components/Navbar";
-import api from "../../services/api";
+import api, { API_URL } from "../../services/api";
 import "./MyActivity.css";
 import { useNavigate } from "react-router-dom";
 import { 
@@ -411,8 +411,8 @@ function MyActivity() {
                                   <strong>Fotos de respaldo:</strong>
                                   <div className="gallery-grid">
                                     {hr.verification_report.photos.map((p) => (
-                                      <a key={p.id} href={`http://localhost:8000${p.image}`} target="_blank" rel="noopener noreferrer">
-                                        <img src={`http://localhost:8000${p.image}`} alt="respaldo" />
+                                      <a key={p.id} href={`${API_URL}${p.image}`} target="_blank" rel="noopener noreferrer">
+                                        <img src={`${API_URL}${p.image}`} alt="respaldo" />
                                       </a>
                                     ))}
                                   </div>

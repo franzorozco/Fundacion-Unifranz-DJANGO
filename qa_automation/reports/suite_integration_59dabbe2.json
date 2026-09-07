@@ -1,0 +1,57 @@
+{
+  "type": "integration",
+  "frontend_url": "http://localhost:3000",
+  "api_url": "http://127.0.0.1:8000",
+  "timestamp": "2026-06-08T20:24:33.772652",
+  "summary": {
+    "total": 4,
+    "passed": 2,
+    "failed": 0,
+    "skipped": 2,
+    "total_api_calls": 0,
+    "network_errors": 0,
+    "pass_rate": 50.0
+  },
+  "captured_requests": [],
+  "results": [
+    {
+      "paso": 1,
+      "descripcion": "Cargar página principal",
+      "url": "http://localhost:3000/",
+      "status": "PASA",
+      "api_calls": 0,
+      "error": "",
+      "screenshot": "E:\\django\\Fundacion_con_Django\\qa_automation\\reports\\integration_paso_1.png"
+    },
+    {
+      "paso": 2,
+      "descripcion": "Flujo de autenticación (Login)",
+      "url": "http://localhost:3000/",
+      "status": "OMITIDO",
+      "api_calls": 0,
+      "error": "No se encontraron campos de login — puede que ya esté autenticado",
+      "screenshot": "E:\\django\\Fundacion_con_Django\\qa_automation\\reports\\integration_paso_2.png"
+    },
+    {
+      "paso": 3,
+      "descripcion": "Carga de datos de campañas en la UI",
+      "url": "http://localhost:3000/login",
+      "status": "AVISO",
+      "api_calls": 0,
+      "campaign_api_calls": 0,
+      "error": "No se detectaron llamadas a la API de campañas",
+      "screenshot": "E:\\django\\Fundacion_con_Django\\qa_automation\\reports\\integration_paso_3.png"
+    },
+    {
+      "paso": 4,
+      "descripcion": "Verificación de errores CORS y errores de servidor",
+      "url": "http://127.0.0.1:8000",
+      "status": "PASA",
+      "cors_errors": 0,
+      "server_errors_5xx": 0,
+      "total_network_errors": 0,
+      "error": "",
+      "screenshot": "E:\\django\\Fundacion_con_Django\\qa_automation\\reports\\integration_paso_4.png"
+    }
+  ]
+}

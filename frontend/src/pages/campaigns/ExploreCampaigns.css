@@ -1399,6 +1399,26 @@
   .modal-footer-actions button, .modal-footer-actions a {
     width: 100%;
   }
+
+  .campaign-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .tabs-container {
+    flex-wrap: wrap;
+    border-radius: 20px;
+  }
+  
+  .tabs-container .tab {
+    width: 100%;
+    justify-content: center;
+  }
+  
+  .card-actions-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* =========================================
@@ -1437,4 +1457,285 @@
 @keyframes slideInToast {
   from { transform: translateX(120%); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }
+}
+
+/* =========================================
+   MOBILE RESPONSIVENESS
+   ========================================= */
+@media (max-width: 768px) {
+  .explore .hero {
+    height: auto;
+    min-height: 100vh;
+    padding: 100px 5% 40px;
+    background-position: center;
+  }
+  
+  .explore .glass-hero-card {
+    padding: 24px;
+    border-radius: 20px;
+    margin-top: 20px;
+  }
+
+  .explore .hero h1 {
+    font-size: 28px;
+  }
+
+  .explore .hero-description {
+    font-size: 15px;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .explore .hero-info {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .explore .hero-info span {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .explore .hero-cta-group {
+    flex-direction: column;
+  }
+
+  .explore .hero-cta-group button, 
+  .explore .hero-cta-group a {
+    width: 100%;
+  }
+
+  .tabs-container {
+    flex-direction: column;
+    width: 90%;
+    border-radius: 20px;
+    padding: 12px;
+  }
+
+  .tabs-container .tab {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .toolbar-section {
+    flex-direction: column;
+    padding: 16px;
+  }
+
+  .toolbar-section .search-box {
+    width: 100%;
+    min-width: 100%;
+  }
+
+  .filter-select-group {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .select-wrapper {
+    width: 100%;
+  }
+
+  .filter-select {
+    width: 100%;
+    min-width: 100%;
+  }
+  
+  .stats-row {
+    grid-template-columns: 1fr;
+  }
+
+  .campaign-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .card-actions-row {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .modal-meta-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .map-grid-layout {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .modal-footer-actions {
+    flex-direction: column;
+  }
+
+  .modal-footer-actions button,
+  .modal-footer-actions a {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* AI Recommender styles */
+  .ai-recommendation-bar {
+    width: 100%;
+    background: linear-gradient(135deg, rgba(79, 70, 229, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+    border: 1px solid rgba(139, 92, 246, 0.3);
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  
+  .ai-recommendation-bar.mobile {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .ai-recommendation-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .ai-recommendation-icon {
+    color: #8b5cf6;
+    background: white;
+    padding: 10px;
+    border-radius: 12px;
+    box-shadow: 0 4px 10px rgba(139, 92, 246, 0.15);
+  }
+
+  .ai-recommendation-text h4 {
+    margin: 0;
+    color: #4c1d95;
+    font-size: 15px;
+    font-weight: 800;
+  }
+
+  .ai-recommendation-text p {
+    margin: 0;
+    font-size: 13px;
+    color: #6d28d9;
+  }
+
+  .btn-ai-recommend {
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(139, 92, 246, 0.3);
+    transition: all 0.3s ease;
+    white-space: nowrap;
+  }
+
+  .btn-ai-recommend:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(139, 92, 246, 0.4);
+  }
+
+  .ai-match-badge {
+    position: absolute;
+    top: -10px;
+    right: 20px;
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: white;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 800;
+    box-shadow: 0 4px 10px rgba(16, 185, 129, 0.3);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    z-index: 5;
+    border: 2px solid white;
+  }
+}
+
+@media (min-width: 769px) {
+  .ai-recommendation-bar {
+    width: 100%;
+    background: linear-gradient(135deg, rgba(79, 70, 229, 0.05) 0%, rgba(139, 92, 246, 0.05) 100%);
+    border: 1px solid rgba(139, 92, 246, 0.2);
+    border-radius: 16px;
+    padding: 16px 24px;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .ai-recommendation-info {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .ai-recommendation-icon {
+    color: #8b5cf6;
+    background: white;
+    padding: 12px;
+    border-radius: 12px;
+    box-shadow: 0 4px 10px rgba(139, 92, 246, 0.1);
+  }
+
+  .ai-recommendation-text h4 {
+    margin: 0 0 4px 0;
+    color: #4c1d95;
+    font-size: 16px;
+    font-weight: 800;
+  }
+
+  .ai-recommendation-text p {
+    margin: 0;
+    font-size: 14px;
+    color: #6d28d9;
+  }
+
+  .btn-ai-recommend {
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(139, 92, 246, 0.2);
+    transition: all 0.3s ease;
+  }
+
+  .btn-ai-recommend:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(139, 92, 246, 0.3);
+  }
+
+  .ai-match-badge {
+    position: absolute;
+    top: -12px;
+    right: 24px;
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: white;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 800;
+    box-shadow: 0 4px 10px rgba(16, 185, 129, 0.3);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    z-index: 5;
+    border: 2px solid white;
+  }
 }

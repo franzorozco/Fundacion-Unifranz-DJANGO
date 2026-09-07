@@ -288,7 +288,7 @@ const TaskDetailModal = ({
               <Users size={16} /> Ver Postulantes ({task.volunteers?.length || 0})
             </button>
           )}
-          <button className="tdm-footer-btn close-btn" onClick={onClose}>
+          <button className="tdm-footer-btn tdm-close-btn" onClick={onClose}>
             Cerrar
           </button>
         </div>

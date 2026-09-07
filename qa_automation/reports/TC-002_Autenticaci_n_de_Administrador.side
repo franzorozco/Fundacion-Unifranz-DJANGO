@@ -1,0 +1,72 @@
+{
+  "id": "56e79228-6552-4ff3-997a-45af68747a1b",
+  "version": "2.0",
+  "name": "Autenticaci\u00f3n de Administrador",
+  "url": "http://localhost:3000",
+  "tests": [
+    {
+      "id": "801e574b-ed36-44c5-bcdd-7fc882389e2f",
+      "name": "Autenticaci\u00f3n de Administrador",
+      "commands": [
+        {
+          "id": "4487bac5-f9f4-4a26-ba5f-b2689cb3f8d3",
+          "command": "open",
+          "target": "/",
+          "value": ""
+        },
+        {
+          "id": "77b698c7-1e92-4032-a443-2f346715dc20",
+          "command": "click",
+          "target": "css=[data-qa-id='qa-el-6']",
+          "value": ""
+        },
+        {
+          "id": "75379c42-8a60-4b17-be12-f8692a71adbb",
+          "command": "pause",
+          "target": "3000",
+          "value": ""
+        },
+        {
+          "id": "3c46f698-d49d-4d8f-95ff-01401fd5d6e6",
+          "command": "type",
+          "target": "css=[data-qa-id='qa-el-5']",
+          "value": "admin@gmail.com"
+        },
+        {
+          "id": "568fb9c9-6f95-4f84-8c79-43850d8c719e",
+          "command": "type",
+          "target": "css=[data-qa-id='qa-el-6']",
+          "value": "123456"
+        },
+        {
+          "id": "8a548d46-49c2-433e-afda-89a4bcbba0ce",
+          "command": "click",
+          "target": "css=[data-qa-id='qa-el-8']",
+          "value": ""
+        },
+        {
+          "id": "988f054e-3fcb-441a-abca-00c44d3d9d1a",
+          "command": "pause",
+          "target": "3000",
+          "value": ""
+        }
+      ]
+    }
+  ],
+  "suites": [
+    {
+      "id": "83010511-c42b-457a-9667-e6b82df51f14",
+      "name": "Default Suite",
+      "persistSession": false,
+      "parallel": false,
+      "timeout": 300,
+      "tests": [
+        "801e574b-ed36-44c5-bcdd-7fc882389e2f"
+      ]
+    }
+  ],
+  "urls": [
+    "http://localhost:3000"
+  ],
+  "plugins": []
+}

@@ -3,32 +3,33 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TQA Dashboard - Agente ReAct</title>
+    <title>TQA Dashboard — Suite de Pruebas QA</title>
+    <meta name="description" content="Dashboard de automatización QA con 7 tipos de prueba para la Fundación Unifranz">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        body { font-family: 'Inter', sans-serif; }
+        * { font-family: 'Inter', sans-serif; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        
+
+        /* Chat bubbles */
         .chat-bubble-user {
-            background-color: #f3f4f6;
-            border-radius: 1.5rem;
-            border-bottom-right-radius: 0.5rem;
-            color: #111827;
+            background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+            border-radius: 1.5rem 1.5rem 0.5rem 1.5rem;
+            color: white;
         }
-        
         .chat-block-agent {
             border-left: 2px solid #e5e7eb;
             margin-left: 1rem;
             padding-left: 1.5rem;
             position: relative;
         }
-        
         .icon-badge {
             position: absolute;
             left: -0.875rem;
@@ -42,397 +43,748 @@
             background: white;
             border: 2px solid #e5e7eb;
         }
+
+        /* Test type cards */
+        .test-type-card {
+            border: 2px solid transparent;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .test-type-card:hover { transform: translateY(-2px); }
+        .test-type-card.selected {
+            border-color: currentColor;
+            transform: translateY(-2px);
+        }
+        
+        /* Modal overlay */
+        .modal-overlay {
+            backdrop-filter: blur(8px);
+            background: rgba(0,0,0,0.5);
+            animation: fadeIn 0.15s ease;
+        }
+        .modal-card {
+            animation: slideUp 0.2s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        /* Gradient header */
+        .header-gradient { background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4338ca 100%); }
+
+        /* Metric card */
+        .metric-card { background: linear-gradient(135deg, #f8fafc, #f1f5f9); }
+        
+        /* Status badge pulse */
+        .status-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+
+        /* Sidebar active section */
+        .sidebar-section { border-left: 3px solid transparent; padding-left: 12px; }
+        .sidebar-section.active { border-left-color: #6366f1; }
     </style>
 </head>
-<body class="bg-gray-50 text-gray-900 h-screen flex flex-col antialiased">
+<body class="bg-slate-50 text-gray-900 h-screen flex flex-col antialiased">
 
-    <!-- Header -->
-    <header class="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between shadow-sm sticky top-0 z-10">
-        <div class="flex items-center gap-3">
-            <div class="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-600 border border-indigo-100">
-                <i data-lucide="bot" class="w-6 h-6"></i>
+    <!-- ── MODAL: Selector de tipo de prueba ─────────────────────────────── -->
+    <div id="testTypeModal" class="fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4">
+        <div class="modal-card bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+            
+            <!-- Modal Header -->
+            <div class="header-gradient p-6 rounded-t-2xl">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 bg-white/10 rounded-xl flex items-center justify-center">
+                        <i data-lucide="flask-conical" class="w-7 h-7 text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-white">TQA Suite — Fundación Unifranz</h1>
+                        <p class="text-indigo-200 text-sm">Selecciona el tipo de prueba que deseas ejecutar</p>
+                    </div>
+                </div>
             </div>
-            <div>
-                <h1 class="text-lg font-semibold tracking-tight text-gray-900">TQA Dashboard</h1>
-                <p class="text-xs text-gray-500 font-medium">Powered by ReAct Agent & Playwright</p>
+
+            <!-- Modal Body -->
+            <div class="p-6">
+
+                <!-- URLs de conexión -->
+                <div class="grid grid-cols-2 gap-3 mb-6">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">
+                            URL Frontend
+                        </label>
+                        <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5">
+                            <i data-lucide="monitor" class="w-4 h-4 text-slate-400 flex-shrink-0"></i>
+                            <input type="text" id="modalFrontendUrl" value="http://localhost:3000"
+                                class="bg-transparent flex-1 text-sm text-gray-800 focus:outline-none placeholder-gray-400"
+                                placeholder="http://localhost:3000">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">
+                            URL API Backend
+                        </label>
+                        <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5">
+                            <i data-lucide="server" class="w-4 h-4 text-slate-400 flex-shrink-0"></i>
+                            <input type="text" id="modalApiUrl" value="http://127.0.0.1:8000"
+                                class="bg-transparent flex-1 text-sm text-gray-800 focus:outline-none"
+                                placeholder="http://127.0.0.1:8000">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Grid de tipos de prueba -->
+                <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Tipo de Prueba</p>
+                <div class="grid grid-cols-2 gap-3 mb-6" id="testTypeGrid">
+
+                    <!-- Caja Negra (Funcional) — Existente -->
+                    <div class="test-type-card selected rounded-xl p-4 bg-indigo-50 text-indigo-700" 
+                         data-type="functional" id="card-functional"
+                         onclick="selectTestType('functional')">
+                        <div class="flex items-start gap-3">
+                            <div class="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                                <i data-lucide="bot" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <div class="font-semibold text-sm">Caja Negra (UI)</div>
+                                <div class="text-xs opacity-75 mt-0.5 leading-relaxed">Agente ReAct autónomo navegando la UI con IA. General — cualquier sitio web.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Unitarias -->
+                    <div class="test-type-card rounded-xl p-4 bg-slate-50 text-slate-600 hover:bg-blue-50 hover:text-blue-700"
+                         data-type="unit" id="card-unit"
+                         onclick="selectTestType('unit')">
+                        <div class="flex items-start gap-3">
+                            <div class="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                                <i data-lucide="test-tube" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <div class="font-semibold text-sm">Pruebas Unitarias</div>
+                                <div class="text-xs opacity-75 mt-0.5 leading-relaxed">Prueba los endpoints de la API Django de forma aislada.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Integración -->
+                    <div class="test-type-card rounded-xl p-4 bg-slate-50 text-slate-600 hover:bg-cyan-50 hover:text-cyan-700"
+                         data-type="integration" id="card-integration"
+                         onclick="selectTestType('integration')">
+                        <div class="flex items-start gap-3">
+                            <div class="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                                <i data-lucide="link" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <div class="font-semibold text-sm">Integración</div>
+                                <div class="text-xs opacity-75 mt-0.5 leading-relaxed">Verifica que el frontend React y el backend Django se comunican correctamente.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Regresión -->
+                    <div class="test-type-card rounded-xl p-4 bg-slate-50 text-slate-600 hover:bg-amber-50 hover:text-amber-700"
+                         data-type="regression" id="card-regression"
+                         onclick="selectTestType('regression')">
+                        <div class="flex items-start gap-3">
+                            <div class="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                                <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <div class="font-semibold text-sm">Regresión</div>
+                                <div class="text-xs opacity-75 mt-0.5 leading-relaxed">Re-ejecuta todos los casos de prueba anteriores (.feature) y detecta regresiones.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Caja Blanca -->
+                    <div class="test-type-card rounded-xl p-4 bg-slate-50 text-slate-600 hover:bg-violet-50 hover:text-violet-700"
+                         data-type="whitebox" id="card-whitebox"
+                         onclick="selectTestType('whitebox')">
+                        <div class="flex items-start gap-3">
+                            <div class="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                                <i data-lucide="code-2" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <div class="font-semibold text-sm">Caja Blanca</div>
+                                <div class="text-xs opacity-75 mt-0.5 leading-relaxed">Análisis estático del código fuente Django (AST + IA). Detecta malas prácticas.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Rendimiento -->
+                    <div class="test-type-card rounded-xl p-4 bg-slate-50 text-slate-600 hover:bg-orange-50 hover:text-orange-700"
+                         data-type="performance" id="card-performance"
+                         onclick="selectTestType('performance')">
+                        <div class="flex items-start gap-3">
+                            <div class="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                                <i data-lucide="zap" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <div class="font-semibold text-sm">Rendimiento</div>
+                                <div class="text-xs opacity-75 mt-0.5 leading-relaxed">Mide FCP, LCP, TTI de páginas y prueba la API con usuarios concurrentes.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Seguridad -->
+                    <div class="test-type-card rounded-xl p-4 bg-slate-50 text-slate-600 hover:bg-red-50 hover:text-red-700"
+                         data-type="security" id="card-security"
+                         onclick="selectTestType('security')">
+                        <div class="flex items-start gap-3">
+                            <div class="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                                <i data-lucide="shield-check" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <div class="font-semibold text-sm">Seguridad</div>
+                                <div class="text-xs opacity-75 mt-0.5 leading-relaxed">Escanea XSS, auth enforcement, headers, CORS y cookies.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Compatibilidad -->
+                    <div class="test-type-card rounded-xl p-4 bg-slate-50 text-slate-600 hover:bg-green-50 hover:text-green-700"
+                         data-type="compatibility" id="card-compatibility"
+                         onclick="selectTestType('compatibility')">
+                        <div class="flex items-start gap-3">
+                            <div class="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                                <i data-lucide="monitor-smartphone" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <div class="font-semibold text-sm">Compatibilidad</div>
+                                <div class="text-xs opacity-75 mt-0.5 leading-relaxed">Prueba en Chromium, Firefox y WebKit. Desktop, Tablet y Mobile.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Selenium Tradicional -->
+                    <div class="test-type-card rounded-xl p-4 bg-slate-50 text-slate-600 hover:bg-teal-50 hover:text-teal-700"
+                         data-type="selenium_suite" id="card-selenium_suite"
+                         onclick="selectTestType('selenium_suite')">
+                        <div class="flex items-start gap-3">
+                            <div class="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                                <i data-lucide="cpu" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <div class="font-semibold text-sm">Selenium Tradicional</div>
+                                <div class="text-xs opacity-75 mt-0.5 leading-relaxed">Ejecuta scripts estáticos puros de WebDriver (sin IA).</div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Configuración adicional por tipo (dinámica) -->
+                <div id="extraConfig" class="mb-5"></div>
+
+                <!-- ── Sección de Auditoría ──────────────────────────────────── -->
+                <div class="mb-5">
+                    <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">🔍 Datos de Auditoría</p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Nombre del Auditor</label>
+                            <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5">
+                                <i data-lucide="user" class="w-4 h-4 text-slate-400 flex-shrink-0"></i>
+                                <input type="text" id="auditName"
+                                    class="bg-transparent flex-1 text-sm text-gray-800 focus:outline-none placeholder-gray-400"
+                                    placeholder="Ej: Franz Orozco">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Rol</label>
+                            <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5">
+                                <i data-lucide="briefcase" class="w-4 h-4 text-slate-400 flex-shrink-0"></i>
+                                <input type="text" id="auditRole"
+                                    class="bg-transparent flex-1 text-sm text-gray-800 focus:outline-none placeholder-gray-400"
+                                    placeholder="Ej: Analista QA">
+                            </div>
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-2">🌐 IP, navegador y sistema operativo se capturan automáticamente.</p>
+                </div>
+
+                <!-- Botón de inicio -->
+                <button id="modalStartBtn" 
+                    class="w-full bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white py-3.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-indigo-200 transition-all hover:shadow-indigo-300 hover:-translate-y-0.5">
+                    <i data-lucide="play" class="w-5 h-5"></i>
+                    <span id="modalStartBtnText">Iniciar Prueba de Caja Negra</span>
+                </button>
+
             </div>
         </div>
-        <div class="flex items-center gap-4">
-            <div id="statusIndicator" class="flex items-center gap-2 text-xs font-semibold text-gray-500 bg-gray-100 px-3 py-1.5 rounded-full">
+    </div>
+
+    <!-- ── HEADER ──────────────────────────────────────────────────────────── -->
+    <header class="header-gradient px-6 py-3.5 flex items-center justify-between shadow-lg z-10">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 bg-white/10 rounded-xl flex items-center justify-center">
+                <i data-lucide="flask-conical" class="w-5 h-5 text-white"></i>
+            </div>
+            <div>
+                <h1 class="text-base font-bold text-white tracking-tight">TQA Dashboard</h1>
+                <p class="text-xs text-indigo-200">Fundación Unifranz · 7 Tipos de Prueba</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <div id="statusIndicator" 
+                class="flex items-center gap-2 text-xs font-semibold text-gray-400 bg-white/10 px-3 py-1.5 rounded-full border border-white/10">
                 <span class="w-2 h-2 rounded-full bg-gray-400"></span> IDLE
             </div>
+            <button id="newTestBtn"
+                class="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-3 py-1.5 rounded-full border border-white/20 transition-all">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                Nueva Prueba
+            </button>
         </div>
     </header>
 
     <div class="flex flex-1 overflow-hidden">
-        
-        <!-- Sidebar Config -->
-        <aside class="w-72 bg-white border-r border-gray-200 p-6 flex flex-col gap-6 shadow-sm z-0">
-            <div>
-                <h2 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4">Configuración</h2>
-                
-                <div class="space-y-4">
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">URL Objetivo</label>
-                        <input type="text" id="targetUrl" value="http://localhost:3000" class="w-full bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-gray-800">
-                    </div>
-                    
-                    <div class="p-4 bg-blue-50 border border-blue-100 rounded-xl">
-                        <div class="flex gap-2 items-start text-blue-800">
-                            <i data-lucide="info" class="w-4 h-4 mt-0.5 flex-shrink-0"></i>
-                            <p class="text-xs leading-relaxed font-medium">
-                                Escribe en el chat el objetivo exacto que quieres que el Agente cumpla en esta URL.
-                            </p>
+
+        <!-- ── SIDEBAR ──────────────────────────────────────────────────── -->
+        <aside class="w-64 bg-white border-r border-gray-100 flex flex-col shadow-sm z-0 overflow-y-auto no-scrollbar">
+
+            <!-- Info del test actual -->
+            <div class="p-4 border-b border-gray-100">
+                <button onclick="showDashboard()" class="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-colors mb-4 border border-indigo-200">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                    Ver Dashboard
+                </button>
+                <div id="currentTestInfo" class="hidden">
+                    <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Prueba Activa</p>
+                    <div class="bg-slate-50 rounded-lg p-3">
+                        <div class="flex items-center gap-2 mb-1.5">
+                            <div id="sidebarTestIcon" class="w-6 h-6 rounded flex items-center justify-center bg-indigo-100 text-indigo-600">
+                                <i data-lucide="bot" class="w-3.5 h-3.5"></i>
+                            </div>
+                            <span id="sidebarTestType" class="text-xs font-bold text-gray-700">Caja Negra</span>
+                        </div>
+                        <p id="sidebarObjective" class="text-xs text-gray-500 leading-relaxed line-clamp-3"></p>
+                        <div class="mt-2">
+                            <div class="text-xs text-gray-400">URL:</div>
+                            <div id="sidebarUrl" class="text-xs font-mono text-gray-600 truncate"></div>
                         </div>
                     </div>
                 </div>
+                <div id="noTestInfo" class="text-center py-2">
+                    <p class="text-xs text-gray-400">Sin prueba activa</p>
+                </div>
             </div>
-            
-            <div class="mt-auto pt-6 border-t border-gray-100 space-y-3">
+
+            <!-- Auditor activo -->
+            <div class="p-4 border-b border-gray-100">
+                <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">👤 Auditor</p>
+                <div id="sidebarAuditorInfo" class="bg-indigo-50 rounded-lg p-3 hidden">
+                    <div class="flex items-center gap-2 mb-1">
+                        <i data-lucide="user-check" class="w-3.5 h-3.5 text-indigo-500"></i>
+                        <span id="sidebarAuditorName" class="text-xs font-bold text-indigo-700"></span>
+                    </div>
+                    <div class="text-xs text-indigo-500" id="sidebarAuditorRole"></div>
+                    <div class="mt-2 space-y-0.5">
+                        <div class="flex gap-1 text-[10px] text-gray-500">
+                            <span class="font-semibold">OS:</span>
+                            <span id="sidebarAuditorOS"></span>
+                        </div>
+                        <div class="flex gap-1 text-[10px] text-gray-500">
+                            <span class="font-semibold">Browser:</span>
+                            <span id="sidebarAuditorBrowser"></span>
+                        </div>
+                    </div>
+                </div>
+                <div id="sidebarAuditorEmpty" class="text-xs text-gray-400">No se ha iniciado ninguna prueba</div>
+            </div>
+
+            <!-- Controles -->
+            <div class="p-4 border-b border-gray-100 space-y-2">
+                <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Controles</p>
                 <div class="flex gap-2">
-                    <button id="pauseBtn" disabled class="flex-1 bg-gray-100 text-gray-400 py-2.5 rounded-lg text-sm font-medium flex items-center justify-center gap-2 cursor-not-allowed transition-all">
-                        <i id="pauseIcon" data-lucide="pause" class="w-4 h-4"></i>
+                    <button id="pauseBtn" disabled 
+                        class="flex-1 bg-gray-100 text-gray-400 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 cursor-not-allowed transition-all">
+                        <i id="pauseIcon" data-lucide="pause" class="w-3.5 h-3.5"></i>
                         <span id="pauseBtnText">Pausar</span>
                     </button>
-                    <button id="nextStepBtn" disabled class="flex-1 bg-gray-100 text-gray-400 py-2.5 rounded-lg text-sm font-medium flex items-center justify-center gap-2 cursor-not-allowed transition-all">
-                        <i data-lucide="skip-forward" class="w-4 h-4"></i>
+                    <button id="nextStepBtn" disabled 
+                        class="flex-1 bg-gray-100 text-gray-400 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 cursor-not-allowed transition-all">
+                        <i data-lucide="skip-forward" class="w-3.5 h-3.5"></i>
                         Paso
                     </button>
                 </div>
-                <button id="stopBtn" disabled class="w-full bg-gray-100 text-gray-400 py-2.5 rounded-lg text-sm font-medium flex items-center justify-center gap-2 cursor-not-allowed transition-all">
-                    <i data-lucide="square" class="w-4 h-4 fill-current"></i>
+                <button id="stopBtn" disabled 
+                    class="w-full bg-gray-100 text-gray-400 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 cursor-not-allowed transition-all">
+                    <i data-lucide="square" class="w-3.5 h-3.5 fill-current"></i>
                     Detener Prueba
                 </button>
             </div>
+
+            <!-- Leyenda de tipos -->
+            <div class="p-4 flex-1">
+                <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Tipos de Prueba</p>
+                <div class="space-y-1.5">
+                    <div class="flex items-center gap-2 text-xs text-gray-500 py-1 rounded px-1 hover:bg-slate-50">
+                        <i data-lucide="bot" class="w-3.5 h-3.5 text-indigo-500"></i> Caja Negra (UI)
+                    </div>
+                    <div class="flex items-center gap-2 text-xs text-gray-500 py-1 rounded px-1 hover:bg-slate-50">
+                        <i data-lucide="test-tube" class="w-3.5 h-3.5 text-blue-500"></i> Unitarias (API)
+                    </div>
+                    <div class="flex items-center gap-2 text-xs text-gray-500 py-1 rounded px-1 hover:bg-slate-50">
+                        <i data-lucide="link" class="w-3.5 h-3.5 text-cyan-500"></i> Integración
+                    </div>
+                    <div class="flex items-center gap-2 text-xs text-gray-500 py-1 rounded px-1 hover:bg-slate-50">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-amber-500"></i> Regresión
+                    </div>
+                    <div class="flex items-center gap-2 text-xs text-gray-500 py-1 rounded px-1 hover:bg-slate-50">
+                        <i data-lucide="code-2" class="w-3.5 h-3.5 text-violet-500"></i> Caja Blanca
+                    </div>
+                    <div class="flex items-center gap-2 text-xs text-gray-500 py-1 rounded px-1 hover:bg-slate-50">
+                        <i data-lucide="zap" class="w-3.5 h-3.5 text-orange-500"></i> Rendimiento
+                    </div>
+                    <div class="flex items-center gap-2 text-xs text-gray-500 py-1 rounded px-1 hover:bg-slate-50">
+                        <i data-lucide="shield-check" class="w-3.5 h-3.5 text-red-500"></i> Seguridad
+                    </div>
+                    <div class="flex items-center gap-2 text-xs text-gray-500 py-1 rounded px-1 hover:bg-slate-50">
+                        <i data-lucide="monitor-smartphone" class="w-3.5 h-3.5 text-green-500"></i> Compatibilidad
+                    </div>
+                </div>
+            </div>
         </aside>
 
-        <!-- Main Chat Area -->
-        <main class="flex-1 flex flex-col bg-white min-w-0">
-            <!-- Logs Area -->
-            <div id="logsArea" class="flex-1 p-6 md:p-10 overflow-y-auto space-y-6 no-scrollbar">
+        <!-- ── MAIN AREA ────────────────────────────────────────────────── -->
+        <main class="flex-1 flex flex-col bg-white min-w-0 overflow-hidden">
+
+            <!-- Logs -->
+            <div id="logsArea" class="flex-1 p-6 md:p-8 overflow-y-auto space-y-6 no-scrollbar">
                 
-                <!-- Mensaje de bienvenida inicial -->
-                <div class="flex justify-center mb-10">
-                    <div class="text-center max-w-md">
-                        <div class="w-16 h-16 bg-indigo-50 text-indigo-600 rounded-2xl mx-auto flex items-center justify-center mb-4 border border-indigo-100 shadow-sm">
-                            <i data-lucide="sparkles" class="w-8 h-8"></i>
+                <!-- Dashboard / Welcome area -->
+                <div id="welcomeMsg" class="w-full">
+                    <div class="mb-8">
+                        <h2 class="text-2xl font-bold text-gray-800 tracking-tight">Dashboard de QA</h2>
+                        <p class="text-sm text-gray-500 mt-1">Métricas históricas y estado general del sistema</p>
+                    </div>
+
+                    <!-- Metrics Cards -->
+                    <div class="grid grid-cols-4 gap-4 mb-8">
+                        <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm relative overflow-hidden group">
+                            <div class="absolute right-0 top-0 w-24 h-24 bg-gradient-to-br from-indigo-50 to-indigo-100/50 rounded-bl-[100px] -z-10 group-hover:scale-110 transition-transform"></div>
+                            <div class="flex items-center gap-3 mb-2">
+                                <div class="w-8 h-8 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-600"><i data-lucide="layers" class="w-4 h-4"></i></div>
+                                <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">Total Tests</span>
+                            </div>
+                            <div class="text-3xl font-black text-gray-800" id="statTotal">--</div>
                         </div>
-                        <h2 class="text-xl font-semibold text-gray-800 mb-2">¿En qué puedo ayudarte hoy?</h2>
-                        <p class="text-sm text-gray-500">Describe el caso de prueba que quieres ejecutar. Yo me encargaré de navegar y generar la documentación.</p>
+                        
+                        <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm relative overflow-hidden group">
+                            <div class="absolute right-0 top-0 w-24 h-24 bg-gradient-to-br from-emerald-50 to-emerald-100/50 rounded-bl-[100px] -z-10 group-hover:scale-110 transition-transform"></div>
+                            <div class="flex items-center gap-3 mb-2">
+                                <div class="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-600"><i data-lucide="check-circle-2" class="w-4 h-4"></i></div>
+                                <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">Aprobados</span>
+                            </div>
+                            <div class="text-3xl font-black text-gray-800" id="statPassed">--</div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm relative overflow-hidden group">
+                            <div class="absolute right-0 top-0 w-24 h-24 bg-gradient-to-br from-rose-50 to-rose-100/50 rounded-bl-[100px] -z-10 group-hover:scale-110 transition-transform"></div>
+                            <div class="flex items-center gap-3 mb-2">
+                                <div class="w-8 h-8 rounded-lg bg-rose-50 flex items-center justify-center text-rose-600"><i data-lucide="alert-circle" class="w-4 h-4"></i></div>
+                                <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">Fallidos</span>
+                            </div>
+                            <div class="text-3xl font-black text-gray-800" id="statFailed">--</div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm relative overflow-hidden group">
+                            <div class="absolute right-0 top-0 w-24 h-24 bg-gradient-to-br from-cyan-50 to-cyan-100/50 rounded-bl-[100px] -z-10 group-hover:scale-110 transition-transform"></div>
+                            <div class="flex items-center gap-3 mb-2">
+                                <div class="w-8 h-8 rounded-lg bg-cyan-50 flex items-center justify-center text-cyan-600"><i data-lucide="percent" class="w-4 h-4"></i></div>
+                                <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">Tasa Éxito</span>
+                            </div>
+                            <div class="text-3xl font-black text-gray-800" id="statRate">--%</div>
+                        </div>
+                    </div>
+
+                    <!-- Charts Area -->
+                    <div class="grid grid-cols-2 gap-6">
+                        <!-- Chart 1: Pass/Fail Donut -->
+                        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
+                            <h3 class="text-sm font-bold text-gray-700 mb-6 flex items-center gap-2">
+                                <i data-lucide="pie-chart" class="w-4 h-4 text-indigo-500"></i> Distribución Global
+                            </h3>
+                            <div class="relative h-64 w-full flex justify-center">
+                                <canvas id="passFailChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Chart 2: Tests by Type Bar -->
+                        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
+                            <h3 class="text-sm font-bold text-gray-700 mb-6 flex items-center gap-2">
+                                <i data-lucide="bar-chart-3" class="w-4 h-4 text-indigo-500"></i> Ejecuciones por Tipo
+                            </h3>
+                            <div class="relative h-64 w-full">
+                                <canvas id="testsByTypeChart"></canvas>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
             </div>
 
-            <!-- Input Box (Solid layout, no absolute positioning to prevent overlap) -->
-            <div class="w-full p-6 bg-white border-t border-gray-100 shrink-0">
-                <div class="max-w-4xl mx-auto relative group">
-                    <textarea id="promptInput" rows="1" placeholder="Ej: Inicia sesión con marco@gmail.com y 123456..." class="w-full bg-gray-50 border border-gray-200 rounded-2xl pl-5 pr-14 py-4 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-none shadow-sm transition-all text-gray-800 placeholder-gray-400 min-h-[56px] max-h-40 no-scrollbar"></textarea>
-                    
-                    <button id="sendBtn" class="absolute right-2 bottom-2 bg-indigo-600 hover:bg-indigo-700 text-white p-2.5 rounded-xl transition-all hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 shadow-sm">
+            <!-- Input area (solo para Caja Negra) -->
+            <div id="chatInputArea" class="hidden w-full p-5 bg-white border-t border-gray-100 shrink-0">
+                <div class="max-w-4xl mx-auto relative">
+                    <textarea id="promptInput" rows="1" 
+                        placeholder="Describe el caso de prueba que quieres ejecutar en la UI..." 
+                        class="w-full bg-slate-50 border border-slate-200 rounded-2xl pl-5 pr-14 py-4 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-none shadow-sm transition-all text-gray-800 placeholder-gray-400 min-h-[56px] max-h-40 no-scrollbar">
+                    </textarea>
+                    <button id="sendBtn" 
+                        class="absolute right-2 bottom-2 bg-indigo-600 hover:bg-indigo-700 text-white p-2.5 rounded-xl transition-all hover:scale-105 active:scale-95 shadow-sm">
                         <i data-lucide="arrow-up" class="w-5 h-5"></i>
                     </button>
                 </div>
-                <div class="text-center mt-2">
-                    <span class="text-[10px] text-gray-400 font-medium">El agente de IA puede cometer errores. Verifica el reporte generado.</span>
-                </div>
+                <p class="text-center mt-2 text-[10px] text-gray-400">El agente puede cometer errores. Verifica el reporte generado.</p>
             </div>
+
         </main>
     </div>
 
     <script>
-        // Inicializar iconos
         lucide.createIcons();
 
-        const logsArea = document.getElementById('logsArea');
-        const promptInput = document.getElementById('promptInput');
-        const sendBtn = document.getElementById('sendBtn');
-        const stopBtn = document.getElementById('stopBtn');
-        const targetUrlInput = document.getElementById('targetUrl');
-        const statusIndicator = document.getElementById('statusIndicator');
-        const pauseBtn = document.getElementById('pauseBtn');
-        const nextStepBtn = document.getElementById('nextStepBtn');
-        const pauseBtnText = document.getElementById('pauseBtnText');
-        const pauseIcon = document.getElementById('pauseIcon');
-
+        // ── Estado global ──────────────────────────────────────────────────────
+        let selectedTestType = 'functional';
         let ws;
         let currentStepBlock = null;
         let isPaused = false;
 
-        // Auto-resize textarea
-        promptInput.addEventListener('input', function() {
-            this.style.height = 'auto';
-            this.style.height = (this.scrollHeight) + 'px';
-            if (this.value.trim() === '') this.style.height = '56px';
+        const TEST_TYPES = {
+            functional:     { label: 'Caja Negra (UI)',     icon: 'bot',              color: 'indigo',  needsObjective: true,  needsApi: false },
+            unit:           { label: 'Pruebas Unitarias',   icon: 'test-tube',        color: 'blue',    needsObjective: false, needsApi: true  },
+            integration:    { label: 'Integración',         icon: 'link',             color: 'cyan',    needsObjective: false, needsApi: true  },
+            regression:     { label: 'Regresión',           icon: 'refresh-cw',       color: 'amber',   needsObjective: false, needsApi: false },
+            whitebox:       { label: 'Caja Blanca',         icon: 'code-2',           color: 'violet',  needsObjective: false, needsApi: false },
+            performance:    { label: 'Rendimiento',         icon: 'zap',              color: 'orange',  needsObjective: false, needsApi: true  },
+            security:       { label: 'Seguridad',           icon: 'shield-check',     color: 'red',     needsObjective: false, needsApi: true  },
+            compatibility:  { label: 'Compatibilidad',      icon: 'monitor-smartphone', color: 'green', needsObjective: false, needsApi: false },
+            selenium_suite: { label: 'Selenium (Tradicional)', icon: 'cpu',             color: 'teal',    needsObjective: false, needsApi: false },
+        };
+
+        const COLOR_MAP = {
+            indigo: 'bg-indigo-50 text-indigo-700 border-indigo-300',
+            blue:   'bg-blue-50   text-blue-700   border-blue-300',
+            cyan:   'bg-cyan-50   text-cyan-700   border-cyan-300',
+            amber:  'bg-amber-50  text-amber-700  border-amber-300',
+            violet: 'bg-violet-50 text-violet-700 border-violet-300',
+            orange: 'bg-orange-50 text-orange-700 border-orange-300',
+            red:    'bg-red-50    text-red-700    border-red-300',
+            green:  'bg-green-50  text-green-700  border-green-300',
+            teal:   'bg-teal-50   text-teal-700   border-teal-300',
+        };
+
+        // ── Selector de tipo de prueba ─────────────────────────────────────────
+        function selectTestType(type) {
+            selectedTestType = type;
+            const info = TEST_TYPES[type];
+
+            // Reset all cards
+            document.querySelectorAll('.test-type-card').forEach(card => {
+                card.className = 'test-type-card rounded-xl p-4 bg-slate-50 text-slate-600 hover:bg-slate-100';
+                const color = TEST_TYPES[card.dataset.type]?.color || 'indigo';
+                card.className = `test-type-card rounded-xl p-4 bg-slate-50 text-slate-600 hover:bg-${color}-50 hover:text-${color}-700`;
+            });
+
+            // Highlight selected
+            const selectedCard = document.getElementById(`card-${type}`);
+            if (selectedCard) {
+                const colorClasses = COLOR_MAP[info.color] || COLOR_MAP.indigo;
+                selectedCard.className = `test-type-card selected rounded-xl p-4 ${colorClasses}`;
+            }
+
+            // Update start button text
+            document.getElementById('modalStartBtnText').textContent = `Iniciar ${info.label}`;
+
+            // Show/hide extra config
+            renderExtraConfig(type);
+        }
+
+        function renderExtraConfig(type) {
+            const container = document.getElementById('extraConfig');
+            container.innerHTML = '';
+
+            if (type === 'functional') {
+                container.innerHTML = `
+                    <div class="mb-3">
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Motor de Ejecución (IA)</label>
+                        <select id="functionalEngine" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-gray-800">
+                            <option value="playwright">Playwright (Recomendado, más rápido)</option>
+                            <option value="selenium">Selenium WebDriver</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Objetivo de la Prueba</label>
+                        <textarea id="functionalObjective" rows="3" 
+                            placeholder="Ej: Inicia sesión con admin@gmail.com y 123456, luego crea una campaña llamada 'Test QA' con monto 1000..."
+                            class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none text-gray-800 placeholder-gray-400"></textarea>
+                    </div>`;
+            } else if (type === 'unit') {
+                container.innerHTML = `
+                    <div class="p-4 bg-blue-50 rounded-xl border border-blue-100">
+                        <div class="flex items-start gap-2">
+                            <i data-lucide="info" class="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5"></i>
+                            <div>
+                                <p class="text-xs font-semibold text-blue-800">Endpoints Precargados</p>
+                                <p class="text-xs text-blue-600 mt-1">Se probarán automáticamente los 19 endpoints del sistema Fundación Unifranz. También puedes agregar endpoints personalizados:</p>
+                            </div>
+                        </div>
+                        <div class="mt-3 flex gap-2">
+                            <input type="text" id="customEndpointUrl" placeholder="api/mi-endpoint/" class="flex-1 bg-white border border-blue-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-400">
+                            <select id="customEndpointMethod" class="bg-white border border-blue-200 rounded-lg px-2 py-2 text-xs focus:outline-none">
+                                <option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option>
+                            </select>
+                            <button onclick="addCustomEndpoint()" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-blue-700">+</button>
+                        </div>
+                        <div id="customEndpointsList" class="mt-2 space-y-1"></div>
+                    </div>`;
+                lucide.createIcons();
+            } else if (type === 'regression') {
+                container.innerHTML = `
+                    <div class="p-4 bg-amber-50 rounded-xl border border-amber-100">
+                        <div class="flex items-start gap-2">
+                            <i data-lucide="info" class="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5"></i>
+                            <p class="text-xs text-amber-700">Se re-ejecutarán todos los archivos <code class="bg-amber-100 px-1 rounded">.feature</code> generados en pruebas anteriores y se reportarán las regresiones detectadas.</p>
+                        </div>
+                    </div>`;
+                lucide.createIcons();
+            } else if (type === 'whitebox') {
+                container.innerHTML = `
+                    <div class="p-4 bg-violet-50 rounded-xl border border-violet-100">
+                        <div class="flex items-start gap-2">
+                            <i data-lucide="info" class="w-4 h-4 text-violet-600 flex-shrink-0 mt-0.5"></i>
+                            <div>
+                                <p class="text-xs font-semibold text-violet-800">Análisis del código fuente Django</p>
+                                <p class="text-xs text-violet-600 mt-1">Se analizarán los archivos <code class="bg-violet-100 px-1 rounded">views.py</code>, <code class="bg-violet-100 px-1 rounded">models.py</code>, <code class="bg-violet-100 px-1 rounded">serializers.py</code> y <code class="bg-violet-100 px-1 rounded">urls.py</code> de todas las apps Django del proyecto.</p>
+                            </div>
+                        </div>
+                    </div>`;
+                lucide.createIcons();
+            } else if (type === 'performance') {
+                container.innerHTML = `
+                    <div class="p-4 bg-orange-50 rounded-xl border border-orange-100">
+                        <div class="flex items-start gap-2">
+                            <i data-lucide="info" class="w-4 h-4 text-orange-600 flex-shrink-0 mt-0.5"></i>
+                            <div>
+                                <p class="text-xs font-semibold text-orange-800">Métricas a medir</p>
+                                <div class="grid grid-cols-3 gap-1 mt-2">
+                                    <span class="bg-orange-100 text-orange-700 text-[10px] font-bold px-2 py-1 rounded text-center">FCP &lt; 1.8s</span>
+                                    <span class="bg-orange-100 text-orange-700 text-[10px] font-bold px-2 py-1 rounded text-center">LCP &lt; 2.5s</span>
+                                    <span class="bg-orange-100 text-orange-700 text-[10px] font-bold px-2 py-1 rounded text-center">API P95 &lt; 2s</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+                lucide.createIcons();
+            } else if (type === 'security') {
+                container.innerHTML = `
+                    <div class="p-4 bg-red-50 rounded-xl border border-red-100">
+                        <div class="flex items-start gap-2">
+                            <i data-lucide="info" class="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5"></i>
+                            <div>
+                                <p class="text-xs font-semibold text-red-800">Verificaciones de seguridad</p>
+                                <div class="grid grid-cols-2 gap-1 mt-2 text-[10px] text-red-700">
+                                    <div>🔐 Auth en endpoints</div>
+                                    <div>🛡️ Headers HTTP</div>
+                                    <div>🧨 XSS básico</div>
+                                    <div>🌐 Config CORS</div>
+                                    <div>🍪 Seguridad cookies</div>
+                                    <div>📋 Info en errores</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+                lucide.createIcons();
+            } else if (type === 'compatibility') {
+                container.innerHTML = `
+                    <div class="p-4 bg-green-50 rounded-xl border border-green-100">
+                        <div class="flex items-start gap-2">
+                            <i data-lucide="info" class="w-4 h-4 text-green-600 flex-shrink-0 mt-0.5"></i>
+                            <div>
+                                <p class="text-xs font-semibold text-green-800">Combinaciones a probar</p>
+                                <div class="mt-2 flex flex-wrap gap-1.5">
+                                    <span class="bg-green-100 text-green-700 text-[10px] font-semibold px-2 py-1 rounded">🔵 Chromium</span>
+                                    <span class="bg-green-100 text-green-700 text-[10px] font-semibold px-2 py-1 rounded">🦊 Firefox</span>
+                                    <span class="bg-green-100 text-green-700 text-[10px] font-semibold px-2 py-1 rounded">🍎 WebKit</span>
+                                    <span class="bg-green-100 text-green-700 text-[10px] font-semibold px-2 py-1 rounded">🖥️ Desktop</span>
+                                    <span class="bg-green-100 text-green-700 text-[10px] font-semibold px-2 py-1 rounded">📱 Tablet</span>
+                                    <span class="bg-green-100 text-green-700 text-[10px] font-semibold px-2 py-1 rounded">📲 Mobile</span>
+                                </div>
+                                <p class="text-[10px] text-green-600 mt-1.5">36 combinaciones browser × resolución × página</p>
+                            </div>
+                        </div>
+                    </div>`;
+                lucide.createIcons();
+            }
+        }
+
+        let customEndpoints = [];
+        function addCustomEndpoint() {
+            const urlInput = document.getElementById('customEndpointUrl');
+            const methodInput = document.getElementById('customEndpointMethod');
+            const url = urlInput.value.trim();
+            const method = methodInput.value;
+            if (!url) return;
+
+            customEndpoints.push({ url, method, description: `Custom: ${method} ${url}`, requires_auth: true, group: 'Personalizado' });
+            urlInput.value = '';
+
+            const list = document.getElementById('customEndpointsList');
+            const item = document.createElement('div');
+            item.className = 'flex items-center gap-2 bg-white rounded-lg px-2 py-1 border border-blue-100';
+            item.innerHTML = `<span class="text-[10px] font-bold text-blue-600">${method}</span><span class="text-[10px] text-gray-600 flex-1">${url}</span>`;
+            list.appendChild(item);
+        }
+
+        // ── Iniciar prueba desde el modal ──────────────────────────────────────
+        document.getElementById('modalStartBtn').addEventListener('click', async () => {
+            const frontendUrl = document.getElementById('modalFrontendUrl').value.trim();
+            const apiUrl = document.getElementById('modalApiUrl').value.trim();
+
+            if (!frontendUrl) { alert('Por favor ingresa la URL del frontend.'); return; }
+
+            // Ocultar modal
+            document.getElementById('testTypeModal').classList.add('hidden');
+
+            // Mostrar área de chat si es functional
+            const chatInputArea = document.getElementById('chatInputArea');
+            if (selectedTestType === 'functional') {
+                chatInputArea.classList.remove('hidden');
+                const obj = document.getElementById('functionalObjective')?.value?.trim() || '';
+                if (!obj) {
+                    document.getElementById('testTypeModal').classList.remove('hidden');
+                    alert('Por favor describe el objetivo de la prueba.');
+                    return;
+                }
+                const engine = document.getElementById('functionalEngine')?.value || 'playwright';
+                // Ejecutar como prueba funcional
+                startFunctionalTest(obj, frontendUrl, engine);
+            } else {
+                chatInputArea.classList.add('hidden');
+                // Ejecutar suite
+                startSuiteTest(selectedTestType, frontendUrl, apiUrl);
+            }
         });
 
-        function createChatBubble(text, isUser = false) {
-            const div = document.createElement('div');
-            div.className = `flex w-full mb-8 ${isUser ? 'justify-end' : 'justify-start'}`;
-            
-            if (isUser) {
-                div.innerHTML = `
-                    <div class="max-w-[80%] chat-bubble-user px-5 py-3 shadow-sm">
-                        <p class="text-sm font-medium leading-relaxed">${text}</p>
-                    </div>
-                `;
-            } else {
-                div.innerHTML = `
-                    <div class="w-full max-w-3xl">
-                        <div class="flex items-center gap-3 mb-4">
-                            <div class="w-8 h-8 bg-indigo-100 text-indigo-700 rounded-full flex items-center justify-center">
-                                <i data-lucide="bot" class="w-5 h-5"></i>
-                            </div>
-                            <span class="font-semibold text-gray-800 text-sm">Agente TQA</span>
-                        </div>
-                        <div class="agent-content space-y-4"></div>
-                    </div>
-                `;
-                currentStepBlock = div.querySelector('.agent-content');
-            }
-            logsArea.appendChild(div);
-            lucide.createIcons();
-            return div;
-        }
-
-        function appendAgentLog(msg) {
-            if (!currentStepBlock) return;
-
-            if (msg.includes("[DOWNLOAD_READY]")) {
-                const parts = msg.replace("[DOWNLOAD_READY]", "").trim().split("|");
-                if (parts.length >= 4) {
-                    const individualFile = parts[0];
-                    const masterFile = parts[1];
-                    const featureFile = parts[2];
-                    const sideFile = parts[3];
-                    const testId = individualFile.split("_")[0];
-
-                    const downloadCard = document.createElement('div');
-                    downloadCard.className = 'mt-6 bg-white border border-gray-200 rounded-xl p-5 shadow-sm';
-                    downloadCard.innerHTML = `
-                        <h3 class="text-sm font-bold text-gray-800 mb-4 flex items-center gap-2">
-                            <i data-lucide="package-check" class="w-5 h-5 text-indigo-600"></i>
-                            Entregables Generados Exitosamente
-                        </h3>
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <a href="/api/download/${individualFile}" class="flex items-center justify-between bg-blue-50 hover:bg-blue-100 border border-blue-100 p-3 rounded-lg transition-colors group">
-                                <div class="flex items-center gap-3">
-                                    <i data-lucide="file-word" class="w-5 h-5 text-blue-600"></i>
-                                    <div class="text-left">
-                                        <div class="text-xs font-bold text-blue-900">Documento Word</div>
-                                        <div class="text-[10px] text-blue-700">Caso ${testId} Individual</div>
-                                    </div>
-                                </div>
-                                <i data-lucide="download" class="w-4 h-4 text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity"></i>
-                            </a>
-                            <a href="/api/download/${masterFile}" class="flex items-center justify-between bg-green-50 hover:bg-green-100 border border-green-100 p-3 rounded-lg transition-colors group">
-                                <div class="flex items-center gap-3">
-                                    <i data-lucide="book-open" class="w-5 h-5 text-green-600"></i>
-                                    <div class="text-left">
-                                        <div class="text-xs font-bold text-green-900">Auditoría Global</div>
-                                        <div class="text-[10px] text-green-700">Reporte Maestro</div>
-                                    </div>
-                                </div>
-                                <i data-lucide="download" class="w-4 h-4 text-green-600 opacity-0 group-hover:opacity-100 transition-opacity"></i>
-                            </a>
-                            <a href="/api/download/${featureFile}" class="flex items-center justify-between bg-purple-50 hover:bg-purple-100 border border-purple-100 p-3 rounded-lg transition-colors group">
-                                <div class="flex items-center gap-3">
-                                    <i data-lucide="terminal" class="w-5 h-5 text-purple-600"></i>
-                                    <div class="text-left">
-                                        <div class="text-xs font-bold text-purple-900">Gherkin BDD</div>
-                                        <div class="text-[10px] text-purple-700">Archivo .feature</div>
-                                    </div>
-                                </div>
-                                <i data-lucide="download" class="w-4 h-4 text-purple-600 opacity-0 group-hover:opacity-100 transition-opacity"></i>
-                            </a>
-                            <a href="/api/download/${sideFile}" class="flex items-center justify-between bg-orange-50 hover:bg-orange-100 border border-orange-100 p-3 rounded-lg transition-colors group">
-                                <div class="flex items-center gap-3">
-                                    <i data-lucide="code-2" class="w-5 h-5 text-orange-600"></i>
-                                    <div class="text-left">
-                                        <div class="text-xs font-bold text-orange-900">Selenium IDE</div>
-                                        <div class="text-[10px] text-orange-700">Script automatizado .side</div>
-                                    </div>
-                                </div>
-                                <i data-lucide="download" class="w-4 h-4 text-orange-600 opacity-0 group-hover:opacity-100 transition-opacity"></i>
-                            </a>
-                        </div>
-                    `;
-                    currentStepBlock.appendChild(downloadCard);
-                    lucide.createIcons({ root: downloadCard });
-                    // Use setTimeout to ensure DOM is updated before scrolling
-                    setTimeout(() => {
-                        logsArea.scrollTo({ top: logsArea.scrollHeight, behavior: 'smooth' });
-                    }, 50);
-                }
-                setIdle();
-                return;
-            }
-
-            const cleanMsg = msg.replace(/\[SYSTEM\]|\[INFO\]|\[STEP\]|\[SCAN\]|\[THINK\]|\[REASON\]|\[ACTION\]|\[SUCCESS\]|\[ERROR\]|\[FAIL\]|\[STOP\]|\[PAUSED\]/g, '').trim();
-            if (!cleanMsg) return;
-
-            const div = document.createElement('div');
-            div.className = 'chat-block-agent pb-2';
-            
-            let icon = 'circle';
-            let iconColor = 'text-gray-400';
-            let contentClass = 'text-gray-600 text-sm';
-            
-            if (msg.includes('[STEP]')) {
-                icon = 'layers'; iconColor = 'text-indigo-500';
-                contentClass = 'text-indigo-700 font-semibold text-sm mt-4';
-                div.style.borderLeftColor = 'transparent';
-            }
-            else if (msg.includes('[PAUSED]')) {
-                icon = 'pause-circle'; iconColor = 'text-amber-500';
-                contentClass = 'text-amber-700 font-semibold text-sm bg-amber-50 p-3 rounded-lg border border-amber-100 animate-pulse';
-                setPausedState(true);
-            }
-            else if (msg.includes('Ejecución reanudada')) {
-                icon = 'play-circle'; iconColor = 'text-green-500';
-                contentClass = 'text-green-600 font-semibold text-sm mt-2';
-                setPausedState(false);
-            }
-            else if (msg.includes('[SCAN]')) {
-                icon = 'scan'; iconColor = 'text-blue-500';
-            }
-            else if (msg.includes('[THINK]')) {
-                icon = 'brain'; iconColor = 'text-purple-500';
-            }
-            else if (msg.includes('[REASON]')) {
-                icon = 'lightbulb'; iconColor = 'text-yellow-500';
-                contentClass = 'text-gray-700 text-sm bg-gray-50 p-3 rounded-lg border border-gray-100 italic';
-            }
-            else if (msg.includes('[ACTION]')) {
-                icon = 'mouse-pointer-click'; iconColor = 'text-orange-500';
-                contentClass = 'text-gray-900 font-medium text-sm';
-            }
-            else if (msg.includes('[SUCCESS]')) {
-                icon = 'check-circle-2'; iconColor = 'text-green-500';
-                contentClass = 'text-green-700 font-semibold text-sm bg-green-50 p-3 rounded-lg border border-green-100';
-            }
-            else if (msg.includes('[ERROR]') || msg.includes('[FAIL]')) {
-                icon = 'alert-triangle'; iconColor = 'text-red-500';
-                contentClass = 'text-red-700 font-semibold text-sm bg-red-50 p-3 rounded-lg border border-red-100';
-            }
-            else if (msg.includes('[STOP]')) {
-                icon = 'octagon'; iconColor = 'text-red-600';
-                contentClass = 'text-red-600 font-bold text-sm';
-            }
-            else if (msg.includes('[INFO]') || msg.includes('[SYSTEM]')) {
-                icon = 'info'; iconColor = 'text-blue-400';
-                contentClass = 'text-gray-500 text-xs uppercase tracking-wider font-bold';
-            }
-
-            div.innerHTML = `
-                <div class="icon-badge ${iconColor}">
-                    <i data-lucide="${icon}" class="w-3.5 h-3.5"></i>
-                </div>
-                <div class="${contentClass}">${cleanMsg}</div>
-            `;
-            
-            currentStepBlock.appendChild(div);
-            lucide.createIcons({ root: div });
-            
-            // Smooth auto-scroll
-            logsArea.scrollTo({
-                top: logsArea.scrollHeight,
-                behavior: 'smooth'
-            });
-        }
-
-        function connectWebSocket() {
-            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-            ws = new WebSocket(`${protocol}//${window.location.host}/ws/logs`);
-            
-            ws.onopen = () => console.log('WebSocket Connected');
-            ws.onmessage = (event) => appendAgentLog(event.data);
-            ws.onclose = () => {
-                console.log('WebSocket Disconnected, retrying...');
-                setTimeout(connectWebSocket, 3000);
-            };
-        }
-
-        connectWebSocket();
-
-        function setPausedState(paused) {
-            isPaused = paused;
-            if (isPaused) {
-                nextStepBtn.disabled = false;
-                nextStepBtn.className = 'flex-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer';
-                
-                pauseBtnText.textContent = "Reanudar";
-                pauseBtn.className = 'flex-1 bg-green-50 hover:bg-green-100 text-green-700 border border-green-200 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer';
-                pauseIcon.setAttribute('data-lucide', 'play');
-                
-                statusIndicator.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span> <span class="text-amber-700">PAUSED</span>';
-                statusIndicator.className = 'flex items-center gap-2 text-xs font-semibold bg-amber-50 border border-amber-100 px-3 py-1.5 rounded-full';
-            } else {
-                nextStepBtn.disabled = true;
-                nextStepBtn.className = 'flex-1 bg-gray-100 text-gray-400 py-2.5 rounded-lg text-sm font-medium flex items-center justify-center gap-2 cursor-not-allowed transition-all';
-                
-                pauseBtnText.textContent = "Pausar";
-                pauseBtn.className = 'flex-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer';
-                pauseIcon.setAttribute('data-lucide', 'pause');
-                
-                statusIndicator.innerHTML = '<span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span> <span class="text-green-700">RUNNING</span>';
-                statusIndicator.className = 'flex items-center gap-2 text-xs font-semibold bg-green-50 border border-green-100 px-3 py-1.5 rounded-full';
-            }
-            lucide.createIcons({ root: pauseBtn });
-        }
-
-        function setRunning() {
-            sendBtn.disabled = true;
-            promptInput.disabled = true;
-            stopBtn.disabled = false;
-            pauseBtn.disabled = false;
-            
-            stopBtn.className = 'w-full bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer';
-            
-            setPausedState(false);
-        }
-
-        function setIdle() {
-            sendBtn.disabled = false;
-            promptInput.disabled = false;
-            stopBtn.disabled = true;
-            pauseBtn.disabled = true;
-            nextStepBtn.disabled = true;
-            
-            stopBtn.className = 'w-full bg-gray-100 text-gray-400 py-2.5 rounded-lg text-sm font-medium flex items-center justify-center gap-2 cursor-not-allowed transition-all';
-            pauseBtn.className = 'flex-1 bg-gray-100 text-gray-400 py-2.5 rounded-lg text-sm font-medium flex items-center justify-center gap-2 cursor-not-allowed transition-all';
-            nextStepBtn.className = 'flex-1 bg-gray-100 text-gray-400 py-2.5 rounded-lg text-sm font-medium flex items-center justify-center gap-2 cursor-not-allowed transition-all';
-            
-            pauseBtnText.textContent = "Pausar";
-            pauseIcon.setAttribute('data-lucide', 'pause');
-            lucide.createIcons({ root: pauseBtn });
-            
-            statusIndicator.innerHTML = '<span class="w-2 h-2 rounded-full bg-gray-400"></span> IDLE';
-            statusIndicator.className = 'flex items-center gap-2 text-xs font-semibold text-gray-500 bg-gray-100 px-3 py-1.5 rounded-full';
-        }
-
-        sendBtn.addEventListener('click', async () => {
-            const objective = promptInput.value.trim();
-            const targetUrl = targetUrlInput.value.trim();
-            
-            if (!objective || !targetUrl) return;
-
-            // Remove welcome message if it exists
-            const welcomeMsg = logsArea.querySelector('.max-w-md');
-            if (welcomeMsg) welcomeMsg.parentElement.remove();
-
+        // ── Prueba Funcional (Caja Negra) ─────────────────────────────────────
+        async function startFunctionalTest(objective, targetUrl, engine = 'playwright') {
+            removeWelcome();
             createChatBubble(objective, true);
-            createChatBubble('', false); // Starts the agent response block
-            
-            promptInput.value = '';
-            promptInput.style.height = '56px';
+            createChatBubble('', false);
             setRunning();
+
+            updateSidebarTestInfo('functional', objective, targetUrl);
 
             try {
                 const res = await fetch('/api/start', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({objective, target_url: targetUrl})
+                    body: JSON.stringify({ 
+                        objective, 
+                        target_url: targetUrl, 
+                        engine: engine,
+                        audit_data: getAuditData()
+                    })
                 });
                 const data = await res.json();
                 if (data.status === 'error') {
@@ -440,51 +792,584 @@
                     setIdle();
                 }
             } catch (e) {
-                appendAgentLog(`[ERROR] No se pudo conectar al servidor.`);
+                appendAgentLog('[ERROR] No se pudo conectar al servidor.');
                 setIdle();
             }
-        });
+        }
 
-        stopBtn.addEventListener('click', async () => {
-            appendAgentLog(`[INFO] Solicitando detención de emergencia...`);
-            stopBtn.disabled = true;
+        // ── Prueba Suite (otros 7 tipos) ──────────────────────────────────────
+        async function startSuiteTest(testType, frontendUrl, apiUrl) {
+            removeWelcome();
+            const info = TEST_TYPES[testType];
+            
+            // Crear bloque de agente para mostrar logs
+            createSuiteBlock(testType);
+            setRunning(false); // Sin pausa/paso para suites no-funcionales
+            updateSidebarTestInfo(testType, '', frontendUrl);
+
+            const payload = {
+                test_type: testType,
+                target_url: frontendUrl,
+                api_url: apiUrl,
+                objective: '',
+                custom_endpoints: customEndpoints.length > 0 ? customEndpoints : null,
+                audit_data: getAuditData()
+            };
+
             try {
-                await fetch('/api/stop', { method: 'POST' });
-            } catch (e) {
-                appendAgentLog(`[ERROR] No se pudo enviar la señal de detención.`);
-            }
-        });
-
-        pauseBtn.addEventListener('click', async () => {
-            if (isPaused) {
-                try {
-                    await fetch('/api/resume', { method: 'POST' });
-                } catch (e) {
-                    appendAgentLog(`[ERROR] No se pudo conectar al servidor.`);
+                const res = await fetch('/api/run-suite', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (data.status === 'error') {
+                    appendAgentLog(`[ERROR] ${data.message}`);
+                    setIdle();
                 }
+            } catch (e) {
+                appendAgentLog('[ERROR] No se pudo conectar al servidor.');
+                setIdle();
+            }
+        }
+
+        function createSuiteBlock(testType) {
+            const info = TEST_TYPES[testType];
+            const div = document.createElement('div');
+            div.className = 'flex w-full mb-8 justify-start';
+            div.innerHTML = `
+                <div class="w-full max-w-3xl">
+                    <div class="flex items-center gap-3 mb-4">
+                        <div class="w-8 h-8 bg-${info.color}-100 text-${info.color}-700 rounded-full flex items-center justify-center">
+                            <i data-lucide="${info.icon}" class="w-4 h-4"></i>
+                        </div>
+                        <span class="font-semibold text-gray-800 text-sm">${info.label} — Suite QA</span>
+                    </div>
+                    <div class="agent-content space-y-3"></div>
+                </div>`;
+            document.getElementById('logsArea').appendChild(div);
+            lucide.createIcons({ root: div });
+            currentStepBlock = div.querySelector('.agent-content');
+        }
+
+        function updateSidebarTestInfo(type, objective, url) {
+            const info = TEST_TYPES[type];
+            document.getElementById('noTestInfo').classList.add('hidden');
+            document.getElementById('currentTestInfo').classList.remove('hidden');
+            document.getElementById('sidebarTestType').textContent = info.label;
+            document.getElementById('sidebarObjective').textContent = objective || `Ejecutando ${info.label}...`;
+            document.getElementById('sidebarUrl').textContent = url;
+
+            // Mostrar datos de auditoría en el sidebar
+            const auditData = getAuditData();
+            if (auditData) {
+                document.getElementById('sidebarAuditorInfo').classList.remove('hidden');
+                document.getElementById('sidebarAuditorEmpty').classList.add('hidden');
+                document.getElementById('sidebarAuditorName').textContent = auditData.name;
+                document.getElementById('sidebarAuditorRole').textContent = auditData.role;
+                document.getElementById('sidebarAuditorOS').textContent = auditData.os;
+                document.getElementById('sidebarAuditorBrowser').textContent = auditData.browser;
+                lucide.createIcons({ root: document.getElementById('sidebarAuditorInfo') });
+            }
+        }
+
+        // ── Chat Bubbles ──────────────────────────────────────────────────────
+        function createChatBubble(text, isUser = false) {
+            const div = document.createElement('div');
+            div.className = `flex w-full mb-8 ${isUser ? 'justify-end' : 'justify-start'}`;
+            if (isUser) {
+                div.innerHTML = `
+                    <div class="max-w-[80%] chat-bubble-user px-5 py-3 shadow-sm">
+                        <p class="text-sm font-medium leading-relaxed">${text}</p>
+                    </div>`;
             } else {
-                try {
-                    await fetch('/api/pause', { method: 'POST' });
-                } catch (e) {
-                    appendAgentLog(`[ERROR] No se pudo conectar al servidor.`);
+                div.innerHTML = `
+                    <div class="w-full max-w-3xl">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-8 h-8 bg-indigo-100 text-indigo-700 rounded-full flex items-center justify-center">
+                                <i data-lucide="bot" class="w-4 h-4"></i>
+                            </div>
+                            <span class="font-semibold text-gray-800 text-sm">Agente TQA</span>
+                        </div>
+                        <div class="agent-content space-y-4"></div>
+                    </div>`;
+                currentStepBlock = div.querySelector('.agent-content');
+            }
+            document.getElementById('logsArea').appendChild(div);
+            lucide.createIcons({ root: div });
+            return div;
+        }
+
+        function removeWelcome() {
+            const w = document.getElementById('welcomeMsg');
+            if (w) w.classList.add('hidden');
+            // Asegurarnos de que los logs vuelvan a ser visibles si estaban ocultos por showDashboard
+            document.querySelectorAll('.chat-block-agent, .flex.w-full').forEach(el => el.classList.remove('hidden'));
+        }
+
+        function showDashboard() {
+            const w = document.getElementById('welcomeMsg');
+            if (w) {
+                w.classList.remove('hidden');
+                // Ocultar los logs de chat si queremos que el dashboard se vea limpio
+                document.querySelectorAll('.chat-block-agent').forEach(el => el.classList.add('hidden'));
+                fetchStats(); // Refrescar stats
+            }
+        }
+
+        // ── WebSocket & Log rendering ─────────────────────────────────────────
+        function connectWebSocket() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            ws = new WebSocket(`${protocol}//${window.location.host}/ws/logs`);
+            ws.onopen = () => console.log('WebSocket Connected');
+            ws.onmessage = (event) => appendAgentLog(event.data);
+            ws.onclose = () => { setTimeout(connectWebSocket, 3000); };
+        }
+        connectWebSocket();
+
+        function appendAgentLog(msg) {
+            if (!currentStepBlock) return;
+
+            // DOWNLOAD ready (Caja Negra)
+            if (msg.includes('[DOWNLOAD_READY]')) {
+                const parts = msg.replace('[DOWNLOAD_READY]', '').trim().split('|');
+                if (parts.length >= 4) {
+                    renderDownloadCard(parts[0], parts[1], parts[2], parts[3]);
                 }
+                setIdle();
+                return;
             }
-        });
 
-        nextStepBtn.addEventListener('click', async () => {
+            // SUITE done (otros tipos)
+            if (msg.includes('[SUITE_DONE]')) {
+                const parts = msg.replace('[SUITE_DONE]', '').trim().split('|');
+                if (parts.length >= 3) {
+                    renderSuiteResultCard(parts[0], parts[1], parts[2]);
+                } else if (parts.length >= 2) {
+                    renderSuiteResultCard(parts[0], parts[1]);
+                }
+                setIdle();
+                return;
+            }
+
+            const cleanMsg = msg.replace(/\[SYSTEM\]|\[INFO\]|\[STEP\]|\[SCAN\]|\[THINK\]|\[REASON\]|\[ACTION\]|\[SUCCESS\]|\[ERROR\]|\[FAIL\]|\[STOP\]|\[PAUSED\]|\[UNIT\]|\[INTEGRATION\]|\[REGRESSION\]|\[WHITEBOX\]|\[PERF\]|\[SECURITY\]|\[COMPAT\]/g, '').trim();
+            if (!cleanMsg) return;
+
+            const div = document.createElement('div');
+            div.className = 'chat-block-agent pb-2';
+
+            let icon = 'circle', iconColor = 'text-gray-400', contentClass = 'text-gray-600 text-sm';
+
+            if (msg.includes('[STEP]')) {
+                icon = 'layers'; iconColor = 'text-indigo-500';
+                contentClass = 'text-indigo-700 font-semibold text-sm mt-4';
+                div.style.borderLeftColor = 'transparent';
+            } else if (msg.includes('[PAUSED]')) {
+                icon = 'pause-circle'; iconColor = 'text-amber-500';
+                contentClass = 'text-amber-700 font-semibold text-sm bg-amber-50 p-3 rounded-lg border border-amber-100';
+                setPausedState(true);
+            } else if (msg.includes('reanudada')) {
+                icon = 'play-circle'; iconColor = 'text-green-500';
+                contentClass = 'text-green-600 font-semibold text-sm';
+                setPausedState(false);
+            } else if (msg.includes('[SCAN]')) {
+                icon = 'scan'; iconColor = 'text-blue-500';
+            } else if (msg.includes('[THINK]')) {
+                icon = 'brain'; iconColor = 'text-purple-500';
+            } else if (msg.includes('[REASON]')) {
+                icon = 'lightbulb'; iconColor = 'text-yellow-500';
+                contentClass = 'text-gray-700 text-sm bg-gray-50 p-3 rounded-lg italic';
+            } else if (msg.includes('[ACTION]')) {
+                icon = 'mouse-pointer-click'; iconColor = 'text-orange-500';
+                contentClass = 'text-gray-900 font-medium text-sm';
+            } else if (msg.includes('[SUCCESS]') || msg.includes('✅')) {
+                icon = 'check-circle-2'; iconColor = 'text-green-500';
+                contentClass = 'text-green-700 font-semibold text-sm bg-green-50 p-3 rounded-lg border border-green-100';
+            } else if (msg.includes('[ERROR]') || msg.includes('[FAIL]') || msg.includes('❌') || msg.includes('🚨')) {
+                icon = 'alert-triangle'; iconColor = 'text-red-500';
+                contentClass = 'text-red-700 text-sm bg-red-50 p-3 rounded-lg border border-red-100';
+            } else if (msg.includes('[STOP]')) {
+                icon = 'octagon'; iconColor = 'text-red-600';
+                contentClass = 'text-red-600 font-bold text-sm';
+            } else if (msg.includes('[INFO]') || msg.includes('[SYSTEM]')) {
+                icon = 'info'; iconColor = 'text-blue-400';
+                contentClass = 'text-gray-500 text-xs uppercase tracking-wider font-bold';
+            } else if (msg.includes('⚠️')) {
+                icon = 'alert-circle'; iconColor = 'text-amber-500';
+                contentClass = 'text-amber-700 text-sm bg-amber-50 p-3 rounded-lg border border-amber-100';
+            }
+
+            div.innerHTML = `
+                <div class="icon-badge ${iconColor}">
+                    <i data-lucide="${icon}" class="w-3.5 h-3.5"></i>
+                </div>
+                <div class="${contentClass}">${cleanMsg}</div>`;
+
+            currentStepBlock.appendChild(div);
+            lucide.createIcons({ root: div });
+            document.getElementById('logsArea').scrollTo({ top: document.getElementById('logsArea').scrollHeight, behavior: 'smooth' });
+        }
+
+        function renderDownloadCard(individualFile, masterFile, featureFile, sideFile) {
+            const testId = individualFile.split('_')[0];
+            const card = document.createElement('div');
+            card.className = 'mt-4 bg-white border border-gray-200 rounded-xl p-5 shadow-sm';
+            card.innerHTML = `
+                <h3 class="text-sm font-bold text-gray-800 mb-4 flex items-center gap-2">
+                    <i data-lucide="package-check" class="w-5 h-5 text-indigo-600"></i>
+                    Entregables Generados
+                </h3>
+                <div class="grid grid-cols-2 gap-3">
+                    <a href="/api/download/${individualFile}" class="flex items-center justify-between bg-blue-50 hover:bg-blue-100 border border-blue-100 p-3 rounded-lg group transition-colors">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="file-text" class="w-4 h-4 text-blue-600"></i>
+                            <div><div class="text-xs font-bold text-blue-900">Word Individual</div><div class="text-[10px] text-blue-600">${testId}</div></div>
+                        </div>
+                        <i data-lucide="download" class="w-4 h-4 text-blue-500 opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                    </a>
+                    <a href="/api/download/${masterFile}" class="flex items-center justify-between bg-green-50 hover:bg-green-100 border border-green-100 p-3 rounded-lg group transition-colors">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="book-open" class="w-4 h-4 text-green-600"></i>
+                            <div><div class="text-xs font-bold text-green-900">Reporte Maestro</div><div class="text-[10px] text-green-600">Global</div></div>
+                        </div>
+                        <i data-lucide="download" class="w-4 h-4 text-green-500 opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                    </a>
+                    <a href="/api/download/${featureFile}" class="flex items-center justify-between bg-purple-50 hover:bg-purple-100 border border-purple-100 p-3 rounded-lg group transition-colors">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="terminal" class="w-4 h-4 text-purple-600"></i>
+                            <div><div class="text-xs font-bold text-purple-900">Gherkin BDD</div><div class="text-[10px] text-purple-600">.feature</div></div>
+                        </div>
+                        <i data-lucide="download" class="w-4 h-4 text-purple-500 opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                    </a>
+                    <a href="/api/download/${sideFile}" class="flex items-center justify-between bg-orange-50 hover:bg-orange-100 border border-orange-100 p-3 rounded-lg group transition-colors">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="code-2" class="w-4 h-4 text-orange-600"></i>
+                            <div><div class="text-xs font-bold text-orange-900">Selenium IDE</div><div class="text-[10px] text-orange-600">.side</div></div>
+                        </div>
+                        <i data-lucide="download" class="w-4 h-4 text-orange-500 opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                    </a>
+                </div>`;
+            currentStepBlock.appendChild(card);
+            lucide.createIcons({ root: card });
+            setTimeout(() => document.getElementById('logsArea').scrollTo({ top: document.getElementById('logsArea').scrollHeight, behavior: 'smooth' }), 50);
+        }
+
+        function renderSuiteResultCard(testType, resultFile, docFile) {
+            const info = TEST_TYPES[testType] || {};
+            const card = document.createElement('div');
+            card.className = 'mt-4 bg-white border border-gray-200 rounded-xl p-5 shadow-sm';
+            
+            // El archivo a compartir: primero el Word, si no el JSON
+            const shareFile = docFile || resultFile;
+            const shareLabel = docFile ? 'Compartir Reporte Word por Gmail' : 'Compartir Resultados JSON por Gmail';
+
+            let docHtml = '';
+            if (docFile) {
+                const docId = docFile.split('_').pop().replace('.docx', '');
+                docHtml = `
+                <a href="/api/download/${docFile}" class="mt-3 flex items-center justify-between bg-blue-50 hover:bg-blue-100 border border-blue-200 p-3 rounded-lg group transition-colors">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="file-text" class="w-4 h-4 text-blue-600"></i>
+                        <div>
+                            <div class="text-xs font-bold text-blue-800">Reporte Word (.docx)</div>
+                            <div class="text-[10px] text-blue-500">${docId}</div>
+                        </div>
+                    </div>
+                    <i data-lucide="download" class="w-4 h-4 text-blue-500 opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                </a>`;
+            }
+
+            card.innerHTML = `
+                <h3 class="text-sm font-bold text-gray-800 mb-4 flex items-center gap-2">
+                    <i data-lucide="check-circle-2" class="w-5 h-5 text-green-600"></i>
+                    Suite Completada — ${info.label || testType}
+                </h3>
+                <a href="/api/download/${resultFile}" class="flex items-center justify-between bg-slate-50 hover:bg-slate-100 border border-slate-200 p-3 rounded-lg group transition-colors">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="file-json" class="w-4 h-4 text-slate-600"></i>
+                        <div>
+                            <div class="text-xs font-bold text-slate-800">Resultados JSON</div>
+                            <div class="text-[10px] text-slate-500">${resultFile}</div>
+                        </div>
+                    </div>
+                    <i data-lucide="download" class="w-4 h-4 text-slate-500 opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                </a>
+                ${docHtml}
+                <button onclick="shareReport('${shareFile}', this)" class="mt-3 w-full flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 py-2.5 rounded-lg text-xs font-bold transition-colors">
+                    <i data-lucide="mail" class="w-4 h-4"></i>
+                    <span>${shareLabel}</span>
+                </button>
+            `;
+            currentStepBlock.appendChild(card);
+            lucide.createIcons({ root: card });
+            setTimeout(() => document.getElementById('logsArea').scrollTo({ top: document.getElementById('logsArea').scrollHeight, behavior: 'smooth' }), 50);
+        }
+
+        async function shareReport(filename, btnElement) {
+            const emailTo = prompt('Ingrese el correo electrónico al que desea enviar el reporte:', 'ftanzorozco2@gmail.com');
+            if (!emailTo) return; // Se canceló o dejó vacío
+
+            const originalText = btnElement.querySelector('span').textContent;
+            btnElement.disabled = true;
+            btnElement.querySelector('span').textContent = 'Enviando...';
+            btnElement.classList.add('opacity-75');
+
             try {
-                await fetch('/api/step', { method: 'POST' });
+                const res = await fetch('/api/share-report', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ filename: filename, email_to: emailTo.trim() })
+                });
+                const data = await res.json();
+                
+                if (data.status === 'error') {
+                    alert('Atención: ' + data.message);
+                    btnElement.querySelector('span').textContent = originalText;
+                } else {
+                    btnElement.querySelector('span').textContent = '¡Enviado!';
+                    btnElement.classList.remove('text-red-600', 'bg-red-50', 'border-red-200', 'hover:bg-red-100');
+                    btnElement.classList.add('text-green-600', 'bg-green-50', 'border-green-200', 'hover:bg-green-100');
+                    btnElement.querySelector('i').setAttribute('data-lucide', 'check-circle-2');
+                    lucide.createIcons({ root: btnElement });
+                }
             } catch (e) {
-                appendAgentLog(`[ERROR] No se pudo conectar al servidor.`);
+                alert('No se pudo conectar al servidor para enviar el correo.');
+                btnElement.querySelector('span').textContent = originalText;
+            }
+            btnElement.disabled = false;
+            btnElement.classList.remove('opacity-75');
+        }
+
+        function getAuditData() {
+            const name = document.getElementById('auditName') ? document.getElementById('auditName').value.trim() : '';
+            const role = document.getElementById('auditRole') ? document.getElementById('auditRole').value.trim() : '';
+            
+            let os = 'Desconocido';
+            const ua = navigator.userAgent;
+            if (ua.indexOf('Win') !== -1) os = 'Windows';
+            if (ua.indexOf('Mac') !== -1) os = 'MacOS';
+            if (ua.indexOf('Linux') !== -1) os = 'Linux';
+            if (ua.indexOf('Android') !== -1) os = 'Android';
+            if (ua.indexOf('like Mac') !== -1) os = 'iOS';
+            
+            let browser = 'Desconocido';
+            if (ua.indexOf('Firefox') !== -1) browser = 'Firefox';
+            else if (ua.indexOf('Edge') !== -1 || ua.indexOf('Edg') !== -1) browser = 'Edge';
+            else if (ua.indexOf('Chrome') !== -1) browser = 'Chrome';
+            else if (ua.indexOf('Safari') !== -1) browser = 'Safari';
+
+            return {
+                name: name || 'Anónimo',
+                role: role || 'No especificado',
+                os: os,
+                browser: browser
+            };
+        }
+
+
+        // ── Estado de UI ───────────────────────────────────────────────────────
+        function setRunning(allowPause = true) {
+            document.getElementById('stopBtn').disabled = false;
+            document.getElementById('stopBtn').className = 'w-full bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer';
+
+            if (allowPause) {
+                document.getElementById('pauseBtn').disabled = false;
+                setPausedState(false);
+            }
+
+            document.getElementById('statusIndicator').innerHTML = '<span class="w-2 h-2 rounded-full bg-green-400 status-pulse"></span> <span class="text-green-300">RUNNING</span>';
+            document.getElementById('statusIndicator').className = 'flex items-center gap-2 text-xs font-semibold bg-white/10 px-3 py-1.5 rounded-full border border-white/10';
+        }
+
+        function setIdle() {
+            ['stopBtn', 'pauseBtn', 'nextStepBtn'].forEach(id => {
+                document.getElementById(id).disabled = true;
+            });
+            document.getElementById('stopBtn').className = 'w-full bg-gray-100 text-gray-400 py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 cursor-not-allowed';
+            document.getElementById('pauseBtn').className = 'flex-1 bg-gray-100 text-gray-400 py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 cursor-not-allowed';
+            document.getElementById('nextStepBtn').className = 'flex-1 bg-gray-100 text-gray-400 py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 cursor-not-allowed';
+            document.getElementById('statusIndicator').innerHTML = '<span class="w-2 h-2 rounded-full bg-gray-400"></span> IDLE';
+            document.getElementById('statusIndicator').className = 'flex items-center gap-2 text-xs font-semibold text-gray-400 bg-white/10 px-3 py-1.5 rounded-full border border-white/10';
+            document.getElementById('pauseBtnText').textContent = 'Pausar';
+            lucide.createIcons({ root: document.getElementById('pauseBtn') });
+        }
+
+        function setPausedState(paused) {
+            isPaused = paused;
+            const nextStepBtn = document.getElementById('nextStepBtn');
+            const pauseBtn = document.getElementById('pauseBtn');
+            const pauseBtnText = document.getElementById('pauseBtnText');
+            const pauseIcon = document.getElementById('pauseIcon');
+
+            if (isPaused) {
+                nextStepBtn.disabled = false;
+                nextStepBtn.className = 'flex-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer';
+                pauseBtnText.textContent = 'Reanudar';
+                pauseBtn.className = 'flex-1 bg-green-50 hover:bg-green-100 text-green-700 border border-green-200 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer';
+                pauseIcon.setAttribute('data-lucide', 'play');
+                document.getElementById('statusIndicator').innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400 status-pulse"></span> <span class="text-amber-300">PAUSED</span>';
+            } else {
+                nextStepBtn.disabled = true;
+                nextStepBtn.className = 'flex-1 bg-gray-100 text-gray-400 py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 cursor-not-allowed';
+                pauseBtnText.textContent = 'Pausar';
+                pauseBtn.className = 'flex-1 bg-white/10 hover:bg-white/20 text-white/70 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-white/10';
+                pauseIcon.setAttribute('data-lucide', 'pause');
+            }
+            lucide.createIcons({ root: pauseBtn });
+        }
+
+        // ── Botón Nueva Prueba ─────────────────────────────────────────────────
+        document.getElementById('newTestBtn').addEventListener('click', () => {
+            document.getElementById('testTypeModal').classList.remove('hidden');
+            selectedTestType = 'functional';
+            selectTestType('functional');
+            customEndpoints = [];
+        });
+
+        // ── Controles ─────────────────────────────────────────────────────────
+        document.getElementById('stopBtn').addEventListener('click', async () => {
+            appendAgentLog('[INFO] Solicitando detención de emergencia...');
+            try { await fetch('/api/stop', { method: 'POST' }); } catch(e) {}
+        });
+
+        document.getElementById('pauseBtn').addEventListener('click', async () => {
+            if (isPaused) {
+                try { await fetch('/api/resume', { method: 'POST' }); } catch(e) {}
+            } else {
+                try { await fetch('/api/pause', { method: 'POST' }); } catch(e) {}
             }
         });
 
-        promptInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                sendBtn.click();
-            }
+        document.getElementById('nextStepBtn').addEventListener('click', async () => {
+            try { await fetch('/api/step', { method: 'POST' }); } catch(e) {}
         });
+
+        // ── Chat textarea (Caja Negra) ─────────────────────────────────────────
+        const promptInput = document.getElementById('promptInput');
+        if (promptInput) {
+            promptInput.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = (this.scrollHeight) + 'px';
+                if (this.value.trim() === '') this.style.height = '56px';
+            });
+            promptInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    document.getElementById('sendBtn').click();
+                }
+            });
+        }
+
+        document.getElementById('sendBtn')?.addEventListener('click', async () => {
+            const objective = promptInput.value.trim();
+            const frontendUrl = document.getElementById('modalFrontendUrl').value.trim();
+            if (!objective || !frontendUrl) return;
+            promptInput.value = '';
+            promptInput.style.height = '56px';
+            startFunctionalTest(objective, frontendUrl);
+        });
+
+        // Inicializar con caja negra seleccionada
+        selectTestType('functional');
+
+        // ── DASHBOARD STATS Y CHARTS ───────────────────────────────────────────
+        let passFailChartInstance = null;
+        let typeChartInstance = null;
+
+        async function fetchStats() {
+            try {
+                const res = await fetch('/api/stats');
+                if (!res.ok) return;
+                const stats = await res.json();
+                
+                // Actualizar Tarjetas
+                document.getElementById('statTotal').textContent = stats.total;
+                document.getElementById('statPassed').textContent = stats.passed;
+                document.getElementById('statFailed').textContent = stats.failed;
+                const rate = stats.total > 0 ? Math.round((stats.passed / stats.total) * 100) : 0;
+                document.getElementById('statRate').textContent = `${rate}%`;
+
+                // Colores
+                const colorMap = {
+                    'functional': '#6366f1', // indigo
+                    'unit': '#3b82f6', // blue
+                    'integration': '#06b6d4', // cyan
+                    'regression': '#f59e0b', // amber
+                    'whitebox': '#8b5cf6', // violet
+                    'performance': '#f97316', // orange
+                    'security': '#ef4444', // red
+                    'compatibility': '#22c55e', // green
+                    'selenium_suite': '#14b8a6', // teal
+                    'unknown': '#94a3b8' // slate
+                };
+
+                const typeLabels = Object.keys(stats.by_type).map(k => TEST_TYPES[k]?.label || k);
+                const typeData = Object.values(stats.by_type);
+                const typeColors = Object.keys(stats.by_type).map(k => colorMap[k] || colorMap.unknown);
+
+                // Dibujar Chart: Pass/Fail
+                const ctxPassFail = document.getElementById('passFailChart');
+                if (ctxPassFail) {
+                    if (passFailChartInstance) passFailChartInstance.destroy();
+                    passFailChartInstance = new Chart(ctxPassFail, {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['Aprobados', 'Fallidos'],
+                            datasets: [{
+                                data: [stats.passed, stats.failed],
+                                backgroundColor: ['#10b981', '#f43f5e'],
+                                borderWidth: 0,
+                                hoverOffset: 4
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            cutout: '75%',
+                            plugins: {
+                                legend: { position: 'bottom', labels: { usePointStyle: true, padding: 20, font: { family: 'Inter' } } }
+                            }
+                        }
+                    });
+                }
+
+                // Dibujar Chart: Tipo de Prueba
+                const ctxType = document.getElementById('testsByTypeChart');
+                if (ctxType && typeData.length > 0) {
+                    if (typeChartInstance) typeChartInstance.destroy();
+                    typeChartInstance = new Chart(ctxType, {
+                        type: 'bar',
+                        data: {
+                            labels: typeLabels,
+                            datasets: [{
+                                label: 'Ejecuciones',
+                                data: typeData,
+                                backgroundColor: typeColors,
+                                borderRadius: 6,
+                                barThickness: 24
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false } },
+                            scales: {
+                                y: { beginAtZero: true, grid: { borderDash: [4, 4] }, ticks: { stepSize: 1, font: { family: 'Inter' } } },
+                                x: { grid: { display: false }, ticks: { font: { family: 'Inter' } } }
+                            }
+                        }
+                    });
+                }
+            } catch(e) {
+                console.error("Error fetching stats:", e);
+            }
+        }
+
+        // Cargar estadísticas al iniciar
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchStats();
+        });
+
     </script>
 </body>
 </html>

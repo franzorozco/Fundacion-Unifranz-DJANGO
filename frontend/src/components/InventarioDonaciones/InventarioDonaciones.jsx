@@ -338,30 +338,32 @@ function InventarioDonaciones() {
 
                     {/* Sub-items table */}
                     {donation.items && donation.items.length > 0 ? (
-                      <table className="items-table">
-                        <thead>
-                          <tr>
-                            <th>Artículo</th>
-                            <th>Estado de conservación</th>
-                            <th>Cantidad</th>
-                            <th>Valor estimado</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {donation.items.map(item => (
-                            <tr key={item.id}>
-                              <td><strong>{item.name}</strong></td>
-                              <td>
-                                <span className={`condition-pill ${item.condition}`}>
-                                  {item.condition === 'new' ? 'Nuevo' : item.condition === 'good' ? 'Buen estado' : 'Usado'}
-                                </span>
-                              </td>
-                              <td>{item.quantity} unidades</td>
-                              <td>${parseFloat(item.estimated_value || 0).toFixed(2)}</td>
+                      <div className="items-table-wrapper">
+                        <table className="items-table">
+                          <thead>
+                            <tr>
+                              <th>Artículo</th>
+                              <th>Estado de conservación</th>
+                              <th>Cantidad</th>
+                              <th>Valor estimado</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody>
+                            {donation.items.map(item => (
+                              <tr key={item.id}>
+                                <td><strong>{item.name}</strong></td>
+                                <td>
+                                  <span className={`condition-pill ${item.condition}`}>
+                                    {item.condition === 'new' ? 'Nuevo' : item.condition === 'good' ? 'Buen estado' : 'Usado'}
+                                  </span>
+                                </td>
+                                <td>{item.quantity} unidades</td>
+                                <td>${parseFloat(item.estimated_value || 0).toFixed(2)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     ) : (
                       <div style={{ padding: "10px 12px", background: "#f8fafc", borderRadius: "10px", fontSize: "0.9rem", display: "flex", gap: "8px", alignItems: "center" }}>
                         <DollarSign size={16} color="var(--success)" />
@@ -418,30 +420,32 @@ function InventarioDonaciones() {
 
                       {/* Sub-items table */}
                       {donation.items && donation.items.length > 0 ? (
-                        <table className="items-table">
-                          <thead>
-                            <tr>
-                              <th>Artículo</th>
-                              <th>Estado</th>
-                              <th>Cantidad</th>
-                              <th>Valor estimado</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {donation.items.map(item => (
-                              <tr key={item.id}>
-                                <td>{item.name}</td>
-                                <td>
-                                  <span className={`condition-pill ${item.condition}`}>
-                                    {item.condition === 'new' ? 'Nuevo' : item.condition === 'good' ? 'Buen estado' : 'Usado'}
-                                  </span>
-                                </td>
-                                <td>{item.quantity} unidades</td>
-                                <td>${parseFloat(item.estimated_value || 0).toFixed(2)}</td>
+                        <div className="items-table-wrapper">
+                          <table className="items-table">
+                            <thead>
+                              <tr>
+                                <th>Artículo</th>
+                                <th>Estado</th>
+                                <th>Cantidad</th>
+                                <th>Valor estimado</th>
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                            </thead>
+                            <tbody>
+                              {donation.items.map(item => (
+                                <tr key={item.id}>
+                                  <td>{item.name}</td>
+                                  <td>
+                                    <span className={`condition-pill ${item.condition}`}>
+                                      {item.condition === 'new' ? 'Nuevo' : item.condition === 'good' ? 'Buen estado' : 'Usado'}
+                                    </span>
+                                  </td>
+                                  <td>{item.quantity} unidades</td>
+                                  <td>${parseFloat(item.estimated_value || 0).toFixed(2)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
                       ) : (
                         <div style={{ padding: "10px 12px", background: "#f8fafc", borderRadius: "10px", fontSize: "0.9rem" }}>
                           Aporte monetario de: <strong>${parseFloat(donation.money_amount || 0).toFixed(2)} USD</strong>

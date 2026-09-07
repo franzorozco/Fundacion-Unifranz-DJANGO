@@ -1,0 +1,184 @@
+{
+  "type": "performance",
+  "timestamp": "2026-06-08T18:56:08.992665",
+  "frontend_url": "http://localhost:3000",
+  "api_url": "http://127.0.0.1:8000",
+  "thresholds": {
+    "FCP": 1800,
+    "LCP": 2500,
+    "TTI": 3800,
+    "DOMContentLoaded": 2000,
+    "load": 4000,
+    "api_avg_ms": 1000,
+    "api_p95_ms": 2000
+  },
+  "summary": {
+    "frontend_pages_tested": 4,
+    "frontend_passed": 2,
+    "frontend_failed": 1,
+    "api_endpoints_tested": 3,
+    "api_passed": 2,
+    "api_failed": 1
+  },
+  "frontend_results": [
+    {
+      "page": "Página Principal",
+      "path": "/",
+      "status": "ERROR",
+      "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\n  - navigating to \"http://localhost:3000/\", waiting until \"networkidle\"\n",
+      "metrics": []
+    },
+    {
+      "page": "Login",
+      "path": "/login",
+      "status": "FALLA",
+      "metrics": [
+        {
+          "metric": "FCP",
+          "value_ms": 13532,
+          "threshold_ms": 1800,
+          "status": "FALLA",
+          "delta_ms": 11732
+        },
+        {
+          "metric": "LCP",
+          "value_ms": 13532,
+          "threshold_ms": 2500,
+          "status": "FALLA",
+          "delta_ms": 11032
+        },
+        {
+          "metric": "DOMContentLoaded",
+          "value_ms": 13044,
+          "threshold_ms": 2000,
+          "status": "FALLA",
+          "delta_ms": 11044
+        },
+        {
+          "metric": "load",
+          "value_ms": 13348,
+          "threshold_ms": 4000,
+          "status": "FALLA",
+          "delta_ms": 9348
+        }
+      ],
+      "resources_count": 8,
+      "screenshot": "E:\\django\\Fundacion_con_Django\\qa_automation\\reports\\perf_Login.png"
+    },
+    {
+      "page": "Campañas",
+      "path": "/campaigns",
+      "status": "PASA",
+      "metrics": [
+        {
+          "metric": "FCP",
+          "value_ms": 0,
+          "threshold_ms": 1800,
+          "status": "N/A",
+          "delta_ms": -1800
+        },
+        {
+          "metric": "LCP",
+          "value_ms": 0,
+          "threshold_ms": 2500,
+          "status": "N/A",
+          "delta_ms": -2500
+        },
+        {
+          "metric": "DOMContentLoaded",
+          "value_ms": 189,
+          "threshold_ms": 2000,
+          "status": "PASA",
+          "delta_ms": -1811
+        },
+        {
+          "metric": "load",
+          "value_ms": 194,
+          "threshold_ms": 4000,
+          "status": "PASA",
+          "delta_ms": -3806
+        }
+      ],
+      "resources_count": 9,
+      "screenshot": "E:\\django\\Fundacion_con_Django\\qa_automation\\reports\\perf_Campañas.png"
+    },
+    {
+      "page": "Dashboard",
+      "path": "/dashboard",
+      "status": "PASA",
+      "metrics": [
+        {
+          "metric": "FCP",
+          "value_ms": 0,
+          "threshold_ms": 1800,
+          "status": "N/A",
+          "delta_ms": -1800
+        },
+        {
+          "metric": "LCP",
+          "value_ms": 0,
+          "threshold_ms": 2500,
+          "status": "N/A",
+          "delta_ms": -2500
+        },
+        {
+          "metric": "DOMContentLoaded",
+          "value_ms": 115,
+          "threshold_ms": 2000,
+          "status": "PASA",
+          "delta_ms": -1885
+        },
+        {
+          "metric": "load",
+          "value_ms": 120,
+          "threshold_ms": 4000,
+          "status": "PASA",
+          "delta_ms": -3880
+        }
+      ],
+      "resources_count": 9,
+      "screenshot": "E:\\django\\Fundacion_con_Django\\qa_automation\\reports\\perf_Dashboard.png"
+    }
+  ],
+  "api_load_results": [
+    {
+      "endpoint": "api/campaigns/",
+      "concurrent_users": 5,
+      "successful_requests": 5,
+      "failed_requests": 0,
+      "avg_ms": 229,
+      "p95_ms": 244,
+      "min_ms": 208,
+      "max_ms": 244,
+      "avg_status": "PASA",
+      "p95_status": "PASA",
+      "overall_status": "PASA"
+    },
+    {
+      "endpoint": "api/activities/",
+      "concurrent_users": 5,
+      "successful_requests": 5,
+      "failed_requests": 0,
+      "avg_ms": 658,
+      "p95_ms": 666,
+      "min_ms": 649,
+      "max_ms": 666,
+      "avg_status": "PASA",
+      "p95_status": "PASA",
+      "overall_status": "PASA"
+    },
+    {
+      "endpoint": "api/donations/all/",
+      "concurrent_users": 3,
+      "successful_requests": 3,
+      "failed_requests": 0,
+      "avg_ms": 2415,
+      "p95_ms": 2430,
+      "min_ms": 2400,
+      "max_ms": 2430,
+      "avg_status": "FALLA",
+      "p95_status": "FALLA",
+      "overall_status": "FALLA"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "id": "92506821-1578-47fd-a6bc-cebf6c0824c0",
+  "version": "2.0",
+  "name": "Inicio de Sesi\u00f3n",
+  "url": "http://localhost:3000",
+  "tests": [
+    {
+      "id": "45677926-a193-4c3a-8610-836c46227559",
+      "name": "Inicio de Sesi\u00f3n",
+      "commands": [
+        {
+          "id": "86f5eb43-0b19-4c40-8a83-dbe75e1704eb",
+          "command": "open",
+          "target": "/",
+          "value": ""
+        },
+        {
+          "id": "26ab0747-5323-436e-b82e-18ba6d2d7ecd",
+          "command": "click",
+          "target": "css=[data-qa-id='qa-el-6']",
+          "value": ""
+        },
+        {
+          "id": "8430bbe0-519d-43f8-8fce-4a8d05b0fa33",
+          "command": "pause",
+          "target": "3000",
+          "value": ""
+        },
+        {
+          "id": "6d351b32-f855-4637-87a9-9ee5dbd5b708",
+          "command": "type",
+          "target": "css=[data-qa-id='qa-el-5']",
+          "value": "test@example.com"
+        },
+        {
+          "id": "3bd2763e-e227-47ff-a872-f22f34069c21",
+          "command": "type",
+          "target": "css=[data-qa-id='qa-el-6']",
+          "value": "Password123!"
+        },
+        {
+          "id": "730db0dd-ea85-4e16-ab4d-2fdb2ae95f5a",
+          "command": "click",
+          "target": "css=[data-qa-id='qa-el-8']",
+          "value": ""
+        },
+        {
+          "id": "dea96764-7beb-4d87-b6fd-3178ccf5e8ff",
+          "command": "click",
+          "target": "css=",
+          "value": ""
+        }
+      ]
+    }
+  ],
+  "suites": [
+    {
+      "id": "78c0c967-461c-461d-9fd1-0a45df525278",
+      "name": "Default Suite",
+      "persistSession": false,
+      "parallel": false,
+      "timeout": 300,
+      "tests": [
+        "45677926-a193-4c3a-8610-836c46227559"
+      ]
+    }
+  ],
+  "urls": [
+    "http://localhost:3000"
+  ],
+  "plugins": []
+}

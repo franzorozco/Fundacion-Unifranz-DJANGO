@@ -462,3 +462,37 @@
   }
 }
 
+/* RESPONSIVE DESIGN */
+@media (max-width: 768px) {
+  .cp-hero {
+    height: auto;
+    min-height: 50vh;
+  }
+  
+  .cp-heroOverlay {
+    padding: 30px 20px;
+  }
+
+  .cp-heroOverlay h1 {
+    font-size: 2rem;
+  }
+  
+  .cp-form-layout {
+    grid-template-columns: 1fr;
+    margin: 10px;
+  }
+  
+  .cp-section {
+    padding: 15px;
+  }
+  
+  .cp-progress {
+    margin: 15px;
+    padding: 20px;
+  }
+  
+  .cp-grid {
+    grid-template-columns: 1fr;
+  }
+}
+

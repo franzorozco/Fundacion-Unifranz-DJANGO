@@ -435,3 +435,104 @@
 .pickup-address-container input {
   border-color: rgba(20, 184, 166, 0.4);
 }
+
+/* =========================================
+   MOBILE RESPONSIVENESS
+   ========================================= */
+@media (max-width: 768px) {
+  .donate-hero {
+    height: 300px;
+    margin-bottom: 20px;
+  }
+
+  .donate-hero h1 {
+    font-size: 28px;
+  }
+
+  .donate-hero p {
+    font-size: 15px;
+    padding: 0 10px;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .donate-stats {
+    flex-direction: column;
+    gap: 10px;
+    background: transparent;
+    padding: 0;
+  }
+
+  .donate-stats div {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 12px;
+    padding: 8px 16px;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .donate-container {
+    flex-direction: column-reverse;
+    gap: 20px;
+    padding: 0 15px 40px;
+  }
+
+  .donate-formBox, .donate-summary {
+    width: 100%;
+    padding: 20px;
+  }
+
+  .donate-formBox h2 {
+    font-size: 20px;
+    flex-direction: column;
+    gap: 10px;
+    text-align: center;
+  }
+
+  .donate-item {
+    flex-direction: column;
+    gap: 10px;
+    background: #f8fafc;
+    padding: 15px;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+  }
+
+  .donate-item input, 
+  .donate-item select {
+    width: 100%;
+  }
+
+  .donate-item .btn-remove {
+    align-self: flex-end;
+    background: rgba(239, 68, 68, 0.1);
+    border-radius: 8px;
+    padding: 8px;
+  }
+
+  .img-preview-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .btn-donate {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* Copilot button highlight on mobile */
+  .copilot-trigger-btn {
+    width: 100%;
+    justify-content: center;
+    padding: 12px !important;
+    margin-bottom: 10px;
+  }
+  
+  .pickup-section {
+    padding: 15px;
+    background: #f8fafc;
+    border-radius: 12px;
+    margin: 15px 0;
+  }
+}

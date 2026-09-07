@@ -216,7 +216,7 @@ const TaskVolunteersModal = ({ isOpen, onClose, task, onUpdate }) => {
                             >
                                 <Sparkles size={16} /> IA Sugerencias
                             </button>
-                            <button onClick={onClose} className="close-btn"><X size={24} /></button>
+                            <button onClick={onClose} className="tf-close-btn"><X size={24} /></button>
                         </div>
 
                     </div>

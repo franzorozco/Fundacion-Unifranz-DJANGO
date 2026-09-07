@@ -22,6 +22,18 @@
   transition: all 0.3s ease;
 }
 
+.navbar-left {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.navbar-right {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
 .logo {
   display: flex;
   align-items: center;
@@ -214,6 +226,10 @@
     align-items: center;
     justify-content: center;
     z-index: 1100;
+  }
+
+  .navbar-left {
+    gap: 10px;
   }
 
   .menu {

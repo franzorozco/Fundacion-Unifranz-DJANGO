@@ -171,7 +171,7 @@ CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SECURE = False
 
 CSRF_TRUSTED_ORIGINS = [
-    os.environ.get("FRONTEND_URL", "http://localhost:3000"),
+    os.environ.get("FRONTEND_URL", "https://canberra-gbp-announcements-calendars.trycloudflare.com"),
 ]
  
 

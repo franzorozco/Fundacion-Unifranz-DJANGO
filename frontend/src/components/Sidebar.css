@@ -109,12 +109,12 @@
   }
 }
 
-.menu-toggle {
+.sidebar-menu-toggle {
   display: none;
 }
 
 @media (max-width: 768px) {
-  .menu-toggle {
+  .sidebar-menu-toggle {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -142,7 +142,7 @@
   z-index: 1000;
 }
 
-.menu-toggle {
+.sidebar-menu-toggle {
   z-index: 1101;
 }
 

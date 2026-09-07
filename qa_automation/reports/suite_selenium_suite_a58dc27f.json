@@ -1,0 +1,43 @@
+{
+  "type": "unit",
+  "timestamp": "2026-06-08T21:15:31.012382",
+  "summary": {
+    "Total Casos": 3,
+    "Exitosos": 3,
+    "Fallidos": 0,
+    "Motor Usado": "Selenium WebDriver"
+  },
+  "results": [
+    {
+      "method": "UI",
+      "endpoint": "TC_01: Carga de Página Principal",
+      "status_code": "N/A",
+      "response_time_ms": 4893,
+      "status": "PASA",
+      "screenshot": ""
+    },
+    {
+      "method": "UI",
+      "endpoint": "TC_02: Simulación de Login (si existe)",
+      "status_code": "N/A",
+      "response_time_ms": 2629,
+      "status": "PASA",
+      "screenshot": ""
+    },
+    {
+      "method": "UI",
+      "endpoint": "TC_03: Escaneo de Enlaces",
+      "status_code": "N/A",
+      "response_time_ms": 409,
+      "status": "PASA",
+      "screenshot": "E:\\django\\Fundacion_con_Django\\qa_automation\\reports\\selenium_final_e594b5.png"
+    }
+  ],
+  "audit_data": {
+    "name": "Anónimo",
+    "role": "No especificado",
+    "os": "Windows",
+    "browser": "Chrome",
+    "ip": "127.0.0.1"
+  }
+}

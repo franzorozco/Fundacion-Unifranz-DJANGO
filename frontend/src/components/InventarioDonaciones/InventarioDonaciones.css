@@ -30,7 +30,7 @@
 @media (max-width: 768px) {
   .inventario-container {
     margin-left: 0;
-    padding: 20px;
+    padding: 80px 20px 20px 20px; /* Space for Navbar */
     max-width: 100%;
   }
 }
@@ -178,10 +178,16 @@
 }
 
 /* Items details */
+.items-table-wrapper {
+  overflow-x: auto;
+  width: 100%;
+  margin-top: 10px;
+}
+
 .items-table {
   width: 100%;
   border-collapse: collapse;
-  margin-top: 10px;
+  min-width: 400px;
 }
 
 .items-table th {
@@ -331,6 +337,8 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  max-height: 70vh;
+  overflow-y: auto;
 }
 
 .modal-footer {
@@ -350,5 +358,25 @@
   to {
     opacity: 1;
     transform: scale(1) translateY(0);
+  }
+}
+
+@media (max-width: 640px) {
+  .tabs-navigation {
+    flex-wrap: wrap;
+  }
+  .filters-row {
+    flex-direction: column;
+  }
+  .search-box-wrapper, .filters-row select {
+    width: 100%;
+  }
+  .modal-footer {
+    flex-direction: column;
+  }
+  .modal-footer button {
+    width: 100%;
+    margin: 0;
+    justify-content: center;
   }
 }

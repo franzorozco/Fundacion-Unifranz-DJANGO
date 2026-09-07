@@ -45,7 +45,7 @@
     font-weight: 700;
 }
 
-.close-btn {
+.tf-close-btn {
     background: none;
     border: none;
     color: #94a3b8;
@@ -56,7 +56,7 @@
     justify-content: center;
 }
 
-.close-btn:hover {
+.tf-close-btn:hover {
     color: var(--secondary, #ec4899);
 }
 
@@ -150,4 +150,23 @@
 .btn-save:hover {
     transform: translateY(-2px);
     box-shadow: 0 8px 16px rgba(236, 72, 153, 0.2);
+}
+
+@media (max-width: 640px) {
+    .task-modal-content {
+        padding: 20px;
+        width: 95%;
+        max-height: 85vh;
+    }
+    .task-form .form-row {
+        flex-direction: column;
+        gap: 0;
+    }
+    .task-modal-actions {
+        flex-wrap: wrap;
+    }
+    .task-modal-actions button {
+        width: 100%;
+        justify-content: center;
+    }
 }

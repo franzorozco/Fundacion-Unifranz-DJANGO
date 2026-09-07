@@ -29,7 +29,7 @@ class DonacionViewSet(viewsets.ModelViewSet):
 import os
 
 def redirect_to_frontend(request):
-    frontend_url = os.environ.get("FRONTEND_URL", "http://localhost:3000")
+    frontend_url = os.environ.get("FRONTEND_URL", "https://canberra-gbp-announcements-calendars.trycloudflare.com")
     return redirect(f"{frontend_url}/social-success/")
 
 

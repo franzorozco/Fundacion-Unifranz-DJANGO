@@ -107,7 +107,7 @@ const TaskForm = ({ isOpen, onClose, onSave, task, skillsList = [] }) => {
                             <Sparkles size={14} /> Copilot AI
                         </button>
                     </div>
-                    <button onClick={onClose} className="close-btn"><X size={24} /></button>
+                    <button onClick={onClose} className="tf-close-btn"><X size={24} /></button>
                 </div>
                 
                 <form onSubmit={handleSubmit} className="task-form">
