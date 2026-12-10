@@ -6,6 +6,13 @@ export const getApplications = () =>
 export const updateApplication = (id, data) =>
   api.patch(`/activity-volunteers/${id}/`, data);
 
+export const bulkDecideApplications = (ids, status, admin_comment) =>
+  api.post("/activity-volunteers/bulk_decide/", {
+    ids,
+    status,
+    admin_comment,
+  });
+
 export const createVolunteerApplication = (data) =>
   api.post("/volunteer-applications/", data);
 

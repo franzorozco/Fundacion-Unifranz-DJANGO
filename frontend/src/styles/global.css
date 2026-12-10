@@ -1,20 +1,30 @@
 :root {
-  --primary: #3BAAD8;
-  --primary-dark: #2f96bf;
-  --secondary: #EC3A8C;
-  --secondary-dark: #d72f7c;
+  --primary: #14b8a6;
+  --primary-dark: #0d9488;
+  --secondary: #ec4899;
+  --secondary-dark: #db2777;
 
-  --text: #333;
-  --text-light: #666;
+  --text: #0f172a;
+  --text-soft: #475569;
+  --text-light: #64748b;
+  --muted: #64748b;
+  --bg: #f8fafc;
   --background: #ffffff;
-  --background-soft: #f7fafc;
+  --background-soft: #f8fafc;
+  --card: #ffffff;
+  --card-bg: #ffffff;
+  --border: #e2e8f0;
 
-  --radius: 14px;
-  --shadow: 0 10px 30px rgba(0,0,0,0.08);
+  --radius: 12px;
+  --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
 }
 
 * {
   box-sizing: border-box;
+}
+
+html, body {
+  overflow-x: hidden;
 }
 
 img {
@@ -24,56 +34,57 @@ img {
 
 body {
   margin: 0;
-  font-family: Arial, Helvetica, sans-serif;
-  background: transparent; /* 🔥 IMPORTANTE */
+  font-family: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--bg);
   color: var(--text);
 }
 
 /* ================= RESPONSIVE WEB DESIGN FOR DASHBOARD ================= */
-@media (max-width: 768px) {
-  /* Scoped layout adjustments */
+@media (max-width: 1024px) {
   .layout {
     flex-direction: column !important;
   }
 
   .layout .users-container {
     margin-left: 0 !important;
-    padding: 16px !important;
+    padding: 64px 16px 24px !important;
     max-width: 100% !important;
     width: 100% !important;
   }
+}
 
+@media (max-width: 768px) {
   /* Header scaling */
   .layout .users-header {
     flex-direction: column !important;
     align-items: stretch !important;
-    margin-bottom: 24px !important;
-    gap: 12px !important;
+    margin-bottom: 16px !important;
+    gap: 10px !important;
   }
 
   .layout .users-header h1 {
-    font-size: 1.7rem !important;
-    text-align: center !important;
+    font-size: 1.35rem !important;
+    text-align: left !important;
   }
 
   .layout .users-header .subtitle {
-    text-align: center !important;
-    font-size: 0.95rem !important;
+    text-align: left !important;
+    font-size: 0.85rem !important;
   }
 
   .layout .users-header button,
   .layout .users-header .primary-btn {
     width: 100% !important;
     justify-content: center !important;
-    padding: 12px !important;
+    padding: 9px 14px !important;
   }
 
   /* Toolbar and Filters styling */
   .layout .toolbar-container {
     flex-direction: column !important;
     align-items: stretch !important;
-    padding: 12px !important;
-    gap: 12px !important;
+    padding: 10px !important;
+    gap: 10px !important;
   }
 
   .layout .filters-row {
@@ -89,8 +100,8 @@ body {
   }
 
   .layout .search-box-wrapper input {
-    font-size: 0.88rem !important;
-    padding: 10px 12px 10px 38px !important;
+    font-size: 0.86rem !important;
+    padding: 8px 12px 8px 34px !important;
   }
 
   .layout .toolbar-container select,
@@ -98,17 +109,17 @@ body {
     width: 100% !important;
     justify-content: center !important;
     text-align: center !important;
-    font-size: 0.88rem !important;
-    padding: 10px 14px !important;
+    font-size: 0.85rem !important;
+    padding: 8px 12px !important;
   }
 
   .layout .results-indicator {
     text-align: center !important;
-    font-size: 0.82rem !important;
-    margin-top: 4px !important;
+    font-size: 0.8rem !important;
+    margin-top: 2px !important;
   }
 
-  /* Table Horizontal Scrolling support - explorable & manageable */
+  /* Table Horizontal Scrolling support */
   .layout .users-table-container {
     overflow-x: auto !important;
     -webkit-overflow-scrolling: touch !important;
@@ -118,18 +129,18 @@ body {
 
   .layout .users-table {
     width: 100% !important;
-    min-width: 900px !important; /* Forces layout to remain readable; enables clean horizontal swiping on mobile */
+    min-width: 780px !important;
   }
 
-  .layout .users-table th, 
+  .layout .users-table th,
   .layout .users-table td {
-    padding: 12px 16px !important;
-    font-size: 0.85rem !important;
+    padding: 10px 12px !important;
+    font-size: 0.82rem !important;
   }
 
   .layout .user-avatar {
-    width: 36px !important;
-    height: 36px !important;
+    width: 32px !important;
+    height: 32px !important;
     border-radius: 8px !important;
   }
 
@@ -144,8 +155,8 @@ body {
   }
 
   .layout .modal {
-    padding: 20px !important;
-    border-radius: 16px !important;
+    padding: 16px !important;
+    border-radius: 14px !important;
     margin: 0 !important;
     max-height: 95vh !important;
     display: flex !important;
@@ -166,58 +177,57 @@ body {
   }
 
   .layout .modal-header {
-    padding: 16px !important;
+    padding: 14px !important;
   }
 
   .layout .modal-header h2 {
-    font-size: 1.25rem !important;
+    font-size: 1.15rem !important;
   }
 
   .layout .full-modal-content {
-    padding: 16px !important;
+    padding: 14px !important;
   }
 
   .layout .full-modal-content.grid-3 {
     grid-template-columns: 1fr !important;
-    gap: 16px !important;
+    gap: 12px !important;
   }
 
   .layout .profile-section {
-    padding: 16px !important;
+    padding: 14px !important;
     border-radius: 12px !important;
   }
 
   .layout .modal-footer {
-    padding: 12px 16px !important;
+    padding: 10px 14px !important;
     flex-wrap: wrap !important;
     gap: 8px !important;
   }
 
   .layout .modal-footer button {
     flex: 1 !important;
-    min-width: 120px !important;
+    min-width: 110px !important;
   }
 }
 
 @media (max-width: 480px) {
-  /* Stats Cards Grid scaling */
   .layout .stats-grid {
     grid-template-columns: 1fr !important;
-    gap: 12px !important;
+    gap: 10px !important;
   }
 
   .layout .stat-card {
-    padding: 16px !important;
-    border-radius: 14px !important;
+    padding: 12px 14px !important;
+    border-radius: 12px !important;
   }
 
   .layout .stat-value {
-    font-size: 1.4rem !important;
+    font-size: 1.25rem !important;
   }
 
   .layout .stat-icon-box {
-    width: 42px !important;
-    height: 42px !important;
-    border-radius: 10px !important;
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 9px !important;
   }
 }

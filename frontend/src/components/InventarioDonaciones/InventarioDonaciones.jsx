@@ -1,21 +1,27 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Sidebar from "../Sidebar";
 import "./InventarioDonaciones.css";
 import { API_URL } from "../../services/api";
 import ConfirmModal from "../ConfirmModal/ConfirmModal";
+import InventoryAgentsPanel from "./InventoryAgentsPanel";
+import {
+  getInventoryArbitration,
+  getInventoryDeficits,
+} from "../../services/agentService";
 import {
   Search,
   HandCoins,
   Megaphone,
-  Briefcase,
   CheckCircle,
   Clock,
   Send,
-  Calendar,
-  X,
   FileText,
   DollarSign,
-  Package
+  Package,
+  Bot,
+  Route,
+  AlertTriangle,
+  Scale,
 } from "lucide-react";
 
 function InventarioDonaciones() {
@@ -23,6 +29,13 @@ function InventarioDonaciones() {
   const [campaigns, setCampaigns] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("inventario");
+
+  // Intelligent Agents Integration
+  const [agentsPanelOpen, setAgentsPanelOpen] = useState(false);
+  const [agentsPanelTab, setAgentsPanelTab] = useState("arbitrate");
+  const [agentsFocusDonationId, setAgentsFocusDonationId] = useState(null);
+  const [arbitrationByDonation, setArbitrationByDonation] = useState({});
+  const [deficitsSummary, setDeficitsSummary] = useState({ deficits_count: 0, stagnant_count: 0 });
 
   // Search & Filters
   const [searchQuery, setSearchQuery] = useState("");
@@ -50,7 +63,33 @@ function InventarioDonaciones() {
 
   const token = localStorage.getItem("token");
 
-  const loadData = async () => {
+  const openAgentsPanel = (tab = "arbitrate", donationId = null) => {
+    setAgentsFocusDonationId(donationId);
+    setAgentsPanelTab(tab);
+    setAgentsPanelOpen(true);
+  };
+
+  const loadAgentsSummary = useCallback(async () => {
+    try {
+      const [arb, def] = await Promise.all([
+        getInventoryArbitration(20),
+        getInventoryDeficits(7),
+      ]);
+      const byDon = {};
+      (arb?.decisions || []).forEach((d) => {
+        byDon[d.donation_id] = d;
+      });
+      setArbitrationByDonation(byDon);
+      setDeficitsSummary({
+        deficits_count: def?.deficits_count || 0,
+        stagnant_count: def?.stagnant_count || 0,
+      });
+    } catch {
+      // No bloquear la vista si el usuario no tiene permisos IA
+    }
+  }, []);
+
+  const loadData = useCallback(async () => {
     setLoading(true);
     try {
       const headers = { Authorization: `Bearer ${token}` };
@@ -58,23 +97,24 @@ function InventarioDonaciones() {
       // Load all donations
       const donRes = await fetch(`${API_URL}/api/donations/all/`, { headers });
       const donData = await donRes.json();
-      setDonations(donData);
+      setDonations(Array.isArray(donData) ? donData : []);
 
       // Load active campaigns
       const campRes = await fetch(`${API_URL}/api/campaigns/`, { headers });
       const campData = await campRes.json();
-      setCampaigns(campData.results || campData);
+      setCampaigns(campData.results || campData || []);
 
+      loadAgentsSummary();
     } catch (error) {
       console.error("Error loading inventory and campaigns data", error);
     } finally {
       setLoading(false);
     }
-  };
+  }, [token, loadAgentsSummary]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   const handleOpenDistribution = (donation) => {
     setSelectedDonation(donation);
@@ -100,7 +140,7 @@ function InventarioDonaciones() {
     }
 
     try {
-      const selectedCampObj = campaigns.find(c => c.id == distributionCampaign);
+      const selectedCampObj = campaigns.find(c => String(c.id) === String(distributionCampaign));
       const campTitle = selectedCampObj ? selectedCampObj.title : "Fundación (General)";
       const descriptionText = `Distribuido a: ${campTitle}. Notas de entrega: ${distributionNotes}`;
 
@@ -156,8 +196,8 @@ function InventarioDonaciones() {
     }
   };
 
-  // Condition: filter donations by strict status
-  const acceptedDonations = donations.filter(d => d.status === "accepted");
+  // Condition: filter donations by active warehouse statuses (accepted or received)
+  const acceptedDonations = donations.filter(d => d.status === "accepted" || d.status === "received");
   const distributedDonations = donations.filter(d => d.status === "distributed");
 
   // Filter lists based on search bar queries
@@ -205,8 +245,10 @@ function InventarioDonaciones() {
 
   const distributedCount = distributedDonations.length;
 
+  const alertCount = (deficitsSummary.deficits_count || 0) + (deficitsSummary.stagnant_count || 0);
+
   return (
-    <div className="layout">
+    <div className="layout inventario-layout">
       <Sidebar />
 
       <div className="inventario-container">
@@ -215,8 +257,28 @@ function InventarioDonaciones() {
           <div>
             <h1>Inventario y Distribución de Donaciones</h1>
             <p className="subtitle">
-              Administra los aportes y bienes físicos aceptados y regístralos a las campañas de destino
+              Administra los bienes aceptados, conecta donaciones con solicitantes prioritarios y optimiza rutas de entrega
             </p>
+          </div>
+          <div className="inventario-header-actions">
+            <button
+              className="inv-agent-btn primary"
+              onClick={() => openAgentsPanel("arbitrate")}
+            >
+              <Bot size={15} /> Agentes Logísticos IA
+            </button>
+            <button
+              className="inv-agent-btn ghost"
+              onClick={() => openAgentsPanel("route")}
+            >
+              <Route size={15} /> Ruta GPS (2-opt)
+            </button>
+            <button
+              className={`inv-agent-btn ${alertCount > 0 ? "warn" : "ghost"}`}
+              onClick={() => openAgentsPanel("deficits")}
+            >
+              <AlertTriangle size={15} /> Déficits{alertCount > 0 ? ` (${alertCount})` : ""}
+            </button>
           </div>
         </div>
 
@@ -371,14 +433,42 @@ function InventarioDonaciones() {
                       </div>
                     )}
 
+                    {/* ÁRBITRO IA INLINE */}
+                    {arbitrationByDonation[donation.id] && (
+                      <div className="iap-arb-bar">
+                        <div className="iap-arb-text">
+                          <Scale size={14} color="#0d9488" />
+                          <span>
+                            <strong>Árbitro IA:</strong>{" "}
+                            {arbitrationByDonation[donation.id].recommended_label}
+                          </span>
+                        </div>
+                        <button
+                          className="inv-agent-mini-btn"
+                          onClick={() => openAgentsPanel("triage", donation.id)}
+                        >
+                          Ver Triaje &amp; Match
+                        </button>
+                      </div>
+                    )}
+
                     <div className="card-footer-row">
                       <span className="value-amount">
                         Valor Total: ${parseFloat(donation.money_amount || donation.items?.reduce((sum, i) => sum + (parseFloat(i.estimated_value) || 0), 0) || 0).toFixed(2)}
                       </span>
-                      <button className="primary-btn" onClick={() => handleOpenDistribution(donation)}>
-                        <Send size={16} />
-                        Entregar / Distribuir
-                      </button>
+                      <div className="card-footer-actions">
+                        <button
+                          className="inv-agent-btn ghost"
+                          onClick={() => openAgentsPanel("triage", donation.id)}
+                          title="Evaluar solicitantes compatibles con IA"
+                        >
+                          <Bot size={15} /> Emparejar IA
+                        </button>
+                        <button className="primary-btn" onClick={() => handleOpenDistribution(donation)}>
+                          <Send size={15} />
+                          Entregar / Distribuir
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -544,6 +634,15 @@ function InventarioDonaciones() {
         icon={confirmState.icon}
         onConfirm={confirmState.onConfirm}
         onCancel={closeConfirm}
+      />
+
+      {/* PANEL MULTI-AGENTE DE INVENTARIO Y ENTREGAS */}
+      <InventoryAgentsPanel
+        isOpen={agentsPanelOpen}
+        initialTab={agentsPanelTab}
+        focusDonationId={agentsFocusDonationId}
+        onClose={() => setAgentsPanelOpen(false)}
+        onInventoryUpdated={loadData}
       />
     </div>
   );

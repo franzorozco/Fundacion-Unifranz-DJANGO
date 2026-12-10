@@ -4,7 +4,8 @@ import {
   getKnowledgeList, 
   uploadKnowledgeFile, 
   uploadKnowledgeManual, 
-  deleteKnowledgeItem 
+  deleteKnowledgeItem,
+  reindexKnowledge,
 } from "../../services/agentService";
 import { 
   FileText, 
@@ -16,7 +17,8 @@ import {
   Plus, 
   X,
   FileCode,
-  BookOpen
+  BookOpen,
+  RefreshCw,
 } from "lucide-react";
 import "./KnowledgeManagement.css";
 
@@ -60,6 +62,19 @@ function KnowledgeManagement() {
   const showMsg = (text, type) => {
     setMessage({ text, type });
     setTimeout(() => setMessage({ text: "", type: "" }), 5000);
+  };
+
+  const handleReindexRag = async () => {
+    setUploading(true);
+    try {
+      const res = await reindexKnowledge();
+      showMsg(res.message || "Base RAG re-indexada.", "success");
+      await loadKnowledge();
+    } catch {
+      showMsg("No se pudo re-indexar la base RAG.", "error");
+    } finally {
+      setUploading(false);
+    }
   };
 
   const handleFileChange = (e) => {
@@ -170,13 +185,32 @@ function KnowledgeManagement() {
 
       <div className="content">
         {/* HEADER */}
-        <header className="rag-header">
+        <header className="rag-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1rem" }}>
           <div>
             <h1>Base de Conocimiento IA (RAG)</h1>
             <p className="subtitle">
               Sube y gestiona la documentación de la Fundación Unifranz utilizada por los agentes inteligentes
             </p>
           </div>
+          <button
+            type="button"
+            onClick={handleReindexRag}
+            disabled={uploading}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              padding: "0.6rem 1rem",
+              borderRadius: "10px",
+              border: "1px solid #cbd5e1",
+              background: "#ffffff",
+              color: "#0f172a",
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            <RefreshCw size={15} /> Re-indexar RAG
+          </button>
         </header>
 
         {/* FEEDBACK MESSAGE */}

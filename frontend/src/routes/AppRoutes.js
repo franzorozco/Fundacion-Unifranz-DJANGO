@@ -44,6 +44,7 @@ import CompletionPage from "../pages/attendance/CompletionPage";
 import CoordinatorDashboard from "../pages/coordinator/CoordinatorDashboard";
 import AgentChatWidget from "../components/agents/AgentChatWidget";
 import KnowledgeManagement from "../components/agents/KnowledgeManagement";
+import AgentOpsDashboard from "../components/agents/AgentOpsDashboard";
 
 function AnimatedRoutes({ token }) {
   const location = useLocation();
@@ -208,13 +209,9 @@ function AnimatedRoutes({ token }) {
         <Route
           path="/volunteers"
           element={
-            token ? (
-              <PageTransition>
-                <Volunteers />
-              </PageTransition>
-            ) : (
-              <Navigate to="/login" />
-            )
+            <PageTransition>
+              <Volunteers />
+            </PageTransition>
           }
         />
         <Route
@@ -232,25 +229,17 @@ function AnimatedRoutes({ token }) {
         <Route
           path="/explore-campaigns"
           element={
-            token ? (
-              <PageTransition>
-                <ExploreCampaigns />
-              </PageTransition>
-            ) : (
-              <Navigate to="/login" />
-            )
+            <PageTransition>
+              <ExploreCampaigns />
+            </PageTransition>
           }
         />
         <Route
           path="/explore-tasks"
           element={
-            token ? (
-              <PageTransition>
-                <ExploreTasks />
-              </PageTransition>
-            ) : (
-              <Navigate to="/login" />
-            )
+            <PageTransition>
+              <ExploreTasks />
+            </PageTransition>
           }
         />
         <Route
@@ -268,25 +257,17 @@ function AnimatedRoutes({ token }) {
         <Route
           path="/campaigns/:id/participate"
           element={
-            token ? (
-              <PageTransition>
-                <CampaignParticipation />
-              </PageTransition>
-            ) : (
-              <Navigate to="/login" />
-            )
+            <PageTransition>
+              <CampaignParticipation />
+            </PageTransition>
           }
         />
         <Route
           path="/campaigns/:id/donate"
           element={
-            token ? (
-              <PageTransition>
-                <DonateCampaign />
-              </PageTransition>
-            ) : (
-              <Navigate to="/login" />
-            )
+            <PageTransition>
+              <DonateCampaign />
+            </PageTransition>
           }
         />
         <Route
@@ -437,6 +418,28 @@ function AnimatedRoutes({ token }) {
                     return (
                       <PageTransition>
                         <KnowledgeManagement />
+                      </PageTransition>
+                    );
+                  }
+                } catch (e) {}
+                return <Navigate to="/profile" />;
+              })()
+            ) : (
+              <Navigate to="/login" />
+            )
+          }
+        />
+        <Route
+          path="/agent-ops"
+          element={
+            token ? (
+              (() => {
+                try {
+                  const perms = JSON.parse(localStorage.getItem("userPermissions") || "[]");
+                  if (perms.includes("view_admin_dashboard") || perms.includes("use_ai_agent")) {
+                    return (
+                      <PageTransition>
+                        <AgentOpsDashboard />
                       </PageTransition>
                     );
                   }

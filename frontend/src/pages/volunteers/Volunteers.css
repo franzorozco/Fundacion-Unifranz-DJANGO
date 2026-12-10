@@ -28,7 +28,7 @@
   min-height: 100vh;
   position: relative;
   overflow-x: hidden;
-  padding-top: 80px; /* Space for Navbar */
+  padding-top: 64px;
 }
 
 /* ====================================================== */
@@ -36,46 +36,47 @@
 /* ====================================================== */
 .volunteers-hero {
   text-align: center;
-  padding: 80px 20px 40px;
-  max-width: 800px;
+  padding: 36px 20px 20px;
+  max-width: 720px;
   margin: 0 auto;
 }
 
 .volunteers-hero h1 {
-  font-size: clamp(2.5rem, 5vw, 4rem);
+  font-size: clamp(1.75rem, 3.5vw, 2.4rem);
   font-weight: 900;
   color: var(--vol-text-dark);
-  margin-bottom: 20px;
-  letter-spacing: -1px;
+  margin: 0 0 10px;
+  letter-spacing: -0.6px;
 }
 
 .volunteers-hero p {
-  font-size: 1.15rem;
+  font-size: 0.98rem;
   color: var(--vol-text-muted);
-  line-height: 1.6;
+  line-height: 1.55;
+  margin: 0;
 }
 
 /* ====================================================== */
 /* VOLUNTEERS SECTION */
 /* ====================================================== */
 .volunteers-section {
-  padding: 40px 20px 80px;
+  padding: 20px 20px 48px;
 }
 
 .volunteers-section h2 {
   text-align: center;
-  font-size: 2rem;
+  font-size: 1.45rem;
   font-weight: 800;
-  margin-bottom: 40px;
+  margin: 0 0 24px;
   color: var(--vol-text-dark);
 }
 
 .volunteers-grid {
-  max-width: 1200px;
+  max-width: 1120px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 30px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
 }
 
 /* ====================================================== */
@@ -85,63 +86,63 @@
   background: var(--vol-card-bg);
   border: 1px solid var(--vol-border);
   border-radius: var(--vol-radius);
-  padding: 24px 20px;
+  padding: 18px 16px;
   text-align: center;
-  transition: all 0.3s ease;
+  transition: all 0.25s ease;
   box-shadow: var(--vol-shadow-sm);
   display: flex;
   flex-direction: column;
   align-items: center;
-  animation: fadeInUp 0.5s ease;
+  animation: fadeInUp 0.4s ease;
 }
 
 .volunteer-card:hover {
-  transform: translateY(-6px);
+  transform: translateY(-3px);
   box-shadow: var(--vol-shadow-md);
   border-color: rgba(20, 184, 166, 0.3);
 }
 
 .volunteer-card img {
-  width: 90px;
-  height: 90px;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
   object-fit: cover;
-  border: 3px solid var(--vol-bg-light);
+  border: 2px solid var(--vol-bg-light);
   box-shadow: 0 4px 10px rgba(0,0,0,0.06);
-  margin-bottom: 16px;
-  transition: transform 0.3s ease;
+  margin-bottom: 12px;
+  transition: transform 0.25s ease;
 }
 
 .volunteer-card:hover img {
-  transform: scale(1.05);
+  transform: scale(1.04);
 }
 
 .volunteer-card h3 {
   font-family: 'Inter', sans-serif;
-  font-size: 1.15rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--vol-text-dark);
-  margin: 0 0 6px 0;
+  margin: 0 0 4px 0;
 }
 
 .volunteer-card p {
-  font-size: 0.88rem;
+  font-size: 0.84rem;
   color: var(--vol-text-muted);
-  margin: 0 0 16px 0;
+  margin: 0 0 12px 0;
 }
 
 .badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 5px 12px;
+  padding: 4px 10px;
   background: rgba(20, 184, 166, 0.1);
   color: var(--vol-primary-hover);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 700;
   border-radius: 999px;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
 }
 
 /* ====================================================== */
@@ -149,22 +150,22 @@
 /* ====================================================== */
 .volunteers-cta {
   background: #ffffff;
-  padding: 80px 20px;
+  padding: 40px 20px;
   text-align: center;
   border-top: 1px solid var(--vol-border);
 }
 
 .volunteers-cta h2 {
-  font-size: 2.2rem;
+  font-size: 1.5rem;
   font-weight: 800;
   color: var(--vol-text-dark);
-  margin-bottom: 16px;
+  margin: 0 0 8px;
 }
 
 .volunteers-cta p {
-  font-size: 1.1rem;
+  font-size: 0.96rem;
   color: var(--vol-text-muted);
-  margin-bottom: 32px;
+  margin: 0 0 20px;
 }
 
 /* ====================================================== */

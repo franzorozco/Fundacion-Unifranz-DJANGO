@@ -1,0 +1,884 @@
+/* Centro de Control Multi-Agente (AgentOps) */
+
+.agentops-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.agentops-badges-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.agentops-env-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.25rem 0.65rem;
+  border-radius: 9999px;
+  background: rgba(79, 70, 229, 0.12);
+  color: #4f46e5;
+}
+
+.agentops-health-pill {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.25rem 0.65rem;
+  border-radius: 9999px;
+}
+
+.agentops-health-pill.ok {
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+}
+
+.agentops-health-pill.warn {
+  background: rgba(245, 158, 11, 0.15);
+  color: #b45309;
+}
+
+.agentops-header h1 {
+  font-size: 2rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, #4f46e5 0%, #06b6d4 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin: 0 0 0.35rem 0;
+}
+
+.agentops-subtitle {
+  color: #64748b;
+  font-size: 0.92rem;
+  margin: 0;
+}
+
+.agentops-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.agentops-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.6rem 1rem;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.agentops-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.agentops-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.agentops-btn.primary {
+  background: linear-gradient(135deg, #4f46e5 0%, #06b6d4 100%);
+  color: #ffffff;
+}
+
+.agentops-btn.secondary {
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+}
+
+.agentops-spin {
+  animation: agentopsSpin 1s linear infinite;
+}
+
+@keyframes agentopsSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.agentops-toast {
+  padding: 0.85rem 1.15rem;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin-bottom: 1.25rem;
+}
+
+.agentops-toast.success {
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+  border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+.agentops-toast.error {
+  background: rgba(239, 68, 68, 0.12);
+  color: #b91c1c;
+  border: 1px solid rgba(239, 68, 68, 0.25);
+}
+
+/* KPI Grid */
+.agentops-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.agentops-kpi-card {
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 16px;
+  padding: 1.1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+}
+
+.agentops-kpi-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.agentops-kpi-icon.indigo { background: rgba(79, 70, 229, 0.12); color: #4f46e5; }
+.agentops-kpi-icon.cyan { background: rgba(6, 182, 212, 0.12); color: #0891b2; }
+.agentops-kpi-icon.emerald { background: rgba(16, 185, 129, 0.12); color: #059669; }
+.agentops-kpi-icon.amber { background: rgba(245, 158, 11, 0.14); color: #d97706; }
+.agentops-kpi-icon.purple { background: rgba(168, 85, 247, 0.12); color: #9333ea; }
+
+.agentops-kpi-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.agentops-kpi-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #64748b;
+}
+
+.agentops-kpi-value {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.25;
+}
+
+.agentops-kpi-sub {
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+/* Tabs */
+.agentops-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.agentops-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.6rem 1rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: rgba(255, 255, 255, 0.75);
+  color: #475569;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.agentops-tab.active {
+  background: #4f46e5;
+  color: #ffffff;
+  border-color: #4f46e5;
+}
+
+/* Panel Cards */
+.agentops-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 1.25rem;
+}
+
+.agentops-panel-card {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 1.25rem;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.04);
+}
+
+.agentops-panel-card.full-width {
+  grid-column: 1 / -1;
+}
+
+.agentops-loading {
+  text-align: center;
+  padding: 3rem;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.agentops-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.agentops-card-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.agentops-card-head span {
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.agentops-chart-box {
+  width: 100%;
+  height: 240px;
+}
+
+.agentops-empty-chart,
+.agentops-empty-state {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+/* Top Tools Ranking */
+.agentops-tools-ranking {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.agentops-tool-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.agentops-tool-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+}
+
+.agentops-tool-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.agentops-tool-count {
+  font-weight: 700;
+  color: #4f46e5;
+}
+
+.agentops-tool-bar-bg {
+  width: 100%;
+  height: 8px;
+  border-radius: 9999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.agentops-tool-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #4f46e5 0%, #06b6d4 100%);
+  border-radius: 9999px;
+}
+
+/* Topology */
+.agentops-topology {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 1rem;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 14px;
+}
+
+.topo-node {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0.9rem 1.1rem;
+  border-radius: 12px;
+  min-width: 180px;
+  font-size: 0.82rem;
+}
+
+.topo-node.sup {
+  background: #ede9fe;
+  color: #4c1d95;
+}
+
+.topo-node.synth {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.topo-specialists {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  flex: 1;
+  justify-content: center;
+}
+
+.topo-spec-chip {
+  background: #ffffff;
+  border: 1px solid #bfdbfe;
+  border-left: 4px solid #3b82f6;
+  border-radius: 10px;
+  padding: 0.55rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  font-size: 0.78rem;
+  color: #1e293b;
+}
+
+.topo-spec-chip span {
+  color: #64748b;
+  font-size: 0.72rem;
+}
+
+.topo-arrow {
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.agentops-models-strip {
+  margin-top: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  font-size: 0.82rem;
+  color: #475569;
+}
+
+.agentops-models-strip code {
+  background: #f1f5f9;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: #0f172a;
+}
+
+/* Toolbars & Filters */
+.agentops-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  margin-bottom: 1.1rem;
+}
+
+.agentops-toolbar h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.agentops-filter-pills,
+.agentops-toolbar-controls,
+.agentops-trace-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.agentops-pill-btn {
+  padding: 0.4rem 0.8rem;
+  border-radius: 9999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.agentops-pill-btn.active {
+  background: #4f46e5;
+  color: #ffffff;
+  border-color: #4f46e5;
+}
+
+.agentops-search-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0.35rem 0.65rem;
+}
+
+.agentops-search-box input {
+  border: none;
+  outline: none;
+  font-size: 0.82rem;
+  min-width: 210px;
+}
+
+.agentops-select {
+  padding: 0.4rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  font-size: 0.82rem;
+}
+
+.agentops-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: #334155;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* Audit & Alert Cards */
+.agentops-audit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.agentops-audit-item {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #6366f1;
+  border-radius: 12px;
+  padding: 1rem;
+}
+
+.agentops-audit-item.status-executed { border-left-color: #10b981; }
+.agentops-audit-item.status-rejected { border-left-color: #64748b; }
+.agentops-audit-item.status-failed { border-left-color: #ef4444; }
+.agentops-audit-item.sev-critical { border-left-color: #ef4444; }
+.agentops-audit-item.sev-high { border-left-color: #f97316; }
+.agentops-audit-item.sev-medium { border-left-color: #eab308; }
+
+.agentops-audit-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+}
+
+.agentops-audit-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.audit-id {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.audit-type {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.audit-agent {
+  font-size: 0.72rem;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.audit-status-badge {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 9999px;
+}
+
+.audit-status-badge.pending { background: #fef3c7; color: #92400e; }
+.audit-status-badge.executed { background: #d1fae5; color: #065f46; }
+.audit-status-badge.rejected { background: #e2e8f0; color: #334155; }
+.audit-status-badge.failed { background: #fee2e2; color: #991b1b; }
+
+.sev-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 9999px;
+}
+
+.sev-pill.critical { background: #fee2e2; color: #991b1b; }
+.sev-pill.high { background: #ffedd5; color: #9a3412; }
+.sev-pill.medium { background: #fef9c3; color: #854d0e; }
+.sev-pill.info { background: #dbeafe; color: #1e40af; }
+
+.agentops-audit-title {
+  margin: 0 0 0.35rem 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.agentops-audit-desc {
+  margin: 0 0 0.6rem 0;
+  font-size: 0.85rem;
+  color: #475569;
+}
+
+.agentops-audit-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  font-size: 0.78rem;
+  color: #64748b;
+  margin-bottom: 0.6rem;
+}
+
+.agentops-audit-result {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.82rem;
+  color: #0f766e;
+  margin-bottom: 0.6rem;
+}
+
+.agentops-audit-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.agentops-audit-btns,
+.agentops-alert-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.agentops-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: none;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.agentops-action-btn.confirm {
+  background: #10b981;
+  color: #ffffff;
+}
+
+.agentops-action-btn.reject {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.agentops-link-btn {
+  background: transparent;
+  border: none;
+  color: #4f46e5;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.agentops-linked-proposal {
+  margin-top: 0.65rem;
+  padding: 0.7rem 0.9rem;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  font-size: 0.82rem;
+}
+
+.agentops-json-pre {
+  margin-top: 0.65rem;
+  background: #0f172a;
+  color: #e2e8f0;
+  padding: 0.8rem;
+  border-radius: 10px;
+  font-size: 0.76rem;
+  overflow-x: auto;
+}
+
+.agentops-json-pre.error {
+  background: #450a0a;
+  color: #fecaca;
+}
+
+/* Traces Table */
+.agentops-traces-table-wrap {
+  overflow-x: auto;
+}
+
+.agentops-traces-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.83rem;
+}
+
+.agentops-traces-table th {
+  text-align: left;
+  padding: 0.7rem 0.65rem;
+  border-bottom: 2px solid #e2e8f0;
+  color: #475569;
+  font-size: 0.76rem;
+  text-transform: uppercase;
+}
+
+.agentops-traces-table td {
+  padding: 0.75rem 0.65rem;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+
+.trace-date {
+  font-weight: 600;
+  color: #0f172a;
+  font-size: 0.78rem;
+}
+
+.trace-user {
+  font-size: 0.74rem;
+  color: #64748b;
+}
+
+.trace-msg-cell {
+  max-width: 260px;
+  color: #1e293b;
+}
+
+.trace-flow-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.trace-agent-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.agentops-inspect-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.35rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Modal */
+.agentops-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  padding: 1rem;
+}
+
+.agentops-modal-card {
+  background: #ffffff;
+  border-radius: 18px;
+  width: 100%;
+  max-width: 720px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.25);
+}
+
+.agentops-modal-head {
+  padding: 1.1rem 1.4rem;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.agentops-modal-head h3 {
+  margin: 0.25rem 0 0 0;
+  font-size: 1.15rem;
+  color: #0f172a;
+}
+
+.agentops-close-btn {
+  background: transparent;
+  border: none;
+  color: #64748b;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.agentops-modal-body {
+  padding: 1.25rem 1.4rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.trace-detail-block label {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #64748b;
+  margin-bottom: 0.35rem;
+}
+
+.trace-detail-box {
+  margin: 0;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.75rem;
+  font-size: 0.88rem;
+  color: #1e293b;
+}
+
+.trace-plan-steps,
+.trace-subagents-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.trace-plan-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.84rem;
+}
+
+.step-num {
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #ede9fe;
+  color: #5b21b6;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.trace-subagent-card {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid #3b82f6;
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  font-size: 0.83rem;
+}
+
+.trace-subagent-top {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.trace-subagent-top span {
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+.trace-subagent-task {
+  color: #334155;
+  margin-bottom: 0.3rem;
+}
+
+.trace-subagent-tools {
+  font-size: 0.76rem;
+  color: #4f46e5;
+  font-weight: 600;
+}

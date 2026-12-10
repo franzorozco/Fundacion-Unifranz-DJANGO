@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Sidebar from "../Sidebar";
 import "./Colaboradores.css";
 import { API_URL } from "../../services/api";
@@ -6,17 +6,23 @@ import LocationPicker from "../LocationPicker";
 import ConfirmModal from "../ConfirmModal/ConfirmModal";
 import { dischargeVolunteer } from "../../services/authService";
 import {
+  getCollaboratorsRosterHealth,
+  scanCollaboratorsRoster,
+  getCollaboratorMatches,
+} from "../../services/agentService";
+import {
+  RosterHealthModal,
+  CollaboratorMatchModal,
+  NotifyCollaboratorModal,
+} from "./ColaboradoresModals";
+import {
   Search,
-  Filter,
   User,
   Mail,
   Edit,
   Trash2,
   Eye,
   Save,
-  X,
-  Shield,
-  Award,
   MapPin,
   Phone,
   Calendar,
@@ -25,8 +31,11 @@ import {
   HandHelping,
   Clock,
   CheckCircle,
-  XCircle,
-  Briefcase
+  Briefcase,
+  Sparkles,
+  Download,
+  Bell,
+  ShieldCheck,
 } from "lucide-react";
 
 function Colaboradores() {
@@ -40,13 +49,31 @@ function Colaboradores() {
   const [search, setSearch] = useState("");
   const [selectedCity, setSelectedCity] = useState("");
   const [selectedSkill, setSelectedSkill] = useState("");
-  const [availabilityFilter, setAvailabilityFilter] = useState("");
+  const [statusPill, setStatusPill] = useState("all");
   const [orderBy, setOrderBy] = useState("name_asc");
 
-  // Modals & Details
+  // Profile Modal
   const [profileUser, setProfileUser] = useState(null);
   const [isEditMode, setIsEditMode] = useState(false);
   const [activeTab, setActiveTab] = useState("activities");
+
+  // AI & Action Modals
+  const [rosterOpen, setRosterOpen] = useState(false);
+  const [rosterData, setRosterData] = useState(null);
+  const [rosterLoading, setRosterLoading] = useState(false);
+  const [rosterScanning, setRosterScanning] = useState(false);
+
+  const [matchOpen, setMatchOpen] = useState(false);
+  const [matchData, setMatchData] = useState(null);
+  const [matchLoading, setMatchLoading] = useState(false);
+  const [matchTargetUserId, setMatchTargetUserId] = useState(null);
+  const [invitingKey, setInvitingKey] = useState(null);
+  const [invitedKeys, setInvitedKeys] = useState([]);
+
+  const [notifyUser, setNotifyUser] = useState(null);
+  const [sendingNotify, setSendingNotify] = useState(false);
+
+  const [toastMsg, setToastMsg] = useState("");
 
   const [confirmState, setConfirmState] = useState({
     open: false,
@@ -55,16 +82,23 @@ function Colaboradores() {
     message: "",
     confirmText: "",
     variant: "warning",
-    icon: undefined
+    icon: undefined,
   });
+
+  const showToast = useCallback((msg) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(""), 3200);
+  }, []);
 
   const openConfirm = ({ title, message, confirmText, variant, icon, onConfirm }) => {
     setConfirmState({ open: true, title, message, confirmText, variant, icon, onConfirm });
   };
-  const closeConfirm = () => setConfirmState(s => ({ ...s, open: false, onConfirm: null }));
+  const closeConfirm = () => setConfirmState((s) => ({ ...s, open: false, onConfirm: null }));
 
-  // Forms for editing
+  // Forms
   const [profileForm, setProfileForm] = useState({
+    first_name: "",
+    last_name: "",
     email: "",
     username: "",
     telefono: "",
@@ -72,6 +106,7 @@ function Colaboradores() {
     direccion: "",
     bio: "",
     is_active_volunteer: true,
+    is_verified: false,
   });
 
   const [volunteerForm, setVolunteerForm] = useState({
@@ -88,66 +123,65 @@ function Colaboradores() {
   const [skillsList, setSkillsList] = useState([]);
   const [newSkill, setNewSkill] = useState({
     skill: "",
-    level: 50,
+    level: 70,
     years_experience: 0,
     is_certified: false,
   });
 
-  // Donations specific to selected volunteer
   const [userDonations, setUserDonations] = useState([]);
   const [donationsLoading, setDonationsLoading] = useState(false);
 
   const token = localStorage.getItem("token");
 
-  // Data fetching
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     try {
       const headers = { Authorization: `Bearer ${token}` };
+      const [usersRes, skillsRes, activitiesRes, tasksRes] = await Promise.all([
+        fetch(`${API_URL}/api/users/?role=Voluntario`, { headers }),
+        fetch(`${API_URL}/api/skills/`, { headers }),
+        fetch(`${API_URL}/api/activity-volunteers/`, { headers }),
+        fetch(`${API_URL}/api/tasks/`, { headers }),
+      ]);
 
-      // Load volunteers
-      const usersRes = await fetch(`${API_URL}/api/users/?role=Voluntario`, { headers });
-      const usersData = await usersRes.json();
-      setUsers(usersData.results || usersData);
+      const [usersData, skillsData, activitiesData, tasksData] = await Promise.all([
+        usersRes.json(),
+        skillsRes.json(),
+        activitiesRes.json(),
+        tasksRes.json(),
+      ]);
 
-      // Load skills
-      const skillsRes = await fetch(`${API_URL}/api/skills/`, { headers });
-      const skillsData = await skillsRes.json();
-      setSkillsCatalog(skillsData.results || skillsData);
-
-      // Load campaign activity volunteer logs
-      const activitiesRes = await fetch(`${API_URL}/api/activity-volunteers/`, { headers });
-      const activitiesData = await activitiesRes.json();
-      setAllActivities(activitiesData.results || activitiesData);
-
-      // Load tasks
-      const tasksRes = await fetch(`${API_URL}/api/tasks/`, { headers });
-      const tasksData = await tasksRes.json();
-      setAllTasks(tasksData.results || tasksData);
-
+      setUsers(Array.isArray(usersData) ? usersData : usersData.results || []);
+      setSkillsCatalog(Array.isArray(skillsData) ? skillsData : skillsData.results || []);
+      setAllActivities(Array.isArray(activitiesData) ? activitiesData : activitiesData.results || []);
+      setAllTasks(Array.isArray(tasksData) ? tasksData : tasksData.results || []);
     } catch (error) {
       console.error("Error loading volunteers data", error);
+      showToast("Error al cargar datos de colaboradores");
     } finally {
       setLoading(false);
     }
-  };
+  }, [token, showToast]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   const loadUserDonations = async (userId) => {
     setDonationsLoading(true);
     try {
       const res = await fetch(`${API_URL}/api/users/${userId}/donations/`, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
-        const data = await res.ok ? await res.json() : [];
-        setUserDonations(data);
+        const data = await res.json();
+        setUserDonations(Array.isArray(data) ? data : []);
+      } else {
+        setUserDonations([]);
       }
     } catch (err) {
       console.error("Error loading user donations", err);
+      setUserDonations([]);
     } finally {
       setDonationsLoading(false);
     }
@@ -158,12 +192,14 @@ function Colaboradores() {
     setActiveTab("activities");
     try {
       const res = await fetch(`${API_URL}/api/users/${user.id}/`, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
       setProfileUser(data);
 
       setProfileForm({
+        first_name: data.first_name || "",
+        last_name: data.last_name || "",
         email: data.email || "",
         username: data.username || "",
         telefono: data.telefono || "",
@@ -171,6 +207,7 @@ function Colaboradores() {
         direccion: data.direccion || "",
         bio: data.bio || "",
         is_active_volunteer: data.is_active_volunteer ?? true,
+        is_verified: data.is_verified ?? false,
       });
 
       if (data.profile) {
@@ -180,8 +217,8 @@ function Colaboradores() {
           available_hours_per_week: data.profile.available_hours_per_week || 0,
           ciudad: data.profile.ciudad || "",
           pais: data.profile.pais || "",
-          lat: data.profile.lat || "",
-          lng: data.profile.lng || "",
+          lat: data.profile.lat ?? "",
+          lng: data.profile.lng ?? "",
           max_distance_km: data.profile.max_distance_km || 10,
         });
       } else {
@@ -201,12 +238,15 @@ function Colaboradores() {
       loadUserDonations(user.id);
     } catch (err) {
       console.error("Error fetching user detail", err);
+      showToast("No se pudo abrir la ficha del colaborador");
     }
   };
 
   const saveProfile = async () => {
     try {
-      let payload = {
+      const payload = {
+        first_name: profileForm.first_name,
+        last_name: profileForm.last_name,
         email: profileForm.email,
         username: profileForm.username,
         telefono: profileForm.telefono,
@@ -214,117 +254,116 @@ function Colaboradores() {
         direccion: profileForm.direccion,
         bio: profileForm.bio,
         is_active_volunteer: profileForm.is_active_volunteer,
+        is_verified: profileForm.is_verified,
         profile: {
-          experience_level: parseInt(volunteerForm.experience_level),
+          experience_level: parseInt(volunteerForm.experience_level, 10) || 1,
           is_available: volunteerForm.is_available,
-          available_hours_per_week: parseInt(volunteerForm.available_hours_per_week),
-          ciudad: volunteerForm.ciudad,
-          pais: volunteerForm.pais,
-          lat: volunteerForm.lat ? parseFloat(volunteerForm.lat) : null,
-          lng: volunteerForm.lng ? parseFloat(volunteerForm.lng) : null,
-          max_distance_km: parseFloat(volunteerForm.max_distance_km) || 10
+          available_hours_per_week: parseInt(volunteerForm.available_hours_per_week, 10) || 0,
+          ciudad: volunteerForm.ciudad || "",
+          pais: volunteerForm.pais || "",
+          lat: volunteerForm.lat !== "" && volunteerForm.lat !== null ? parseFloat(volunteerForm.lat) : null,
+          lng: volunteerForm.lng !== "" && volunteerForm.lng !== null ? parseFloat(volunteerForm.lng) : null,
+          max_distance_km: parseFloat(volunteerForm.max_distance_km) || 10,
         },
-        skills: skillsList.map(s => ({
-          skill: parseInt(s.skill_id || s.skill),
-          level: parseInt(s.level || 50),
+        skills: skillsList.map((s) => ({
+          skill: parseInt(s.skill_id || s.skill, 10),
+          level: parseInt(s.level || 50, 10),
           years_experience: parseFloat(s.years_experience || 0),
-          is_certified: s.is_certified || false
-        }))
+          is_certified: Boolean(s.is_certified),
+        })),
       };
 
       const res = await fetch(`${API_URL}/api/users/${profileUser.id}/`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`
+          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json();
-
       if (!res.ok) {
-        openConfirm({
-          title: "Error al guardar",
-          message: typeof data === 'object' ? JSON.stringify(data) : String(data),
-          confirmText: "Entendido",
-          variant: "danger",
-          showCancel: false,
-          onConfirm: closeConfirm,
-        });
+        showToast("Error al guardar: " + (typeof data === "object" ? JSON.stringify(data) : String(data)));
         return;
       }
 
-      openConfirm({
-        title: "Éxito",
-        message: "Información del colaborador actualizada correctamente ✅",
-        confirmText: "Aceptar",
-        variant: "success",
-        showCancel: false,
-        onConfirm: () => {
-          closeConfirm();
-          setProfileUser(null);
-          loadData();
-        }
-      });
+      setProfileUser(null);
+      showToast("Perfil del colaborador actualizado correctamente");
+      loadData();
     } catch (err) {
       console.error(err);
-      openConfirm({
-        title: "Error",
-        message: "Ocurrió un error al guardar los cambios del perfil.",
-        confirmText: "Aceptar",
-        variant: "danger",
-        showCancel: false,
-        onConfirm: closeConfirm
-      });
+      showToast("Ocurrió un error al guardar los cambios del perfil");
     }
   };
 
   const addSkill = () => {
     if (!newSkill.skill) return;
-    const exists = skillsList.some(s => (s.skill_id || s.skill) == newSkill.skill);
+    const targetSkillId = Number(newSkill.skill);
+    const exists = skillsList.some((s) => Number(s.skill_id || s.skill) === targetSkillId);
     if (exists) {
-      openConfirm({
-        title: "Habilidad duplicada",
-        message: "Este colaborador ya cuenta con esa habilidad agregada.",
-        confirmText: "Entendido",
-        variant: "warning",
-        showCancel: false,
-        onConfirm: closeConfirm
-      });
+      showToast("Este colaborador ya tiene esa habilidad");
       return;
     }
 
-    const skillObj = skillsCatalog.find(s => s.id == newSkill.skill);
+    const skillObj = skillsCatalog.find((s) => Number(s.id) === targetSkillId);
     setSkillsList([
       ...skillsList,
       {
-        skill: parseInt(newSkill.skill),
-        skill_id: parseInt(newSkill.skill),
-        skill_name: skillObj ? skillObj.name : `Skill ID: ${newSkill.skill}`,
-        level: parseInt(newSkill.level),
+        skill: targetSkillId,
+        skill_id: targetSkillId,
+        skill_name: skillObj ? skillObj.name : `Skill ${targetSkillId}`,
+        level: parseInt(newSkill.level, 10) || 50,
         years_experience: parseFloat(newSkill.years_experience || 0),
-        is_certified: newSkill.is_certified
-      }
+        is_certified: Boolean(newSkill.is_certified),
+      },
     ]);
 
     setNewSkill({
       skill: "",
-      level: 50,
+      level: 70,
       years_experience: 0,
-      is_certified: false
+      is_certified: false,
     });
   };
 
   const deleteSkill = (index) => {
-    const updated = skillsList.filter((_, i) => i !== index);
-    setSkillsList(updated);
+    setSkillsList(skillsList.filter((_, i) => i !== index));
+  };
+
+  const handleToggleAvailability = async (user) => {
+    try {
+      const res = await fetch(`${API_URL}/api/users/${user.id}/toggle-availability/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({}),
+      });
+      if (!res.ok) {
+        showToast("No tienes permisos o falló el cambio de disponibilidad");
+        return;
+      }
+      const data = await res.json();
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === user.id
+            ? { ...u, profile: { ...(u.profile || {}), is_available: data.is_available } }
+            : u
+        )
+      );
+      showToast(data.is_available ? "Marcado como Disponible" : "Marcado como Ocupado");
+    } catch (err) {
+      console.error(err);
+      showToast("Error al actualizar disponibilidad");
+    }
   };
 
   const handleDeleteUser = (userId) => {
     openConfirm({
       title: "¿Dar de baja al colaborador?",
-      message: "El colaborador perderá el rol de Voluntario y pasará a ser Invitado. Ya no tendrá permisos operativos.",
+      message: "El colaborador perderá el rol de Voluntario, pasará a Invitado y recibirá una notificación.",
       confirmText: "Sí, dar de baja",
       variant: "danger",
       icon: "trash",
@@ -333,27 +372,144 @@ function Colaboradores() {
         try {
           const res = await dischargeVolunteer(userId, token);
           if (res.ok) {
+            showToast("Colaborador dado de baja operativamente");
             loadData();
           } else {
             const data = await res.json();
-            alert("Error: " + JSON.stringify(data));
+            showToast("Error: " + JSON.stringify(data));
           }
         } catch (err) {
           console.error(err);
+          showToast("Error al dar de baja");
         }
-      }
+      },
     });
   };
 
-  const getProcessedUsers = () => {
+  // AI Roster Health
+  const handleOpenRosterHealth = async () => {
+    setRosterOpen(true);
+    setRosterLoading(true);
+    try {
+      const data = await getCollaboratorsRosterHealth();
+      setRosterData(data);
+    } catch (err) {
+      console.error(err);
+      showToast("Error al consultar Agente de Roster");
+    } finally {
+      setRosterLoading(false);
+    }
+  };
+
+  const handleScanRoster = async () => {
+    setRosterScanning(true);
+    try {
+      const data = await scanCollaboratorsRoster();
+      if (data?.roster) setRosterData(data.roster);
+      showToast(`Escaneo completado: ${data?.alerts_created || 0} alerta(s) nueva(s)`);
+    } catch (err) {
+      console.error(err);
+      showToast("Error al ejecutar escaneo proactivo");
+    } finally {
+      setRosterScanning(false);
+    }
+  };
+
+  // AI Matchmaking for specific collaborator
+  const handleOpenMatch = async (userId) => {
+    setRosterOpen(false);
+    setMatchOpen(true);
+    setMatchLoading(true);
+    setMatchTargetUserId(userId);
+    setInvitedKeys([]);
+    try {
+      const data = await getCollaboratorMatches(userId);
+      setMatchData(data);
+    } catch (err) {
+      console.error(err);
+      showToast("Error al calcular oportunidades compatibles");
+    } finally {
+      setMatchLoading(false);
+    }
+  };
+
+  const handleInviteOpportunity = async (opp) => {
+    if (!matchTargetUserId) return;
+    const key = `${opp.kind}-${opp.id}`;
+    setInvitingKey(key);
+    try {
+      const endpoint =
+        opp.kind === "task"
+          ? `${API_URL}/api/tasks/${opp.id}/invite_volunteer/`
+          : `${API_URL}/api/activities/${opp.id}/invite-volunteer/`;
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ volunteer_id: matchTargetUserId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || data.detail || "No se pudo enviar la invitación");
+        return;
+      }
+      setInvitedKeys((prev) => [...prev, key]);
+      showToast(`Invitación enviada a ${matchData?.collaborator_name || "colaborador"}`);
+      loadData();
+    } catch (err) {
+      console.error(err);
+      showToast("Error al invitar al colaborador");
+    } finally {
+      setInvitingKey(null);
+    }
+  };
+
+  const handleSendNotification = async (userId, payload) => {
+    setSendingNotify(true);
+    try {
+      const res = await fetch(`${API_URL}/api/users/${userId}/notify/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        showToast(data.error || "No se pudo enviar la notificación");
+        return;
+      }
+      setNotifyUser(null);
+      showToast("Notificación enviada al colaborador");
+    } catch (err) {
+      console.error(err);
+      showToast("Error al enviar notificación");
+    } finally {
+      setSendingNotify(false);
+    }
+  };
+
+  const processedUsers = useMemo(() => {
     let filtered = Array.isArray(users) ? [...users] : [];
+
+    if (statusPill === "available") {
+      filtered = filtered.filter((u) => Boolean(u.profile?.is_available));
+    } else if (statusPill === "busy") {
+      filtered = filtered.filter((u) => !u.profile?.is_available);
+    } else if (statusPill === "verified") {
+      filtered = filtered.filter((u) => Boolean(u.is_verified));
+    }
 
     if (search) {
       const q = search.toLowerCase();
       filtered = filtered.filter(
         (u) =>
-          u.username.toLowerCase().includes(q) ||
-          u.email.toLowerCase().includes(q) ||
+          (u.username || "").toLowerCase().includes(q) ||
+          (u.email || "").toLowerCase().includes(q) ||
           `${u.first_name || ""} ${u.last_name || ""}`.toLowerCase().includes(q)
       );
     }
@@ -362,14 +518,10 @@ function Colaboradores() {
       filtered = filtered.filter((u) => u.profile?.ciudad === selectedCity);
     }
 
-    if (availabilityFilter) {
-      const reqAvailable = availabilityFilter === "disponible";
-      filtered = filtered.filter((u) => (u.profile?.is_available ?? false) === reqAvailable);
-    }
-
     if (selectedSkill) {
+      const targetId = Number(selectedSkill);
       filtered = filtered.filter((u) =>
-        u.skills?.some(s => (s.skill_id || s.skill) == selectedSkill)
+        u.skills?.some((s) => Number(s.skill_id || s.skill) === targetId)
       );
     }
 
@@ -386,6 +538,33 @@ function Colaboradores() {
     }
 
     return filtered;
+  }, [users, statusPill, search, selectedCity, selectedSkill, orderBy]);
+
+  const handleExportCSV = () => {
+    const headers = ["ID", "Nombre", "Email", "Telefono", "Ciudad", "Disponibilidad", "Horas", "Aportes", "Habilidades"];
+    const rows = processedUsers.map((u) => {
+      const fullName = `${u.first_name || ""} ${u.last_name || ""}`.trim() || u.username;
+      const skillsStr = (u.skills || []).map((s) => s.skill_name || s.skill).join("; ");
+      return [
+        u.id,
+        `"${fullName.replace(/"/g, '""')}"`,
+        `"${(u.email || "").replace(/"/g, '""')}"`,
+        `"${(u.telefono || "").replace(/"/g, '""')}"`,
+        `"${(u.profile?.ciudad || "").replace(/"/g, '""')}"`,
+        u.profile?.is_available ? "Disponible" : "Ocupado",
+        u.profile?.total_hours || 0,
+        u.donations_count || 0,
+        `"${skillsStr.replace(/"/g, '""')}"`,
+      ].join(",");
+    });
+    const csv = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `colaboradores_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const getInitials = (u) => {
@@ -395,78 +574,86 @@ function Colaboradores() {
     return (u.username?.[0] || u.email?.[0] || "C").toUpperCase();
   };
 
-  // Metrics
-  const processedUsers = getProcessedUsers();
   const totalCollaborators = users.length;
   const availableVolunteers = users.filter((u) => u.profile?.is_available).length;
   const totalHours = users.reduce((acc, u) => acc + (u.profile?.total_hours || 0), 0);
-  const totalDonationsCount = users.reduce((acc, u) => acc + (u.donations?.length || 0), 0);
-
-  // Filter options lists
-  const cities = Array.from(new Set(users.map(u => u.profile?.ciudad).filter(Boolean)));
+  const totalDonationsCount = users.reduce((acc, u) => acc + (u.donations_count || 0), 0);
+  const cities = Array.from(new Set(users.map((u) => u.profile?.ciudad).filter(Boolean)));
 
   return (
     <div className="layout">
       <Sidebar />
 
       <div className="colaboradores-container">
-        {/* HEADER */}
-        <div className="colaboradores-header">
+        <div className="colab-header">
           <div>
             <h1>Administración de Colaboradores</h1>
             <p className="subtitle">
-              Gestiona a los voluntarios activos, su disponibilidad, habilidades y aportes (donaciones)
+              Equipo activo de voluntarios, disponibilidad operativa, habilidades y asignación inteligente
             </p>
+          </div>
+          <div className="colab-header-actions">
+            <button className="colab-btn ai" onClick={handleOpenRosterHealth}>
+              <Sparkles size={15} /> Salud del Roster IA
+            </button>
+            <button className="colab-btn" onClick={handleExportCSV}>
+              <Download size={15} /> Exportar CSV
+            </button>
           </div>
         </div>
 
-        {/* METRICS */}
-        <div className="stats-grid">
-          <div className="stat-card total">
-            <div className="stat-info">
+        <div className="colab-kpi-grid">
+          <div className="colab-kpi-card">
+            <div>
               <h3>Total Colaboradores</h3>
               <p className="stat-value">{totalCollaborators}</p>
             </div>
-            <div className="stat-icon-box">
-              <User size={24} />
-            </div>
+            <div className="colab-kpi-icon"><User size={18} /></div>
           </div>
-          <div className="stat-card available">
-            <div className="stat-info">
-              <h3>Voluntarios Disponibles</h3>
+          <div className="colab-kpi-card">
+            <div>
+              <h3>Disponibles</h3>
               <p className="stat-value">{availableVolunteers}</p>
             </div>
-            <div className="stat-icon-box">
-              <CheckCircle size={24} />
-            </div>
+            <div className="colab-kpi-icon"><CheckCircle size={18} /></div>
           </div>
-          <div className="stat-card hours">
-            <div className="stat-info">
+          <div className="colab-kpi-card">
+            <div>
               <h3>Horas de Servicio</h3>
               <p className="stat-value">{totalHours} hrs</p>
             </div>
-            <div className="stat-icon-box">
-              <Clock size={24} />
-            </div>
+            <div className="colab-kpi-icon"><Clock size={18} /></div>
           </div>
-          <div className="stat-card donations">
-            <div className="stat-info">
+          <div className="colab-kpi-card">
+            <div>
               <h3>Total Aportes</h3>
               <p className="stat-value">{totalDonationsCount} reg</p>
             </div>
-            <div className="stat-icon-box">
-              <HandCoins size={24} />
-            </div>
+            <div className="colab-kpi-icon"><HandCoins size={18} /></div>
           </div>
         </div>
 
-        {/* TOOLBAR */}
-        <div className="toolbar-container">
-          <div className="filters-row">
-            <div className="search-box-wrapper">
-              <Search size={18} />
+        <div className="colab-toolbar">
+          <div className="colab-pills">
+            <button className={`colab-pill ${statusPill === "all" ? "active" : ""}`} onClick={() => setStatusPill("all")}>
+              Todos ({totalCollaborators})
+            </button>
+            <button className={`colab-pill ${statusPill === "available" ? "active" : ""}`} onClick={() => setStatusPill("available")}>
+              Disponibles ({availableVolunteers})
+            </button>
+            <button className={`colab-pill ${statusPill === "busy" ? "active" : ""}`} onClick={() => setStatusPill("busy")}>
+              Ocupados ({totalCollaborators - availableVolunteers})
+            </button>
+            <button className={`colab-pill ${statusPill === "verified" ? "active" : ""}`} onClick={() => setStatusPill("verified")}>
+              Verificados ({users.filter((u) => u.is_verified).length})
+            </button>
+          </div>
+
+          <div className="colab-filters-row">
+            <div className="colab-search-wrap">
+              <Search size={15} />
               <input
-                placeholder="Buscar por nombre, email o username..."
+                placeholder="Buscar por nombre, email o usuario..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -475,24 +662,14 @@ function Colaboradores() {
             <select value={selectedCity} onChange={(e) => setSelectedCity(e.target.value)}>
               <option value="">Todas las ciudades</option>
               {cities.map((city) => (
-                <option key={city} value={city}>
-                  {city}
-                </option>
+                <option key={city} value={city}>{city}</option>
               ))}
-            </select>
-
-            <select value={availabilityFilter} onChange={(e) => setAvailabilityFilter(e.target.value)}>
-              <option value="">Todos los estados</option>
-              <option value="disponible">Disponibles</option>
-              <option value="ocupado">No disponibles</option>
             </select>
 
             <select value={selectedSkill} onChange={(e) => setSelectedSkill(e.target.value)}>
               <option value="">Todas las habilidades</option>
               {skillsCatalog.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
+                <option key={s.id} value={s.id}>{s.name}</option>
               ))}
             </select>
 
@@ -504,160 +681,186 @@ function Colaboradores() {
           </div>
         </div>
 
-        {/* COLABORADORES TABLE */}
         {loading ? (
-          <div className="empty-state">
-            <h3>Cargando información...</h3>
-            <p>Obteniendo lista de colaboradores del servidor</p>
+          <div className="colab-table-wrap">
+            <div className="colab-empty">Cargando lista de colaboradores...</div>
           </div>
         ) : (
-          <div className="colaboradores-table-container">
-            <table className="colaboradores-table">
+          <div className="colab-table-wrap">
+            <table className="colab-table">
               <thead>
                 <tr>
-                  <th>ID</th>
                   <th>Colaborador</th>
                   <th>Ubicación</th>
-                  <th>Habilidades clave</th>
-                  <th>Horas totales</th>
+                  <th>Habilidades</th>
+                  <th>Horas / Aportes</th>
                   <th>Estado</th>
                   <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
-                {processedUsers.map((u) => (
-                  <tr key={u.id}>
-                    <td>{u.id}</td>
-                    <td>
-                      <div className="user-profile-col">
-                        {u.profile_image ? (
-                          <img src={u.profile_image} alt="" className="user-avatar" />
-                        ) : (
-                          <div className="user-avatar">
-                            {getInitials(u)}
+                {processedUsers.map((u) => {
+                  const fullName = `${u.first_name || ""} ${u.last_name || ""}`.trim() || u.username;
+                  const isAvail = Boolean(u.profile?.is_available);
+                  return (
+                    <tr key={u.id}>
+                      <td>
+                        <div className="user-profile-col">
+                          {u.profile_image ? (
+                            <img src={u.profile_image} alt="" className="user-avatar" />
+                          ) : (
+                            <div className="user-avatar">{getInitials(u)}</div>
+                          )}
+                          <div className="user-details">
+                            <span className="user-name">
+                              {fullName}
+                              {u.is_verified && <ShieldCheck size={14} color="#16a34a" title="Verificado" />}
+                            </span>
+                            <span className="user-email">{u.email}</span>
                           </div>
-                        )}
-                        <div className="user-details">
-                          <span className="user-name">
-                            {u.first_name || u.last_name
-                              ? `${u.first_name || ""} ${u.last_name || ""}`.trim()
-                              : u.username}
-                          </span>
-                          <span className="user-email">{u.email}</span>
                         </div>
-                      </div>
-                    </td>
-                    <td>
-                      {u.profile?.ciudad || "No definida"}
-                      <span style={{ display: "block", fontSize: "0.78rem", color: "var(--text-light)" }}>
-                        {u.profile?.pais || ""}
-                      </span>
-                    </td>
-                    <td>
-                      {u.skills && u.skills.length > 0 ? (
-                        u.skills.slice(0, 3).map((s, idx) => (
-                          <span key={idx} className="skill-badge">
-                            {s.skill_name || `Skill ${s.skill}`}
-                          </span>
-                        ))
-                      ) : (
-                        <span style={{ fontSize: "0.8rem", color: "var(--text-light)" }}>Ninguna declarada</span>
-                      )}
-                      {u.skills && u.skills.length > 3 && (
-                        <span style={{ fontSize: "0.78rem", color: "var(--primary)", fontWeight: "bold" }}>
-                          +{u.skills.length - 3} más
-                        </span>
-                      )}
-                    </td>
-                    <td>
-                      <strong style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                        <Clock size={14} color="var(--warning)" />
-                        {u.profile?.total_hours || 0} hrs
-                      </strong>
-                    </td>
-                    <td>
-                      <span className={`status-badge ${u.profile?.is_available ? "status-approved" : "status-rejected"}`}>
-                        <span className="status-dot"></span>
-                        {u.profile?.is_available ? "Disponible" : "Ocupado"}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="table-actions">
-                        <button className="small-btn view-small" onClick={() => openViewProfile(u, false)}>
-                          <Eye size={14} />
-                          Ver ficha
+                      </td>
+                      <td>
+                        <div>{u.profile?.ciudad || "Sin ciudad"}</div>
+                        <span style={{ fontSize: "0.75rem", color: "#64748b" }}>{u.profile?.pais || ""}</span>
+                      </td>
+                      <td>
+                        {u.skills && u.skills.length > 0 ? (
+                          <>
+                            {u.skills.slice(0, 3).map((s, idx) => (
+                              <span key={idx} className="skill-badge">
+                                {s.skill_name || `Skill ${s.skill}`}
+                                {s.is_certified ? " ✓" : ""}
+                              </span>
+                            ))}
+                            {u.skills.length > 3 && (
+                              <span style={{ fontSize: "0.74rem", color: "#475569", fontWeight: 600 }}>
+                                +{u.skills.length - 3}
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span style={{ fontSize: "0.76rem", color: "#94a3b8" }}>Sin declarar</span>
+                        )}
+                      </td>
+                      <td>
+                        <div style={{ fontWeight: 700, color: "#0f172a" }}>{u.profile?.total_hours || 0} hrs</div>
+                        <div style={{ fontSize: "0.75rem", color: "#64748b" }}>{u.donations_count || 0} donaciones</div>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className={`status-toggle-btn ${isAvail ? "avail" : "busy"}`}
+                          onClick={() => handleToggleAvailability(u)}
+                          title="Clic para alternar disponibilidad"
+                        >
+                          {isAvail ? "Disponible" : "Ocupado"}
                         </button>
-                        <button className="small-btn edit-small" onClick={() => openViewProfile(u, true)}>
-                          <Edit size={14} />
-                          Editar
-                        </button>
-                        <button className="small-btn delete-small" onClick={() => handleDeleteUser(u.id)}>
-                          <Trash2 size={14} />
-                          Dar de baja
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td>
+                        <div className="table-actions">
+                          <button className="small-btn ai-small" onClick={() => handleOpenMatch(u.id)} title="Asignar con Match IA">
+                            <Sparkles size={13} /> Asignar
+                          </button>
+                          <button className="small-btn" onClick={() => setNotifyUser(u)} title="Enviar notificación">
+                            <Bell size={13} /> Avisar
+                          </button>
+                          <button className="small-btn" onClick={() => openViewProfile(u, false)}>
+                            <Eye size={13} /> Ficha
+                          </button>
+                          <button className="small-btn" onClick={() => openViewProfile(u, true)}>
+                            <Edit size={13} /> Editar
+                          </button>
+                          <button className="small-btn delete-small" onClick={() => handleDeleteUser(u.id)}>
+                            <Trash2 size={13} /> Baja
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
 
             {processedUsers.length === 0 && (
-              <div className="empty-state">
-                <h3>No se encontraron colaboradores</h3>
-                <p>Prueba ajustando los términos de búsqueda o filtros 🔍</p>
+              <div className="colab-empty">
+                No se encontraron colaboradores con los filtros actuales.
               </div>
             )}
           </div>
         )}
       </div>
 
-      {/* FULL-SIZE DETAILS / EDIT DIALOG */}
+      {/* PROFILE / EDIT FLAT MODAL */}
       {profileUser && (
-        <div className="modal-overlay">
-          <div className="full-modal">
-            {/* MODAL HEADER */}
+        <div className="modal-overlay" onClick={() => setProfileUser(null)}>
+          <div
+            className="modal"
+            style={{ maxWidth: "1180px", width: "96%", padding: 0, display: "flex", flexDirection: "column", maxHeight: "90vh" }}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="modal-header">
-              <h2>Ficha de Colaborador: {profileForm.username} (ID: {profileUser.id})</h2>
-              <button className="cancel-btn" onClick={() => setProfileUser(null)}>
-                ✕
-              </button>
+              <div>
+                <h2>Ficha de Colaborador: {profileForm.first_name || profileForm.username}</h2>
+                <p style={{ margin: "2px 0 0", fontSize: "0.78rem", color: "#64748b" }}>
+                  ID #{profileUser.id} · {profileForm.email}
+                </p>
+              </div>
+              <button className="cancel-btn" onClick={() => setProfileUser(null)}>✕</button>
             </div>
 
-            {/* CONTENT */}
-            <div className="full-modal-content grid-3">
-              
-              {/* SECTION 1: PERSONAL INFO */}
-              <div className="profile-section">
+            <div className="colab-modal-body-grid">
+              {/* SECTION 1: PERSONAL */}
+              <div className="colab-panel-card">
                 <h3>Datos Personales</h3>
-                <div className="profile-grid">
-                  <div className="form-group">
-                    <label><Mail size={12} /> Correo Electrónico</label>
+                <div className="colab-two-col">
+                  <div className="colab-field">
+                    <label>Nombres</label>
                     <input
-                      type="email"
-                      value={profileForm.email}
+                      value={profileForm.first_name}
                       disabled={!isEditMode}
-                      onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                      onChange={(e) => setProfileForm({ ...profileForm, first_name: e.target.value })}
                     />
                   </div>
-                  <div className="form-group">
-                    <label><User size={12} /> Nombre de Usuario</label>
+                  <div className="colab-field">
+                    <label>Apellidos</label>
+                    <input
+                      value={profileForm.last_name}
+                      disabled={!isEditMode}
+                      onChange={(e) => setProfileForm({ ...profileForm, last_name: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="colab-field">
+                  <label><Mail size={12} /> Correo Electrónico</label>
+                  <input
+                    type="email"
+                    value={profileForm.email}
+                    disabled={!isEditMode}
+                    onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                  />
+                </div>
+                <div className="colab-two-col">
+                  <div className="colab-field">
+                    <label><User size={12} /> Usuario</label>
                     <input
                       value={profileForm.username}
                       disabled={!isEditMode}
                       onChange={(e) => setProfileForm({ ...profileForm, username: e.target.value })}
                     />
                   </div>
-                  <div className="form-group">
-                    <label><Phone size={12} /> Teléfono de Contacto</label>
+                  <div className="colab-field">
+                    <label><Phone size={12} /> Teléfono</label>
                     <input
                       value={profileForm.telefono}
                       disabled={!isEditMode}
                       onChange={(e) => setProfileForm({ ...profileForm, telefono: e.target.value })}
                     />
                   </div>
-                  <div className="form-group">
-                    <label><Calendar size={12} /> Fecha de Nacimiento</label>
+                </div>
+                <div className="colab-two-col">
+                  <div className="colab-field">
+                    <label><Calendar size={12} /> Nacimiento</label>
                     <input
                       type="date"
                       value={profileForm.fecha_nacimiento}
@@ -665,7 +868,7 @@ function Colaboradores() {
                       onChange={(e) => setProfileForm({ ...profileForm, fecha_nacimiento: e.target.value })}
                     />
                   </div>
-                  <div className="form-group">
+                  <div className="colab-field">
                     <label><MapPin size={12} /> Dirección</label>
                     <input
                       value={profileForm.direccion}
@@ -673,274 +876,314 @@ function Colaboradores() {
                       onChange={(e) => setProfileForm({ ...profileForm, direccion: e.target.value })}
                     />
                   </div>
-                  <div className="form-group">
-                    <label>Breve biografía</label>
-                    <textarea
-                      rows="3"
-                      value={profileForm.bio}
+                </div>
+                <div className="colab-field">
+                  <label>Biografía</label>
+                  <textarea
+                    rows="2"
+                    value={profileForm.bio}
+                    disabled={!isEditMode}
+                    onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })}
+                  />
+                </div>
+                <div className="colab-check-row">
+                  <label className={`colab-check-pill ${profileForm.is_active_volunteer ? "active" : ""}`}>
+                    <input
+                      type="checkbox"
                       disabled={!isEditMode}
-                      onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })}
+                      checked={profileForm.is_active_volunteer}
+                      onChange={(e) => setProfileForm({ ...profileForm, is_active_volunteer: e.target.checked })}
                     />
-                  </div>
-                  <div className="form-group" style={{ flexDirection: "row", gap: "10px", marginTop: "10px" }}>
-                    <label className={`checkbox-pill ${profileForm.is_active_volunteer ? "active" : ""}`}>
-                      <input
-                        type="checkbox"
-                        disabled={!isEditMode}
-                        checked={profileForm.is_active_volunteer}
-                        onChange={(e) => setProfileForm({ ...profileForm, is_active_volunteer: e.target.checked })}
-                      />
-                      <span>Colaborador Activo</span>
-                    </label>
-                  </div>
+                    Activo
+                  </label>
+                  <label className={`colab-check-pill ${profileForm.is_verified ? "active" : ""}`}>
+                    <input
+                      type="checkbox"
+                      disabled={!isEditMode}
+                      checked={profileForm.is_verified}
+                      onChange={(e) => setProfileForm({ ...profileForm, is_verified: e.target.checked })}
+                    />
+                    Verificado
+                  </label>
                 </div>
               </div>
 
-              {/* SECTION 2: VOLUNTEERING PROFILE & SKILLS */}
-              <div className="profile-section">
-                <h3>Perfil de Voluntariado</h3>
-                <div className="profile-grid">
-                  <div className="form-group">
-                    <label><Briefcase size={12} /> Nivel de Experiencia (1-5)</label>
+              {/* SECTION 2: VOLUNTEERING & SKILLS */}
+              <div className="colab-panel-card">
+                <h3>Perfil Operativo y Habilidades</h3>
+                <div className="colab-two-col">
+                  <div className="colab-field">
+                    <label><Briefcase size={12} /> Experiencia (1-5)</label>
                     <input
                       type="number"
                       min="1"
                       max="5"
                       value={volunteerForm.experience_level}
                       disabled={!isEditMode}
-                      onChange={(e) => setVolunteerForm({ ...volunteerForm, experience_level: parseInt(e.target.value) || 1 })}
+                      onChange={(e) => setVolunteerForm({ ...volunteerForm, experience_level: parseInt(e.target.value, 10) || 1 })}
                     />
                   </div>
-                  <div className="form-group">
-                    <label><Clock size={12} /> Horas Disponibles / Semana</label>
+                  <div className="colab-field">
+                    <label><Clock size={12} /> Horas / Semana</label>
                     <input
                       type="number"
                       min="0"
                       value={volunteerForm.available_hours_per_week}
                       disabled={!isEditMode}
-                      onChange={(e) => setVolunteerForm({ ...volunteerForm, available_hours_per_week: parseInt(e.target.value) || 0 })}
+                      onChange={(e) => setVolunteerForm({ ...volunteerForm, available_hours_per_week: parseInt(e.target.value, 10) || 0 })}
                     />
                   </div>
-                  <div className="form-group">
-                    <label><MapPin size={12} /> Ciudad / País</label>
-                    <div style={{ display: "flex", gap: "10px" }}>
-                      <input
-                        placeholder="Ciudad"
-                        value={volunteerForm.ciudad}
-                        disabled={!isEditMode}
-                        onChange={(e) => setVolunteerForm({ ...volunteerForm, ciudad: e.target.value })}
-                      />
-                      <input
-                        placeholder="País"
-                        value={volunteerForm.pais}
-                        disabled={!isEditMode}
-                        onChange={(e) => setVolunteerForm({ ...volunteerForm, pais: e.target.value })}
-                      />
-                    </div>
+                </div>
+                <div className="colab-two-col">
+                  <div className="colab-field">
+                    <label>Ciudad</label>
+                    <input
+                      value={volunteerForm.ciudad}
+                      disabled={!isEditMode}
+                      onChange={(e) => setVolunteerForm({ ...volunteerForm, ciudad: e.target.value })}
+                    />
                   </div>
-
-                  {isEditMode && (
-                    <div className="form-group" style={{ gridColumn: "1 / -1" }}>
-                      <label>Elegir Coordenadas en Mapa</label>
-                      <LocationPicker
-                        lat={volunteerForm.lat}
-                        lng={volunteerForm.lng}
-                        onChange={(loc) => {
-                          setVolunteerForm(prev => ({
-                            ...prev,
-                            lat: loc.lat,
-                            lng: loc.lng,
-                            ...(loc.ciudad && { ciudad: loc.ciudad })
-                          }));
-                          if (loc.direccion) {
-                            setProfileForm(prev => ({
-                              ...prev,
-                              direccion: loc.direccion
-                            }));
-                          }
-                        }}
-                      />
-                    </div>
-                  )}
-
-                  <div className="form-group" style={{ flexDirection: "row", gap: "10px" }}>
-                    <label className={`checkbox-pill ${volunteerForm.is_available ? "active" : ""}`}>
-                      <input
-                        type="checkbox"
-                        disabled={!isEditMode}
-                        checked={volunteerForm.is_available}
-                        onChange={(e) => setVolunteerForm({ ...volunteerForm, is_available: e.target.checked })}
-                      />
-                      <span>Disponible para asignación</span>
-                    </label>
+                  <div className="colab-field">
+                    <label>País</label>
+                    <input
+                      value={volunteerForm.pais}
+                      disabled={!isEditMode}
+                      onChange={(e) => setVolunteerForm({ ...volunteerForm, pais: e.target.value })}
+                    />
                   </div>
                 </div>
 
-                <hr style={{ border: "0", borderTop: "1px solid #f1f5f9", margin: "10px 0" }} />
-                
-                {/* Skill administration */}
-                <h3>Habilidades del Colaborador</h3>
                 {isEditMode && (
-                  <div className="profile-grid" style={{ gap: "8px" }}>
+                  <div className="colab-field">
+                    <label>Ubicación en Mapa (Radio {volunteerForm.max_distance_km} km)</label>
+                    <LocationPicker
+                      lat={volunteerForm.lat}
+                      lng={volunteerForm.lng}
+                      onChange={(loc) => {
+                        setVolunteerForm((prev) => ({
+                          ...prev,
+                          lat: loc.lat,
+                          lng: loc.lng,
+                          ...(loc.ciudad && { ciudad: loc.ciudad }),
+                        }));
+                        if (loc.direccion) {
+                          setProfileForm((prev) => ({ ...prev, direccion: loc.direccion }));
+                        }
+                      }}
+                    />
+                  </div>
+                )}
+
+                <label className={`colab-check-pill ${volunteerForm.is_available ? "active" : ""}`}>
+                  <input
+                    type="checkbox"
+                    disabled={!isEditMode}
+                    checked={volunteerForm.is_available}
+                    onChange={(e) => setVolunteerForm({ ...volunteerForm, is_available: e.target.checked })}
+                  />
+                  Disponible para asignación
+                </label>
+
+                <h3 style={{ marginTop: "4px" }}>Habilidades</h3>
+                {isEditMode && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                     <select
                       value={newSkill.skill}
                       onChange={(e) => setNewSkill({ ...newSkill, skill: e.target.value })}
+                      style={{ padding: "7px 10px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "0.84rem" }}
                     >
                       <option value="">Seleccionar habilidad...</option>
                       {skillsCatalog.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
+                        <option key={s.id} value={s.id}>{s.name}</option>
                       ))}
                     </select>
-                    <div style={{ display: "flex", gap: "10px" }}>
+                    <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
                       <input
                         type="number"
-                        placeholder="Nivel (%)"
                         min="1"
                         max="100"
+                        placeholder="Nivel %"
                         value={newSkill.level}
-                        onChange={(e) => setNewSkill({ ...newSkill, level: parseInt(e.target.value) || 50 })}
+                        onChange={(e) => setNewSkill({ ...newSkill, level: parseInt(e.target.value, 10) || 50 })}
+                        style={{ width: "75px", padding: "6px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "0.82rem" }}
                       />
-                      <button className="primary-btn" onClick={addSkill} style={{ width: "100%", justifyContent: "center" }}>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.5"
+                        placeholder="Años"
+                        value={newSkill.years_experience}
+                        onChange={(e) => setNewSkill({ ...newSkill, years_experience: parseFloat(e.target.value) || 0 })}
+                        style={{ width: "70px", padding: "6px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "0.82rem" }}
+                      />
+                      <label style={{ fontSize: "0.78rem", display: "flex", alignItems: "center", gap: "4px", cursor: "pointer" }}>
+                        <input
+                          type="checkbox"
+                          checked={newSkill.is_certified}
+                          onChange={(e) => setNewSkill({ ...newSkill, is_certified: e.target.checked })}
+                        />
+                        Cert.
+                      </label>
+                      <button type="button" className="colab-btn primary" onClick={addSkill} style={{ marginLeft: "auto" }}>
                         Añadir
                       </button>
                     </div>
                   </div>
                 )}
 
-                <div className="skills-list">
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
                   {skillsList.map((s, index) => (
-                    <div key={index} className="skill-item">
-                      <span>{s.skill_name || `Skill ${s.skill_id || s.skill}`} ({s.level || 50}%)</span>
+                    <span key={index} className="skill-badge" style={{ padding: "4px 8px" }}>
+                      {s.skill_name || `Skill ${s.skill_id || s.skill}`} ({s.level || 50}%)
+                      {s.is_certified ? " · Cert." : ""}
                       {isEditMode && (
-                        <button onClick={() => deleteSkill(index)}>✕</button>
+                        <button
+                          type="button"
+                          onClick={() => deleteSkill(index)}
+                          style={{ border: "none", background: "transparent", cursor: "pointer", marginLeft: "4px", fontWeight: 700 }}
+                        >
+                          ✕
+                        </button>
                       )}
-                    </div>
+                    </span>
                   ))}
                   {skillsList.length === 0 && (
-                    <span style={{ fontSize: "0.82rem", color: "var(--text-light)", fontStyle: "italic" }}>
-                      No se han configurado habilidades.
-                    </span>
+                    <span style={{ fontSize: "0.8rem", color: "#64748b" }}>Sin habilidades configuradas.</span>
                   )}
                 </div>
               </div>
 
-              {/* SECTION 3: TABS FOR STREAMS (ACTIVITIES, TASKS, DONATIONS) */}
-              <div className="profile-section">
-                <div className="detail-tabs">
+              {/* SECTION 3: HISTORY & AVAILABILITY */}
+              <div className="colab-panel-card">
+                <div className="colab-tabs">
                   <button
-                    className={`tab-btn ${activeTab === "activities" ? "active" : ""}`}
+                    className={`colab-tab-btn ${activeTab === "activities" ? "active" : ""}`}
                     onClick={() => setActiveTab("activities")}
                   >
-                    <HandHelping size={14} style={{ marginRight: "4px", display: "inline-block", verticalAlign: "middle" }} />
-                    Actividades ({allActivities.filter(a => a.user?.id === profileUser.id).length})
+                    <HandHelping size={13} /> Actividades ({allActivities.filter((a) => a.user?.id === profileUser.id).length})
                   </button>
                   <button
-                    className={`tab-btn ${activeTab === "tasks" ? "active" : ""}`}
+                    className={`colab-tab-btn ${activeTab === "tasks" ? "active" : ""}`}
                     onClick={() => setActiveTab("tasks")}
                   >
-                    <ClipboardList size={14} style={{ marginRight: "4px", display: "inline-block", verticalAlign: "middle" }} />
-                    Tareas ({allTasks.filter(t => t.volunteers?.some(v => v.volunteer === profileUser.id)).length})
+                    <ClipboardList size={13} /> Tareas ({allTasks.filter((t) => t.volunteers?.some((v) => v.volunteer === profileUser.id)).length})
                   </button>
                   <button
-                    className={`tab-btn ${activeTab === "donations" ? "active" : ""}`}
+                    className={`colab-tab-btn ${activeTab === "donations" ? "active" : ""}`}
                     onClick={() => setActiveTab("donations")}
                   >
-                    <HandCoins size={14} style={{ marginRight: "4px", display: "inline-block", verticalAlign: "middle" }} />
-                    Donaciones ({userDonations.length})
+                    <HandCoins size={13} /> Aportes ({userDonations.length})
+                  </button>
+                  <button
+                    className={`colab-tab-btn ${activeTab === "schedule" ? "active" : ""}`}
+                    onClick={() => setActiveTab("schedule")}
+                  >
+                    <Clock size={13} /> Horarios ({profileUser.availability?.length || 0})
                   </button>
                 </div>
 
-                <div className="tab-content-panel">
-                  
-                  {/* TAB 1: ACTIVITIES */}
+                <div className="colab-history-list">
                   {activeTab === "activities" && (
                     <>
-                      {allActivities.filter(a => a.user?.id === profileUser.id).map(a => (
-                        <div key={a.id} className="history-item-card">
-                          <div className="history-item-details">
-                            <span className="history-item-title">{a.activity?.title || "Actividad sin título"}</span>
-                            <span className="history-item-subtitle">Postulado el {new Date(a.applied_at).toLocaleDateString()}</span>
+                      {allActivities
+                        .filter((a) => a.user?.id === profileUser.id)
+                        .map((a) => (
+                          <div key={a.id} className="colab-history-item">
+                            <div>
+                              <strong style={{ fontSize: "0.84rem", color: "#0f172a" }}>
+                                {a.activity?.title || "Actividad"}
+                              </strong>
+                              <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
+                                Postulado el {new Date(a.applied_at).toLocaleDateString()}
+                              </div>
+                            </div>
+                            <span className="skill-badge">{String(a.status || "").toUpperCase()}</span>
                           </div>
-                          <span className={`history-item-badge status-badge ${a.status === "completed" || a.status === "approved" || a.status === "present" ? "status-approved" : "status-rejected"}`}>
-                            {a.status.toUpperCase()}
-                          </span>
-                        </div>
-                      ))}
-                      {allActivities.filter(a => a.user?.id === profileUser.id).length === 0 && (
-                        <div style={{ textAlign: "center", padding: "30px", color: "var(--text-light)" }}>
-                          No se han encontrado postulaciones a actividades de campaña.
-                        </div>
+                        ))}
+                      {allActivities.filter((a) => a.user?.id === profileUser.id).length === 0 && (
+                        <div className="colab-empty">Sin postulaciones a actividades de campaña.</div>
                       )}
                     </>
                   )}
 
-                  {/* TAB 2: TASKS */}
                   {activeTab === "tasks" && (
                     <>
-                      {allTasks.filter(t => t.volunteers?.some(v => v.volunteer === profileUser.id)).map(t => {
-                        const myAss = t.volunteers.find(v => v.volunteer === profileUser.id);
-                        return (
-                          <div key={t.id} className="history-item-card">
-                            <div className="history-item-details">
-                              <span className="history-item-title">{t.title}</span>
-                              <span className="history-item-subtitle">Prioridad: {t.priority.toUpperCase()} | Fecha: {t.scheduled_date ? new Date(t.scheduled_date).toLocaleDateString() : "No agendada"}</span>
+                      {allTasks
+                        .filter((t) => t.volunteers?.some((v) => v.volunteer === profileUser.id))
+                        .map((t) => {
+                          const myAss = t.volunteers.find((v) => v.volunteer === profileUser.id);
+                          return (
+                            <div key={t.id} className="colab-history-item">
+                              <div>
+                                <strong style={{ fontSize: "0.84rem", color: "#0f172a" }}>{t.title}</strong>
+                                <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
+                                  Prioridad: {(t.priority || "").toUpperCase()} ·{" "}
+                                  {t.scheduled_date ? new Date(t.scheduled_date).toLocaleDateString() : "Sin fecha"}
+                                </div>
+                              </div>
+                              <span className="skill-badge">{myAss ? myAss.status.toUpperCase() : "PENDIENTE"}</span>
                             </div>
-                            <span className={`history-item-badge status-badge ${myAss?.status === "completed" ? "status-approved" : "status-rejected"}`}>
-                              {myAss ? myAss.status.toUpperCase() : "PENDIENTE"}
-                            </span>
-                          </div>
-                        );
-                      })}
-                      {allTasks.filter(t => t.volunteers?.some(v => v.volunteer === profileUser.id)).length === 0 && (
-                        <div style={{ textAlign: "center", padding: "30px", color: "var(--text-light)" }}>
-                          No se han encontrado tareas operativas asignadas a este colaborador.
-                        </div>
+                          );
+                        })}
+                      {allTasks.filter((t) => t.volunteers?.some((v) => v.volunteer === profileUser.id)).length === 0 && (
+                        <div className="colab-empty">Sin tareas operativas asignadas.</div>
                       )}
                     </>
                   )}
 
-                  {/* TAB 3: DONATIONS */}
                   {activeTab === "donations" && (
                     <>
                       {donationsLoading ? (
-                        <div style={{ textAlign: "center", padding: "20px" }}>Obteniendo donaciones...</div>
-                      ) : (
-                        userDonations.map(d => (
-                          <div key={d.id} className="history-item-card">
-                            <div className="history-item-details">
-                              <span className="history-item-title">Donación #{d.id} - Destino: {d.destination_type === "campaign" ? "Campaña" : "Fundación"}</span>
-                              <span className="history-item-subtitle">
-                                {d.money_amount ? `Monto: $${d.money_amount}` : `Donación en Especie`} | Registrada: {new Date(d.created_at).toLocaleDateString()}
-                              </span>
+                        <div className="colab-empty">Cargando aportes...</div>
+                      ) : userDonations.length > 0 ? (
+                        userDonations.map((d) => (
+                          <div key={d.id} className="colab-history-item">
+                            <div>
+                              <strong style={{ fontSize: "0.84rem", color: "#0f172a" }}>
+                                Donación #{d.id} · {d.campaign_title || "Fundación"}
+                              </strong>
+                              <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
+                                {d.money_amount ? `Bs ${d.money_amount}` : `${d.items_count || 0} ítem(s) en especie`} ·{" "}
+                                {new Date(d.created_at).toLocaleDateString()}
+                              </div>
                             </div>
-                            <span className={`history-item-badge status-badge ${d.status === "received" || d.status === "accepted" || d.status === "distributed" ? "status-approved" : "status-rejected"}`}>
-                              {d.status.toUpperCase()}
-                            </span>
+                            <span className="skill-badge">{String(d.status || "").toUpperCase()}</span>
                           </div>
                         ))
+                      ) : (
+                        <div className="colab-empty">Sin donaciones registradas.</div>
                       )}
-                      {!donationsLoading && userDonations.length === 0 && (
-                        <div style={{ textAlign: "center", padding: "30px", color: "var(--text-light)" }}>
-                          No se registran donaciones realizadas por este colaborador.
-                        </div>
+                    </>
+                  )}
+
+                  {activeTab === "schedule" && (
+                    <>
+                      {profileUser.availability?.length > 0 ? (
+                        profileUser.availability.map((av) => (
+                          <div key={av.id} className="colab-history-item">
+                            <strong style={{ fontSize: "0.84rem", color: "#0f172a" }}>{av.day_label || av.day}</strong>
+                            <span className="skill-badge">{av.start_time} - {av.end_time}</span>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="colab-empty">El colaborador no ha registrado franjas horarias.</div>
                       )}
                     </>
                   )}
                 </div>
               </div>
-
             </div>
 
-            {/* MODAL FOOTER */}
             <div className="modal-footer">
-              <button className="cancel-btn" onClick={() => setProfileUser(null)}>
-                Cerrar
-              </button>
+              <button className="colab-btn" onClick={() => setProfileUser(null)}>Cerrar</button>
+              {!isEditMode && (
+                <button className="colab-btn" onClick={() => setIsEditMode(true)}>
+                  <Edit size={14} /> Habilitar edición
+                </button>
+              )}
               {isEditMode && (
-                <button className="primary-btn" onClick={saveProfile}>
-                  <Save size={16} /> Guardar cambios
+                <button className="colab-btn primary" onClick={saveProfile}>
+                  <Save size={14} /> Guardar cambios
                 </button>
               )}
             </div>
@@ -948,7 +1191,33 @@ function Colaboradores() {
         </div>
       )}
 
-      {/* CONFIRM / ALERT MODAL */}
+      <RosterHealthModal
+        isOpen={rosterOpen}
+        onClose={() => setRosterOpen(false)}
+        data={rosterData}
+        loading={rosterLoading}
+        scanning={rosterScanning}
+        onScan={handleScanRoster}
+        onOpenMatchForUserId={handleOpenMatch}
+      />
+
+      <CollaboratorMatchModal
+        isOpen={matchOpen}
+        onClose={() => setMatchOpen(false)}
+        matchData={matchData}
+        loading={matchLoading}
+        invitingKey={invitingKey}
+        invitedKeys={invitedKeys}
+        onInvite={handleInviteOpportunity}
+      />
+
+      <NotifyCollaboratorModal
+        user={notifyUser}
+        onClose={() => setNotifyUser(null)}
+        onSend={handleSendNotification}
+        sending={sendingNotify}
+      />
+
       <ConfirmModal
         isOpen={confirmState.open}
         title={confirmState.title}
@@ -959,6 +1228,8 @@ function Colaboradores() {
         onConfirm={confirmState.onConfirm}
         onCancel={closeConfirm}
       />
+
+      {toastMsg && <div className="colab-toast">{toastMsg}</div>}
     </div>
   );
 }

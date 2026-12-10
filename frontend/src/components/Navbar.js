@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { LogIn, LayoutDashboard, Menu, X, User } from "lucide-react";
 import NotificationDropdown from "./NotificationDropdown";
 import api from "../services/api";
@@ -7,18 +7,15 @@ import "./navbar.css";
 
 function Navbar() {
   const [isLogged, setIsLogged] = useState(false);
-  const [userRole, setUserRole] = useState("");
   const [userPermissions, setUserPermissions] = useState([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const location = useLocation();
-  const navigate = useNavigate();
 
   useEffect(() => {
     const checkAuth = () => {
       const token = localStorage.getItem("token");
       setIsLogged(!!token);
-      setUserRole(localStorage.getItem("userRole") || "");
       try {
         setUserPermissions(JSON.parse(localStorage.getItem("userPermissions") || "[]"));
       } catch (e) {
@@ -73,19 +70,6 @@ function Navbar() {
     };
   }, [menuOpen]);
 
-  const handleContactoClick = (e) => {
-    e.preventDefault();
-    if (location.pathname === "/") {
-      const element = document.getElementById("contacto");
-      if (element) {
-        element.scrollIntoView({ behavior: "smooth" });
-      }
-    } else {
-      navigate("/#contacto");
-    }
-    setMenuOpen(false);
-  };
-
   const handleInicioClick = (e) => {
     if (location.pathname === "/") {
       e.preventDefault();
@@ -107,12 +91,12 @@ function Navbar() {
       return (
         <>
           <Link to="/profile" className="profile-btn">
-            <User size={18} />
+            <User size={15} />
             Mi perfil
           </Link>
           {hasDashboard && (
             <Link to="/dashboard" className="dashboard-btn">
-              <LayoutDashboard size={18} />
+              <LayoutDashboard size={15} />
               Panel
             </Link>
           )}
@@ -122,33 +106,62 @@ function Navbar() {
     return (
       <>
         <Link to="/login" className="login-btn">
-          <LogIn size={18} />
+          <LogIn size={15} />
           Iniciar sesión
         </Link>
         <Link to="/register" className="register-btn">
-          <User size={18} />
+          <User size={15} />
           Registrarse
         </Link>
       </>
     );
   };
 
+  const isActive = (path) =>
+    path === "/"
+      ? location.pathname === "/"
+      : location.pathname.startsWith(path);
+
   return (
     <nav className="navbar">
       <div className="navbar-left">
-        <div className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)}>
-          {menuOpen ? <X size={24} /> : <Menu size={24} />}
-        </div>
+        <button
+          type="button"
+          className="menu-toggle"
+          aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          {menuOpen ? <X size={20} /> : <Menu size={20} />}
+        </button>
         <Link to="/" className="logo" onClick={handleLogoClick}>
           <img src="/logo_fundacion.png" alt="Fundación Solidaria" />
         </Link>
       </div>
 
       <ul className={`menu ${menuOpen ? "active" : ""}`}>
-        <li><Link to="/" onClick={handleInicioClick}>Inicio</Link></li>
-        <li><Link to="/explore-campaigns">Campañas</Link></li>
-        <li><Link to="/explore-tasks">¿Como Ayudo?</Link></li>
-        <li><Link to="/volunteers">Voluntariado</Link></li>
+        <li>
+          <Link to="/" className={isActive("/") ? "active" : ""} onClick={handleInicioClick}>
+            Inicio
+          </Link>
+        </li>
+        <li>
+          <Link
+            to="/explore-campaigns"
+            className={isActive("/explore-campaigns") || isActive("/campaigns/") ? "active" : ""}
+          >
+            Campañas
+          </Link>
+        </li>
+        <li>
+          <Link to="/explore-tasks" className={isActive("/explore-tasks") ? "active" : ""}>
+            ¿Cómo Ayudo?
+          </Link>
+        </li>
+        <li>
+          <Link to="/volunteers" className={isActive("/volunteers") ? "active" : ""}>
+            Voluntariado
+          </Link>
+        </li>
         <li className="mobile-auth">
           {renderAuthButtons()}
         </li>

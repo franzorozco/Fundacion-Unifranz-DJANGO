@@ -4,28 +4,28 @@
   display: flex;
   flex-direction: column;
   font-family: 'Inter', system-ui, sans-serif;
-  padding-top: 80px; /* Space for Navbar */
+  padding-top: 64px;
 }
 
 .my-tasks-main {
   flex: 1;
-  max-width: 1200px;
+  max-width: 1120px;
   width: 100%;
   margin: 0 auto;
-  padding: 40px 20px;
+  padding: 24px 20px;
 }
 
 .my-tasks-header {
-  margin-bottom: 30px;
+  margin-bottom: 18px;
 }
 
 .my-tasks-header h1 {
-  font-size: 28px;
+  font-size: 1.5rem;
   color: #0f172a;
-  font-weight: 700;
+  font-weight: 800;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   margin: 0;
 }
 
@@ -35,73 +35,74 @@
 
 .my-tasks-header p {
   color: #64748b;
-  margin-top: 8px;
-  font-size: 16px;
+  margin-top: 4px;
+  font-size: 0.92rem;
 }
 
 /* Estado Vacío */
 .my-tasks-empty {
   background: white;
-  border-radius: 16px;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
   border: 1px solid #e2e8f0;
-  padding: 60px 20px;
+  padding: 40px 20px;
   text-align: center;
 }
 
 .my-tasks-empty-icon {
-  width: 80px;
-  height: 80px;
+  width: 60px;
+  height: 60px;
   background: #f0fdfa;
   color: #14b8a6;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0 auto 20px;
+  margin: 0 auto 14px;
 }
 
 .my-tasks-empty h3 {
-  font-size: 20px;
+  font-size: 1.15rem;
   color: #0f172a;
   margin: 0;
 }
 
 .my-tasks-empty p {
   color: #64748b;
-  margin-top: 8px;
+  margin-top: 6px;
+  font-size: 0.9rem;
 }
 
 /* Grid de Tareas */
 .my-tasks-grid {
   display: grid;
-  gap: 24px;
-  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
 }
 
 .my-task-card {
   background: white;
-  border-radius: 16px;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
   border: 1px solid #e2e8f0;
   overflow: hidden;
-  transition: all 0.3s ease;
+  transition: all 0.2s ease;
   display: flex;
   flex-direction: column;
 }
 
 .my-task-card.in-progress {
   border-color: #5eead4;
-  box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.2), 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.16);
 }
 
 .my-task-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
 }
 
 .my-task-card-content {
-  padding: 24px;
+  padding: 18px;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -111,11 +112,12 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 20px;
+  gap: 10px;
+  margin-bottom: 12px;
 }
 
 .my-task-card-header h3 {
-  font-size: 22px;
+  font-size: 1.05rem;
   color: #0f172a;
   margin: 0;
   font-weight: 700;
@@ -123,12 +125,13 @@
 }
 
 .my-task-status {
-  padding: 6px 12px;
+  padding: 4px 10px;
   border-radius: 99px;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
+  flex-shrink: 0;
 }
 
 .my-task-status.in-progress {
@@ -142,18 +145,18 @@
 }
 
 .my-task-details {
-  margin-bottom: 24px;
+  margin-bottom: 14px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 7px;
 }
 
 .my-task-detail-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   color: #475569;
-  font-size: 15px;
+  font-size: 0.85rem;
 }
 
 .my-task-detail-item svg {
@@ -163,28 +166,28 @@
 .my-task-instructions {
   background: #f0fdfa;
   border: 1px solid #ccfbf1;
-  border-radius: 12px;
-  padding: 20px;
-  margin-bottom: 24px;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
 }
 
 .my-task-instructions h4 {
   color: #115e59;
-  margin: 0 0 10px 0;
-  font-size: 15px;
+  margin: 0 0 6px 0;
+  font-size: 0.86rem;
 }
 
 .my-task-instructions p {
   color: #334155;
   margin: 0;
   white-space: pre-wrap;
-  line-height: 1.6;
-  font-size: 15px;
+  line-height: 1.5;
+  font-size: 0.85rem;
 }
 
 .my-task-actions {
   margin-top: auto;
-  padding-top: 20px;
+  padding-top: 12px;
   border-top: 1px solid #f1f5f9;
 }
 
@@ -193,11 +196,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 14px 24px;
-  border-radius: 12px;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 10px;
   font-weight: 700;
-  font-size: 16px;
+  font-size: 0.9rem;
   border: none;
   cursor: pointer;
   transition: all 0.2s ease;

@@ -12,7 +12,6 @@ import {
   Phone,
   MessageCircle,
   ExternalLink,
-  Briefcase,
   ClipboardList,
   Heart,
   Edit3,

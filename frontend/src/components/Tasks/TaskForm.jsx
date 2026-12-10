@@ -15,7 +15,6 @@ const TaskForm = ({ isOpen, onClose, onSave, task, skillsList = [] }) => {
         status: "open",
         scheduled_date: "",
         deadline: "",
-        deadline: "",
         required_skills: []
     });
 

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import {
-  ArrowRight,
   Users,
   MapPin,
   Heart,
@@ -14,13 +13,12 @@ import {
   Sparkles,
   Info,
   DollarSign,
-  Briefcase,
   CheckCircle,
   AlertCircle,
   ChevronRight,
   Target
 } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import InteractiveBackground from "../../components/InteractiveBackground";
 import { getCampaigns, getCampaignActivities, applyToActivity } from "../../services/campaignService";
@@ -28,7 +26,6 @@ import "./ExploreCampaigns.css";
 import GlobeMap from "../../components/GlobeMap";
 
 function ExploreCampaigns() {
-  const navigate = useNavigate();
   const [campaigns, setCampaigns] = useState([]);
   const [filteredCampaigns, setFilteredCampaigns] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -68,10 +65,12 @@ function ExploreCampaigns() {
       const ud = JSON.parse(localStorage.getItem("userData"));
       setUserData(ud);
     } catch(e) {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     applyFilters();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaigns, searchQuery, selectedCategory, selectedCity, sortBy, isAiActive]);
 
   const showToast = (message, type = "success") => {
@@ -130,7 +129,7 @@ function ExploreCampaigns() {
       return;
     }
     try {
-      const response = await applyToActivity(activityId);
+      await applyToActivity(activityId);
       showToast("¡Te has postulado con éxito a la actividad!", "success");
       // Refresh activities list
       if (selectedCampaign) {

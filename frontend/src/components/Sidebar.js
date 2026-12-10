@@ -13,6 +13,7 @@ import {
   HandHelping,
   Package,
   Briefcase,
+  Activity,
 } from "lucide-react";
 
 import "./Sidebar.css";
@@ -69,10 +70,11 @@ function Sidebar() {
   const hasDonations = permissions.includes("manage_donations");
   const hasTasks = permissions.includes("manage_tasks");
   const hasActivities = permissions.includes("manage_activities");
+  const hasAIAgent = permissions.includes("use_ai_agent");
 
   let menuSections = [];
 
-  if (hasDashboard || hasActivities) {
+  if (hasDashboard || hasActivities || hasAIAgent) {
     // Admin / Coordinator sections
     const principalItems = [];
     if (hasDashboard) {
@@ -201,6 +203,13 @@ function Sidebar() {
     }
 
     const aiItems = [];
+    if (hasDashboard || hasAIAgent) {
+      aiItems.push({
+        name: "Panel AgentOps",
+        icon: Activity,
+        path: "/agent-ops",
+      });
+    }
     if (hasDashboard) {
       aiItems.push({
         name: "Base de Conocimiento",

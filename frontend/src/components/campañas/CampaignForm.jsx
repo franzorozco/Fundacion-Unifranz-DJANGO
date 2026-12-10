@@ -53,7 +53,7 @@ const handleCopilotGenerate = (data) => {
       }
     }
   }, [initialData]);
-  const isEditing = !!initialData;
+  const isEditing = Boolean(initialData?.id);
   const [errors, setErrors] = useState({});
   const [coordinators, setCoordinators] = useState([]);
 

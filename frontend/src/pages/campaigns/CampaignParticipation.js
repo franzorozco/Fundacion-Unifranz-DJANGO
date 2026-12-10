@@ -68,6 +68,7 @@ function CampaignParticipation() {
 
     useEffect(() => {
         if (id) loadData();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id]);
 
   const loadData = async () => {
@@ -134,173 +135,173 @@ const handleApply = async (e) => {
 };
 
   if (loading || !campaign)
-    return <div className="loading">Cargando campaña...</div>;
+    return <div className="cp-loading">Cargando campaña...</div>;
+
+  const progressPct = Math.round(
+    campaign.goal_amount ? Math.min((campaign.collected_amount / campaign.goal_amount) * 100, 100) : 0
+  );
 
   return (
     <div className="cp-page">
       <Navbar />
-    {toast && (
+      {toast && (
         <div className={`cp-toast ${toast.type}`}>
-            {toast.message}
+          {toast.message}
         </div>
-        )}
-      {/* HERO */}
-      <div className="cp-hero">
-        <img src={campaign.image} alt={campaign.title} />
+      )}
 
-        <div className="cp-heroOverlay">
-          <h1>{campaign.title}</h1>
-          <p>{campaign.description}</p>
+      <div className="cp-container">
+        {/* HERO COMPACTO */}
+        <div className="cp-hero">
+          <img src={campaign.image} alt={campaign.title} />
+
+          <div className="cp-heroOverlay">
+            <h1>{campaign.title}</h1>
+            <p>{campaign.description}</p>
 
             <div className="cp-heroStats">
-            <div><MapPin size={18} /> {campaign.city}, {campaign.country}</div>
-            <div><Users size={18} /> {campaign.total_volunteers} voluntarios</div>
-            <div><Target size={18} /> Meta: {campaign.goal_amount} Bs</div>
-            <div><DollarSign size={18} /> Recaudado: {campaign.collected_amount} Bs</div>
+              <div><MapPin size={14} /> {campaign.city}, {campaign.country}</div>
+              <div><Users size={14} /> {campaign.total_volunteers} voluntarios</div>
+              <div><Target size={14} /> Meta: {campaign.goal_amount} Bs</div>
+              <div><DollarSign size={14} /> Recaudado: {campaign.collected_amount} Bs</div>
             </div>
+          </div>
         </div>
-      </div>
 
-      {/* PROGRESO */}
-      <div className="cp-progress">
-        <h2>Progreso de la campaña</h2>
-
-        <div className="cp-progressBar">
-          <div
-            className="cp-progressFill"
-            style={{
-              width: `${Math.min(
-                (campaign.collected_amount / campaign.goal_amount) * 100,
-                100
-              )}%`,
-            }}
-          />
-        </div>
-      </div>
-
-      {/* ACTIVIDADES */}
-      <div className="cp-section">
-        <h2>Actividades de la campaña</h2>
-
-        <div className="cp-grid">
-          {activities.length === 0 ? (
-            <p>No hay actividades registradas.</p>
-          ) : (
-            activities.map((a) => (
-              <div
-                key={a.id}
-                className={`cp-card ${
-                    selectedActivity === a.id ? "is-active pulse" : ""
-                }`}
-                onClick={() => {
-                    setSelectedActivity(a.id);
-                    setSelectedActivityData(a);
-                }}
-              >
-                <h3>{a.title}</h3>
-                <p>{a.description}</p>
-
-                <div className="cp-meta">
-                <span><Users size={14} /> {a.required_volunteers}</span>
-                <span><DollarSign size={14} /> {a.reward_points} pts</span>
-                <span><Activity size={14} /> {a.status}</span>
-                </div>
-
-                {a.location && (
-                <div className="cp-location">
-                    📍 {a.location.city} - {a.location.address}
-                </div>
-                )}
-
-                {/* indicador de selección */}
-                {selectedActivity === a.id && (
-                <div className="cp-selected">
-                    <CheckCircle size={16} />
-                    <span>Actividad seleccionada</span>
-                </div>
-                )}
-              </div>
-            ))
-          )}
-        </div>
-      </div>
-
-      {selectedActivity && selectedActivityData && (
-        <div className="cp-form-layout">
-          
-          {/* FORM */}
-          <div className="cp-formBox cp-form-animated">
-            <h2>
-              <MessageSquare size={18} /> Postularse a actividad
-            </h2>
-
-            <form onSubmit={handleApply}>
-              <textarea
-                placeholder="Mensaje opcional para el coordinador..."
-                value={form.message}
-                onChange={(e) =>
-                  setForm({ ...form, message: e.target.value })
-                }
-              />
-
-              <button
-              type="submit"
-              disabled={!selectedActivity || isAlreadyApplied || (!canParticipate && token)}
-              className={`cp-btn ${
-                  isAlreadyApplied || (!canParticipate && token) ? "cp-btn-disabled" : ""
-              }`}
-              style={(!canParticipate && token) ? { background: "#64748b", cursor: "not-allowed" } : {}}
-              >
-              <Send size={18} />
-
-              {!selectedActivity
-                  ? "Selecciona una actividad"
-                  : !canParticipate && token
-                  ? "Sin Permiso"
-                  : isAlreadyApplied
-                  ? "Ya estás postulado"
-                  : "Confirmar postulación"}
-              </button>
-            </form>
+        {/* PROGRESO */}
+        <div className="cp-progress">
+          <div className="cp-progress-header">
+            <h2>Progreso de la campaña</h2>
+            <span>{progressPct}% ({campaign.collected_amount} / {campaign.goal_amount || 0} Bs)</span>
           </div>
 
-          {/* SKILLS PANEL */}
-          <div className="cp-skillsBox">
-            <h3>
-              <Activity size={18} /> Requisitos de la actividad
-            </h3>
+          <div className="cp-progressBar">
+            <div
+              className="cp-progressFill"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+        </div>
 
-            {selectedActivityData.skill_requirements?.length > 0 ? (
-              selectedActivityData.skill_requirements.map((s, i) => (
-                <div key={i} className="cp-skill-item">
-                  <div className="cp-skill-name">
-                    {s.skill?.name}
+        {/* ACTIVIDADES */}
+        <div className="cp-section">
+          <h2>Actividades de la campaña</h2>
+
+          <div className="cp-grid">
+            {activities.length === 0 ? (
+              <p className="cp-muted">No hay actividades registradas.</p>
+            ) : (
+              activities.map((a) => (
+                <div
+                  key={a.id}
+                  className={`cp-card ${selectedActivity === a.id ? "is-active" : ""}`}
+                  onClick={() => {
+                    setSelectedActivity(a.id);
+                    setSelectedActivityData(a);
+                  }}
+                >
+                  <h3>{a.title}</h3>
+                  <p>{a.description}</p>
+
+                  <div className="cp-meta">
+                    <span><Users size={13} /> {a.required_volunteers} cupos</span>
+                    <span><DollarSign size={13} /> {a.reward_points} pts</span>
+                    <span><Activity size={13} /> {a.status}</span>
                   </div>
 
-                  <div className="cp-skill-level">
-                    Nivel requerido: {s.required_level}
-                  </div>
+                  {a.location && (
+                    <div className="cp-location">
+                      <MapPin size={13} /> {a.location.city} - {a.location.address}
+                    </div>
+                  )}
 
-                  {s.is_mandatory && (
-                    <span className="cp-skill-badge">Obligatorio</span>
+                  {selectedActivity === a.id && (
+                    <div className="cp-selected">
+                      <CheckCircle size={15} />
+                      <span>Actividad seleccionada</span>
+                    </div>
                   )}
                 </div>
               ))
-            ) : (
-              <p className="cp-muted">No hay requisitos definidos</p>
             )}
           </div>
-
         </div>
-      )}
-      {/* COMUNICADOS */}
-      <div className="cp-section">
-        <CampaignAnnouncements campaignId={id} />
-      </div>
 
-      {/* PARTICIPANTES */}
-      <div className="cp-section">
-        <h2>Participantes por actividad</h2>
+        {selectedActivity && selectedActivityData && (
+          <div className="cp-form-layout">
+            {/* FORM */}
+            <div className="cp-formBox cp-form-animated">
+              <h2>
+                <MessageSquare size={17} /> Postularse a actividad
+              </h2>
+
+              <form onSubmit={handleApply}>
+                <textarea
+                  placeholder="Mensaje opcional para el coordinador..."
+                  value={form.message}
+                  onChange={(e) =>
+                    setForm({ ...form, message: e.target.value })
+                  }
+                />
+
+                <button
+                  type="submit"
+                  disabled={!selectedActivity || isAlreadyApplied || (!canParticipate && token)}
+                  className={`cp-btn ${
+                    isAlreadyApplied || (!canParticipate && token) ? "cp-btn-disabled" : ""
+                  }`}
+                  style={(!canParticipate && token) ? { background: "#64748b", cursor: "not-allowed" } : {}}
+                >
+                  <Send size={15} />
+
+                  {!selectedActivity
+                    ? "Selecciona una actividad"
+                    : !canParticipate && token
+                    ? "Sin Permiso"
+                    : isAlreadyApplied
+                    ? "Ya estás postulado"
+                    : "Confirmar postulación"}
+                </button>
+              </form>
+            </div>
+
+            {/* SKILLS PANEL */}
+            <div className="cp-skillsBox">
+              <h3>
+                <Activity size={17} /> Requisitos de la actividad
+              </h3>
+
+              {selectedActivityData.skill_requirements?.length > 0 ? (
+                selectedActivityData.skill_requirements.map((s, i) => (
+                  <div key={i} className="cp-skill-item">
+                    <div className="cp-skill-name">
+                      {s.skill?.name}
+                    </div>
+
+                    <div className="cp-skill-level">
+                      Nivel requerido: {s.required_level}
+                    </div>
+
+                    {s.is_mandatory && (
+                      <span className="cp-skill-badge">Obligatorio</span>
+                    )}
+                  </div>
+                ))
+              ) : (
+                <p className="cp-muted">No hay requisitos definidos</p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* COMUNICADOS */}
+        <div className="cp-section">
+          <CampaignAnnouncements campaignId={id} />
+        </div>
+
+        {/* PARTICIPANTES */}
+        <div className="cp-section">
+          <h2>Participantes por actividad</h2>
 
           <div className="cp-participants">
             {activities.map((a) => {
@@ -311,18 +312,21 @@ const handleApply = async (e) => {
               return approved?.length > 0 ? (
                 approved.map((v, i) => (
                   <div key={`${a.id}-${i}`} className="cp-participant">
-                    <User size={16} />
-                    {v.user?.username || "Usuario"}
+                    <span className="cp-participant-user">
+                      <User size={15} />
+                      {v.user?.username || "Usuario"}
+                    </span>
                     <span className="approved">Aprobado</span>
                   </div>
                 ))
               ) : (
                 <div key={a.id} className="cp-empty">
-                  Sin participantes aprobados
+                  Sin participantes aprobados ({a.title})
                 </div>
               );
             })}
           </div>
+        </div>
       </div>
     </div>
   );

@@ -1,7 +1,6 @@
 // Force webpack refresh
 import { useEffect, useState } from "react";
 import Navbar from "../../components/Navbar";
-import Sidebar from "../../components/Sidebar";
 import { API_URL } from "../../services/api";
 import InteractiveBackground from "../../components/InteractiveBackground";
 import { createVolunteerApplication } from "../../services/volunteerService";

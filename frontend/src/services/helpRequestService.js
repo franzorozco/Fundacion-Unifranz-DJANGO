@@ -28,6 +28,14 @@ const helpRequestService = {
     return response.data;
   },
 
+  setStatus: async (id, status, reason = "") => {
+    const response = await api.post(`/help-requests/${id}/set-status/`, {
+      status,
+      reason,
+    });
+    return response.data;
+  },
+
   submitVerificationReport: async (id, formData) => {
     const response = await api.post(`/help-requests/${id}/report/`, formData, {
       headers: {

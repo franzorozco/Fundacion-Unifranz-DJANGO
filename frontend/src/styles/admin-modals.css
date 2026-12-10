@@ -1,0 +1,448 @@
+/* ============================================================================
+   ADMIN MODALS — FLAT & MINIMALIST STANDARD DESIGN SYSTEM
+   Estandariza todos los modales del panel administrativo:
+   superficies planas, bordes limpios, sin gradientes ni sombras pesadas.
+   ============================================================================ */
+
+.modal-overlay,
+.modal-overlay.full {
+  position: fixed !important;
+  inset: 0 !important;
+  background: rgba(15, 23, 42, 0.48) !important;
+  backdrop-filter: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  z-index: 2050 !important;
+  padding: 16px !important;
+  box-sizing: border-box !important;
+}
+
+/* Contenedores planos unificados */
+.modal-overlay > .modal,
+.modal-overlay > .modal-content,
+.modal-overlay > .modal-content-assign,
+.modal-overlay > .schedule-modal,
+.modal-overlay > .application-modal,
+.modal-overlay > .distribution-modal,
+.modal-overlay > .task-creation-modal,
+.modal-overlay > .cap-modal,
+.modal-overlay > .full-modal,
+.modal-overlay > .confirm-modal {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 10px !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12) !important;
+  color: #0f172a !important;
+  max-width: calc(100vw - 24px) !important;
+  max-height: 90vh !important;
+  box-sizing: border-box !important;
+  animation: none !important;
+}
+
+/* Modales simples (sin wrapper .modal-body propio) */
+.modal-overlay > .modal,
+.modal-overlay > .modal-content,
+.modal-overlay > .modal-content-assign,
+.modal-overlay > .schedule-modal,
+.modal-overlay > .confirm-modal {
+  padding: 20px !important;
+  overflow-y: auto !important;
+}
+
+/* Modales estructurados (header + scrollable body + footer) */
+.modal-overlay > .application-modal,
+.modal-overlay > .distribution-modal,
+.modal-overlay > .task-creation-modal,
+.modal-overlay > .cap-modal,
+.modal-overlay > .full-modal {
+  padding: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+.modal-overlay > .application-modal {
+  width: 680px !important;
+}
+
+.modal-overlay > .distribution-modal,
+.modal-overlay > .task-creation-modal,
+.modal-overlay > .schedule-modal,
+.modal-overlay > .modal-content-assign {
+  width: 520px !important;
+}
+
+.modal-overlay > .cap-modal {
+  width: 820px !important;
+}
+
+.modal-overlay > .full-modal {
+  width: 1080px !important;
+  height: 86vh !important;
+}
+
+/* Headers planos */
+.modal-overlay .modal-header,
+.modal-overlay .modal-header-banner,
+.modal-overlay .cap-modal-header {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  padding: 14px 18px !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  gap: 12px !important;
+  margin: 0 !important;
+  flex-shrink: 0 !important;
+}
+
+.modal-overlay .modal-header h2,
+.modal-overlay .modal-header h3,
+.modal-overlay .modal-header-banner h2,
+.modal-overlay .cap-modal-header h3,
+.modal-overlay .modal > h3,
+.modal-overlay .modal-title {
+  margin: 0 !important;
+  font-size: 1.05rem !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+  letter-spacing: -0.2px !important;
+}
+
+.modal-overlay .modal-header-banner p,
+.modal-overlay .modal-subtitle {
+  margin: 3px 0 0 0 !important;
+  font-size: 0.82rem !important;
+  color: #64748b !important;
+}
+
+/* Botón cerrar minimalista y plano */
+.modal-overlay .modal-close,
+.modal-overlay .close-modal-btn,
+.modal-overlay .cap-close-btn,
+.modal-overlay .modal-header button,
+.modal-overlay .modal-header .cancel-btn {
+  position: static !important;
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  padding: 0 !important;
+  border-radius: 6px !important;
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #475569 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.modal-overlay .modal-close:hover,
+.modal-overlay .close-modal-btn:hover,
+.modal-overlay .cap-close-btn:hover,
+.modal-overlay .modal-header button:hover,
+.modal-overlay .modal-header .cancel-btn:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+  transform: none !important;
+}
+
+/* En modales sin header-banner donde .modal-close es absoluto */
+.modal-overlay > .modal-content > .modal-close,
+.modal-overlay > .schedule-modal > .modal-close {
+  position: absolute !important;
+  top: 14px !important;
+  right: 14px !important;
+}
+
+/* Cuerpo plano */
+.modal-overlay .modal-body,
+.modal-overlay .cap-body,
+.modal-overlay .full-modal-content {
+  background: #ffffff !important;
+  padding: 16px 18px !important;
+  overflow-y: auto !important;
+  flex: 1 !important;
+}
+
+/* Grids de 2 columnas simétricas (evita tarjetas huérfanas) */
+.modal-overlay .modal-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  margin-top: 12px !important;
+}
+
+.modal-overlay .modal-card,
+.modal-overlay .profile-section,
+.modal-overlay .cap-card,
+.modal-overlay .cap-kpi,
+.modal-overlay .cap-item-row,
+.modal-overlay .schedule-user-info,
+.modal-overlay .supervisor-item-label {
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 8px !important;
+  padding: 10px 12px !important;
+  box-shadow: none !important;
+  margin-top: 0 !important;
+}
+
+.modal-overlay .cap-card {
+  background: #ffffff !important;
+  padding: 12px 14px !important;
+}
+
+.modal-overlay .modal-card strong,
+.modal-overlay .cap-kpi span {
+  display: block !important;
+  font-size: 0.7rem !important;
+  font-weight: 700 !important;
+  color: #64748b !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.4px !important;
+  margin-bottom: 3px !important;
+}
+
+.modal-overlay .modal-card p {
+  margin: 0 !important;
+  font-size: 0.85rem !important;
+  font-weight: 600 !important;
+  color: #0f172a !important;
+}
+
+/* Secciones y bloques informativos planos (sin gradientes ni colores estridentes) */
+.modal-overlay .agent-analysis-box,
+.modal-overlay .agent-analysis-box.agent-recommended,
+.modal-overlay .cap-proposal-box,
+.modal-overlay .rv-health-banner,
+.modal-overlay .rv-interview-banner {
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+  border-left: 3px solid #0d9488 !important;
+  border-radius: 8px !important;
+  padding: 10px 12px !important;
+  box-shadow: none !important;
+  color: #1e293b !important;
+}
+
+.modal-overlay .cap-proposal-box.rejected,
+.modal-overlay .rv-health-banner {
+  border-left-color: #dc2626 !important;
+}
+
+.modal-overlay .agent-title {
+  color: #0f172a !important;
+  font-size: 0.84rem !important;
+  font-weight: 700 !important;
+}
+
+.modal-overlay .agent-score {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  padding: 2px 8px !important;
+  font-size: 0.76rem !important;
+  color: #0f172a !important;
+}
+
+.modal-overlay .agent-reasoning {
+  font-size: 0.8rem !important;
+  color: #475569 !important;
+  margin: 4px 0 0 !important;
+}
+
+/* Tabs dentro de modales */
+.modal-overlay .cap-tabs {
+  background: #ffffff !important;
+  padding: 10px 18px !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  gap: 6px !important;
+}
+
+.modal-overlay .cap-tab {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 6px !important;
+  padding: 6px 11px !important;
+  font-size: 0.8rem !important;
+  font-weight: 600 !important;
+  color: #475569 !important;
+}
+
+.modal-overlay .cap-tab.active {
+  background: #0f172a !important;
+  color: #ffffff !important;
+  border-color: #0f172a !important;
+}
+
+/* Inputs y formularios dentro de modales */
+.modal-overlay input,
+.modal-overlay select,
+.modal-overlay textarea {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 7px !important;
+  padding: 8px 10px !important;
+  font-size: 0.84rem !important;
+  color: #0f172a !important;
+  box-shadow: none !important;
+}
+
+.modal-overlay input[type="checkbox"] {
+  width: auto !important;
+  padding: 0 !important;
+}
+
+.modal-overlay input:focus,
+.modal-overlay select:focus,
+.modal-overlay textarea:focus {
+  border-color: #0f172a !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+/* Footers y botones planos */
+.modal-overlay .modal-footer {
+  background: #f8fafc !important;
+  padding: 12px 18px !important;
+  border-top: 1px solid #e2e8f0 !important;
+  display: flex !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+  margin: 0 !important;
+}
+
+.modal-overlay .modal-actions {
+  display: flex !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+  margin-top: 14px !important;
+}
+
+.modal-overlay .modal-footer button,
+.modal-overlay .modal-actions button,
+.modal-overlay .cap-btn {
+  border-radius: 7px !important;
+  padding: 8px 14px !important;
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.modal-overlay .modal-footer button:hover,
+.modal-overlay .modal-actions button:hover,
+.modal-overlay .cap-btn:hover {
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.modal-overlay .primary-btn,
+.modal-overlay .btn-modal-submit,
+.modal-overlay .cap-btn.primary,
+.modal-overlay .cap-btn.ai,
+.modal-overlay .rv-btn.primary,
+.modal-overlay .approve-btn,
+.modal-overlay .cap-btn.approve {
+  background: #0f172a !important;
+  color: #ffffff !important;
+  border: 1px solid #0f172a !important;
+}
+
+.modal-overlay .primary-btn:hover,
+.modal-overlay .btn-modal-submit:hover,
+.modal-overlay .cap-btn.primary:hover,
+.modal-overlay .cap-btn.ai:hover,
+.modal-overlay .rv-btn.primary:hover,
+.modal-overlay .approve-btn:hover,
+.modal-overlay .cap-btn.approve:hover {
+  background: #1e293b !important;
+}
+
+.modal-overlay .cancel-btn,
+.modal-overlay .btn-modal-cancel,
+.modal-overlay .cap-btn.ghost {
+  background: #ffffff !important;
+  color: #334155 !important;
+  border: 1px solid #cbd5e1 !important;
+}
+
+.modal-overlay .reject-btn,
+.modal-overlay .cap-btn.reject,
+.modal-overlay .rv-btn.danger {
+  background: #ffffff !important;
+  color: #b91c1c !important;
+  border: 1px solid #fca5a5 !important;
+}
+
+.modal-overlay .reject-btn:hover,
+.modal-overlay .cap-btn.reject:hover,
+.modal-overlay .rv-btn.danger:hover {
+  background: #fef2f2 !important;
+}
+
+/* Badges planos */
+.modal-overlay .cap-badge {
+  border-radius: 6px !important;
+  font-size: 0.72rem !important;
+  padding: 3px 8px !important;
+  font-weight: 700 !important;
+}
+
+@media (max-width: 600px) {
+  .modal-overlay,
+  .modal-overlay.full {
+    padding: 8px !important;
+  }
+
+  .modal-overlay .modal-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .modal-overlay .modal-footer,
+  .modal-overlay .modal-actions {
+    flex-direction: column !important;
+  }
+
+  .modal-overlay .modal-footer button,
+  .modal-overlay .modal-actions button {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+}
+
+/* ConfirmModal plano y minimalista */
+.confirm-overlay {
+  background: rgba(15, 23, 42, 0.48) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  animation: none !important;
+}
+
+.confirm-card {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 10px !important;
+  padding: 22px 20px 18px !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12) !important;
+  animation: none !important;
+}
+
+.confirm-icon-ring {
+  width: 48px !important;
+  height: 48px !important;
+  margin-bottom: 12px !important;
+  border-width: 1px !important;
+}
+
+.confirm-actions button {
+  border-radius: 7px !important;
+  box-shadow: none !important;
+  transform: none !important;
+}

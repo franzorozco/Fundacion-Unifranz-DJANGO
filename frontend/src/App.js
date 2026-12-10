@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import AppRoutes from "./routes/AppRoutes";
+import "./styles/admin-modals.css";
+import "./styles/public-pages.css";
 
 function App() {
   const [token, setToken] = useState(null);

@@ -1,40 +1,183 @@
-import { useEffect, useState } from "react";
-import React from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Sidebar from "../../components/Sidebar";
-import QRCode from "react-qr-code";
+import "./CoordinatorDashboard.css";
 import { API_URL, FRONTEND_URL } from "../../services/api";
-import { CheckCircle, AlertCircle, QrCode, ClipboardList, MapPin, Search, Eye, Award, Check, Clock, Sparkles } from "lucide-react";
+import { getCoordinatorBriefing, scanCoordinatorBriefing } from "../../services/agentService";
 import ConfirmModal from "../../components/ConfirmModal/ConfirmModal";
+import {
+  CoordinatorBriefingModal,
+  CoordinatorMatchmakerModal,
+  CoordinatorBroadcastModal,
+  CoordinatorQrModal,
+} from "./CoordinatorModals";
+import {
+  CheckCircle,
+  AlertCircle,
+  QrCode,
+  ClipboardList,
+  Check,
+  Sparkles,
+  Search,
+  Send,
+  Download,
+  Play,
+  Flag,
+  UserCheck,
+  UserX,
+  Users,
+} from "lucide-react";
+
+const STATUS_META = {
+  pending: { label: "Pendiente", cls: "warn" },
+  active: { label: "Activa", cls: "ok" },
+  in_progress: { label: "En progreso", cls: "ok" },
+  done: { label: "Completada", cls: "ok" },
+  cancelled: { label: "Cancelada", cls: "danger" },
+};
+
+const VOL_STATUS_LABELS = {
+  invited: { label: "Invitado", cls: "" },
+  applied: { label: "Postulante", cls: "warn" },
+  pending: { label: "Postulante", cls: "warn" },
+  approved: { label: "Aprobado", cls: "warn" },
+  present: { label: "En sitio", cls: "ok" },
+  completed: { label: "Completado", cls: "ok" },
+  rejected: { label: "Rechazado/Ausente", cls: "danger" },
+  cancelled: { label: "Cancelado", cls: "danger" },
+};
 
 export default function CoordinatorDashboard() {
   const [activities, setActivities] = useState([]);
-  const [selectedActivity, setSelectedActivity] = useState(null);
+  const [selectedActivityId, setSelectedActivityId] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [scope, setScope] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const [volTab, setVolTab] = useState("all");
   const [toast, setToast] = useState(null);
-  
+
+  // Modals
   const [qrModalOpen, setQrModalOpen] = useState(false);
-  const [qrType, setQrType] = useState("attendance"); // "attendance" or "completion"
+  const [qrType, setQrType] = useState("attendance");
   const [selectedQrToken, setSelectedQrToken] = useState(null);
 
   const [showMatchmaker, setShowMatchmaker] = useState(false);
   const [suggestedVolunteers, setSuggestedVolunteers] = useState([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const [invitedIds, setInvitedIds] = useState([]);
+
+  const [briefingOpen, setBriefingOpen] = useState(false);
+  const [briefingData, setBriefingData] = useState(null);
+  const [briefingLoading, setBriefingLoading] = useState(false);
+  const [briefingScanning, setBriefingScanning] = useState(false);
+
+  const [broadcastOpen, setBroadcastOpen] = useState(false);
+  const [sendingBroadcast, setSendingBroadcast] = useState(false);
+
+  const [confirmState, setConfirmState] = useState({
+    open: false,
+    onConfirm: null,
+    title: "",
+    message: "",
+    confirmText: "",
+    variant: "danger",
+    icon: undefined,
+    showCancel: true,
+  });
+
+  const token = localStorage.getItem("token");
+
+  const showToastMessage = useCallback((message, type = "success") => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3600);
+  }, []);
+
+  const openConfirm = ({ title, message, confirmText, variant, icon, onConfirm, showCancel = true }) => {
+    setConfirmState({ open: true, title, message, confirmText, variant, icon, onConfirm, showCancel });
+  };
+  const closeConfirm = () => setConfirmState((s) => ({ ...s, open: false, onConfirm: null }));
+
+  const loadActivities = useCallback(async (targetScope = scope) => {
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/api/coordinator/activities/?scope=${targetScope}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : data.results || [];
+      setActivities(list);
+      setSelectedActivityId((prev) => {
+        if (prev && list.some((a) => a.id === prev)) return prev;
+        return list.length > 0 ? list[0].id : null;
+      });
+    } catch (e) {
+      showToastMessage("Error al cargar actividades", "error");
+    } finally {
+      setLoading(false);
+    }
+  }, [token, scope, showToastMessage]);
+
+  useEffect(() => {
+    loadActivities(scope);
+  }, [scope, loadActivities]);
+
+  const selectedActivity = useMemo(
+    () => activities.find((a) => a.id === selectedActivityId) || null,
+    [activities, selectedActivityId]
+  );
+
+  const filteredActivities = useMemo(() => {
+    let list = [...activities];
+    if (statusFilter !== "all") {
+      list = list.filter((a) => a.status === statusFilter);
+    }
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      list = list.filter(
+        (a) =>
+          (a.title || "").toLowerCase().includes(q) ||
+          (a.campaign_title || "").toLowerCase().includes(q)
+      );
+    }
+    return list;
+  }, [activities, statusFilter, search]);
+
+  const kpis = useMemo(() => {
+    let inProgress = 0;
+    let presentNow = 0;
+    let openSlots = 0;
+    for (const a of activities) {
+      if (a.status === "in_progress") inProgress += 1;
+      const vols = a.volunteers || [];
+      const confirmed = vols.filter((v) => v.status === "approved" || v.status === "present").length;
+      presentNow += vols.filter((v) => v.status === "present").length;
+      if (a.status === "pending" || a.status === "in_progress") {
+        openSlots += Math.max(0, (a.required_volunteers || 0) - confirmed);
+      }
+    }
+    return {
+      total: activities.length,
+      inProgress,
+      presentNow,
+      openSlots,
+    };
+  }, [activities]);
 
   const fetchSuggestions = async (activityId) => {
     setLoadingSuggestions(true);
     setSuggestedVolunteers([]);
+    setInvitedIds([]);
     try {
-      const token = localStorage.getItem("token");
       const res = await fetch(`${API_URL}/api/activities/${activityId}/suggest-volunteers/`, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
       });
-      if(res.ok) {
+      if (res.ok) {
         const data = await res.json();
-        setSuggestedVolunteers(data);
+        setSuggestedVolunteers(Array.isArray(data) ? data : []);
       } else {
         showToastMessage("Error al obtener sugerencias del agente", "error");
       }
-    } catch(e) {
+    } catch (e) {
       showToastMessage("Error de conexión con el agente", "error");
     } finally {
       setLoadingSuggestions(false);
@@ -42,67 +185,33 @@ export default function CoordinatorDashboard() {
   };
 
   const inviteVolunteer = async (volunteerId) => {
+    if (!selectedActivity) return;
     try {
-      const token = localStorage.getItem("token");
       const res = await fetch(`${API_URL}/api/activities/${selectedActivity.id}/invite-volunteer/`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ volunteer_id: volunteerId })
+        body: JSON.stringify({ volunteer_id: volunteerId }),
       });
       const data = await res.json();
-      if(res.ok) {
-        openConfirm({ title: "¡Éxito!", message: "Invitación enviada exitosamente al voluntario.", variant: "success", confirmText: "Entendido", showCancel: false, onConfirm: closeConfirm });
+      if (res.ok) {
+        setInvitedIds((prev) => [...prev, volunteerId]);
+        showToastMessage("Invitación enviada al voluntario", "success");
+        loadActivities(scope);
       } else {
-        openConfirm({ title: "Error", message: data.error || "Error al invitar al voluntario.", variant: "danger", confirmText: "Entendido", showCancel: false, onConfirm: closeConfirm });
-      }
-    } catch(e) {
-      openConfirm({ title: "Error de conexión", message: "Hubo un problema al intentar invitar. Verifica tu conexión.", variant: "danger", confirmText: "Entendido", showCancel: false, onConfirm: closeConfirm });
-    }
-  };
-
-
-  const [confirmState, setConfirmState] = useState({ open: false, onConfirm: null, title: "", message: "", confirmText: "", variant: "danger", icon: undefined });
-  const openConfirm = ({ title, message, confirmText, variant, icon, onConfirm, showCancel = true }) => {
-    setConfirmState({ open: true, title, message, confirmText, variant, icon, onConfirm, showCancel });
-  };
-  const closeConfirm = () => setConfirmState(s => ({ ...s, open: false, onConfirm: null }));
-
-  const token = localStorage.getItem("token");
-
-  const showToastMessage = (message, type = "success") => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 4000);
-  };
-
-  const loadActivities = async () => {
-    try {
-      const res = await fetch(`${API_URL}/api/coordinator/activities/`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      const data = await res.json();
-      setActivities(data);
-      if (selectedActivity) {
-        const updated = data.find(a => a.id === selectedActivity.id);
-        if (updated) setSelectedActivity(updated);
+        showToastMessage(data.error || "No se pudo invitar al voluntario", "error");
       }
     } catch (e) {
-      showToastMessage("Error al cargar actividades", "error");
-    } finally {
-      setLoading(false);
+      showToastMessage("Error de conexión al invitar", "error");
     }
   };
 
-  useEffect(() => {
-    loadActivities();
-  }, []);
-
-  const handleManualAttendance = (volunteerId, action) => {
+  const handleManualAttendance = (volunteerId, action, label) => {
     openConfirm({
-      title: '¿Confirmar acción?',
-      message: '¿Seguro que quieres registrar esta acción manualmente?',
-      confirmText: 'Sí, confirmar',
-      variant: 'info',
-      icon: 'check',
+      title: `Confirmar: ${label}`,
+      message: "¿Deseas aplicar esta acción al registro del voluntario?",
+      confirmText: "Sí, confirmar",
+      variant: action === "mark_absent" ? "danger" : "info",
+      icon: "check",
       onConfirm: async () => {
         closeConfirm();
         try {
@@ -110,277 +219,504 @@ export default function CoordinatorDashboard() {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`
+              Authorization: `Bearer ${token}`,
             },
-            body: JSON.stringify({ action })
+            body: JSON.stringify({ action }),
           });
           const data = await res.json();
-
           if (res.ok) {
             showToastMessage(data.message, "success");
-            loadActivities();
+            loadActivities(scope);
           } else {
             showToastMessage(data.error || "Error al actualizar asistencia", "error");
           }
         } catch (e) {
           showToastMessage("Error de conexión", "error");
         }
-      }
+      },
     });
   };
 
+  const handleChangeActivityStatus = (activity, newStatus, label) => {
+    openConfirm({
+      title: `¿${label}?`,
+      message: `La actividad "${activity.title}" cambiará de estado.${newStatus === "in_progress" ? " Se notificará a los voluntarios aprobados." : ""}`,
+      confirmText: label,
+      variant: "info",
+      onConfirm: async () => {
+        closeConfirm();
+        try {
+          const res = await fetch(`${API_URL}/api/coordinator/activities/${activity.id}/status/`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ status: newStatus }),
+          });
+          const data = await res.json();
+          if (res.ok) {
+            showToastMessage(`Actividad actualizada a ${STATUS_META[newStatus]?.label || newStatus}`, "success");
+            loadActivities(scope);
+          } else {
+            showToastMessage(data.error || "No se pudo cambiar el estado", "error");
+          }
+        } catch (e) {
+          showToastMessage("Error de conexión", "error");
+        }
+      },
+    });
+  };
 
+  const handleSendBroadcast = async ({ title, message }) => {
+    if (!selectedActivity) return;
+    setSendingBroadcast(true);
+    try {
+      const res = await fetch(`${API_URL}/api/coordinator/activities/${selectedActivity.id}/broadcast/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ title, message }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setBroadcastOpen(false);
+        showToastMessage(data.message || "Aviso enviado", "success");
+      } else {
+        showToastMessage(data.error || "No se pudo enviar el aviso", "error");
+      }
+    } catch (e) {
+      showToastMessage("Error al enviar aviso", "error");
+    } finally {
+      setSendingBroadcast(false);
+    }
+  };
+
+  const handleOpenBriefing = async () => {
+    setBriefingOpen(true);
+    setBriefingLoading(true);
+    try {
+      const data = await getCoordinatorBriefing(scope);
+      setBriefingData(data);
+    } catch (e) {
+      showToastMessage("Error al cargar Briefing IA", "error");
+    } finally {
+      setBriefingLoading(false);
+    }
+  };
+
+  const handleScanBriefing = async () => {
+    setBriefingScanning(true);
+    try {
+      const data = await scanCoordinatorBriefing(scope);
+      if (data?.briefing) setBriefingData(data.briefing);
+      showToastMessage(`Escaneo completado: ${data?.alerts_created || 0} alerta(s) generada(s)`, "success");
+    } catch (e) {
+      showToastMessage("Error al ejecutar escaneo proactivo", "error");
+    } finally {
+      setBriefingScanning(false);
+    }
+  };
+
+  const handleExportAttendanceCSV = () => {
+    if (!selectedActivity) return;
+    const headers = ["ID", "Usuario", "Email", "Estado", "Horas", "Llegada", "Salida"];
+    const rows = (selectedActivity.volunteers || []).map((v) => [
+      v.id,
+      `"${(v.user?.username || "").replace(/"/g, '""')}"`,
+      `"${(v.user?.email || "").replace(/"/g, '""')}"`,
+      v.status,
+      v.hours_contributed || 0,
+      v.arrived_at || "",
+      v.completed_at || "",
+    ].join(","));
+    const csv = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `asistencia_actividad_${selectedActivity.id}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const visibleVolunteers = useMemo(() => {
+    const vols = selectedActivity?.volunteers || [];
+    if (volTab === "all") return vols;
+    return vols.filter((v) => v.status === volTab);
+  }, [selectedActivity, volTab]);
 
   return (
     <div className="layout">
       <Sidebar />
-      <div className="users-container" style={{ padding: "30px", width: "100%", background: "#f8fafc", minHeight: "100vh", overflowY: "auto" }}>
-        
-        <div className="users-header" style={{ marginBottom: "30px" }}>
+      <div className="coord-container">
+        <div className="coord-header">
           <div>
-            <h1 style={{ color: "#0f172a", margin: 0, fontSize: "2rem" }}>Panel del Coordinador</h1>
-            <p className="subtitle" style={{ color: "#64748b", margin: "8px 0 0 0" }}>Gestiona tus actividades asignadas y controla la asistencia en tiempo real.</p>
+            <h1>Centro de Mando del Coordinador</h1>
+            <p>Control de actividades en campo, asistencia QR, aprobaciones y agentes IA</p>
+          </div>
+          <div className="coord-actions-bar">
+            <button className="coord-btn ai" onClick={handleOpenBriefing}>
+              <Sparkles size={15} /> Briefing IA de Campo
+            </button>
+            <button
+              className={`coord-btn ${scope === "mine" ? "primary" : ""}`}
+              onClick={() => setScope("mine")}
+            >
+              Mis Asignadas
+            </button>
+            <button
+              className={`coord-btn ${scope === "all" ? "primary" : ""}`}
+              onClick={() => setScope("all")}
+            >
+              Todas
+            </button>
+          </div>
+        </div>
+
+        <div className="coord-kpi-grid">
+          <div className="coord-kpi-card">
+            <div>
+              <span>Actividades</span>
+              <strong>{kpis.total}</strong>
+            </div>
+            <ClipboardList size={18} color="#475569" />
+          </div>
+          <div className="coord-kpi-card">
+            <div>
+              <span>En Progreso</span>
+              <strong>{kpis.inProgress}</strong>
+            </div>
+            <Play size={18} color="#16a34a" />
+          </div>
+          <div className="coord-kpi-card">
+            <div>
+              <span>Voluntarios en Sitio</span>
+              <strong>{kpis.presentNow}</strong>
+            </div>
+            <Users size={18} color="#2563eb" />
+          </div>
+          <div className="coord-kpi-card">
+            <div>
+              <span>Cupos por Cubrir</span>
+              <strong>{kpis.openSlots}</strong>
+            </div>
+            <Sparkles size={18} color="#d97706" />
+          </div>
+        </div>
+
+        <div className="coord-toolbar">
+          <div className="coord-pills">
+            {[
+              { id: "all", label: `Todas (${activities.length})` },
+              { id: "pending", label: "Pendientes" },
+              { id: "in_progress", label: "En Progreso" },
+              { id: "done", label: "Completadas" },
+            ].map((p) => (
+              <button
+                key={p.id}
+                className={`coord-pill ${statusFilter === p.id ? "active" : ""}`}
+                onClick={() => setStatusFilter(p.id)}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <div className="coord-search">
+            <Search size={15} />
+            <input
+              placeholder="Buscar actividad o campaña..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
           </div>
         </div>
 
         {loading ? (
-          <div style={{ textAlign: "center", padding: "50px" }}><p>Cargando actividades...</p></div>
+          <div className="coord-detail-panel" style={{ textAlign: "center", padding: "36px", color: "#64748b" }}>
+            Cargando actividades de coordinación...
+          </div>
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: selectedActivity ? "350px 1fr" : "1fr", gap: "24px", transition: "all 0.3s ease" }}>
-            
-            {/* COLUMNA IZQUIERDA: LISTA DE ACTIVIDADES */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-              <h2 style={{ fontSize: "1.2rem", color: "#334155", margin: 0 }}>Mis Actividades Asignadas ({activities.length})</h2>
-              
-              {activities.length === 0 ? (
-                <div style={{ background: "white", padding: "40px 20px", borderRadius: "16px", textAlign: "center", border: "1px dashed #cbd5e1" }}>
-                  <ClipboardList size={40} style={{ color: "#94a3b8", margin: "0 auto 10px auto" }} />
-                  <p style={{ color: "#64748b", margin: 0 }}>No tienes actividades asignadas actualmente.</p>
+          <div className="coord-workspace">
+            {/* LEFT LIST */}
+            <div className="coord-list">
+              {filteredActivities.length === 0 ? (
+                <div className="coord-act-card" style={{ textAlign: "center", color: "#64748b" }}>
+                  No hay actividades para mostrar con este filtro.
                 </div>
               ) : (
-                activities.map(a => (
-                  <div 
-                    key={a.id} 
-                    onClick={() => setSelectedActivity(a)}
-                    style={{ 
-                      background: selectedActivity?.id === a.id ? "#eff6ff" : "white", 
-                      border: `1px solid ${selectedActivity?.id === a.id ? "#3b82f6" : "#e2e8f0"}`, 
-                      borderRadius: "16px", padding: "20px", cursor: "pointer",
-                      transition: "all 0.2s ease",
-                      boxShadow: selectedActivity?.id === a.id ? "0 4px 12px rgba(59, 130, 246, 0.1)" : "0 2px 4px rgba(0,0,0,0.02)"
-                    }}
-                  >
-                    <h3 style={{ margin: "0 0 8px 0", color: "#1e293b", fontSize: "1.1rem" }}>{a.title}</h3>
-                    <p style={{ margin: "0 0 16px 0", color: "#64748b", fontSize: "0.85rem" }}>Campaña: {a.campaign_title || `ID: ${a.campaign}`}</p>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <span className={`status ${a.status === "active" ? "accepted" : "pending"}`}>
-                        {a.status === "active" ? "Activa" : a.status}
-                      </span>
-                      <span style={{ fontSize: "0.85rem", color: "#64748b", display: "flex", alignItems: "center", gap: "4px" }}>
-                        <Eye size={14}/> Ver detalles
-                      </span>
+                filteredActivities.map((a) => {
+                  const st = STATUS_META[a.status] || { label: a.status, cls: "" };
+                  const confirmed = (a.volunteers || []).filter(
+                    (v) => v.status === "approved" || v.status === "present" || v.status === "completed"
+                  ).length;
+                  return (
+                    <div
+                      key={a.id}
+                      className={`coord-act-card ${selectedActivity?.id === a.id ? "selected" : ""}`}
+                      onClick={() => {
+                        setSelectedActivityId(a.id);
+                        setVolTab("all");
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px" }}>
+                        <strong style={{ fontSize: "0.92rem", color: "#0f172a" }}>{a.title}</strong>
+                        <span className={`coord-badge ${st.cls}`}>{st.label}</span>
+                      </div>
+                      <div style={{ fontSize: "0.78rem", color: "#64748b", marginTop: "4px" }}>
+                        {a.campaign_title || `Campaña #${a.campaign}`}
+                      </div>
+                      <div style={{ fontSize: "0.75rem", color: "#475569", marginTop: "8px", display: "flex", justifyContent: "space-between" }}>
+                        <span>Cupo: {confirmed}/{a.required_volunteers || 0}</span>
+                        <span>{a.volunteers?.length || 0} registros</span>
+                      </div>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
 
-            {/* COLUMNA DERECHA: DETALLE DE LA ACTIVIDAD */}
-            {selectedActivity && (
-              <div style={{ background: "white", borderRadius: "20px", border: "1px solid #e2e8f0", padding: "30px", boxShadow: "0 10px 25px rgba(0,0,0,0.02)" }}>
-                
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "24px" }}>
+            {/* RIGHT DETAIL */}
+            {selectedActivity ? (
+              <div className="coord-detail-panel">
+                <div className="coord-detail-header">
                   <div>
-                    <h2 style={{ fontSize: "1.5rem", color: "#0f172a", margin: "0 0 8px 0" }}>{selectedActivity.title}</h2>
-                    <p style={{ color: "#64748b", margin: 0 }}>Gestiona la asistencia de los voluntarios registrados para esta actividad.</p>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                      <h2 style={{ margin: 0, fontSize: "1.18rem", color: "#0f172a" }}>
+                        {selectedActivity.title}
+                      </h2>
+                      <span className={`coord-badge ${STATUS_META[selectedActivity.status]?.cls || ""}`}>
+                        {STATUS_META[selectedActivity.status]?.label || selectedActivity.status}
+                      </span>
+                    </div>
+                    <p style={{ margin: "4px 0 0", fontSize: "0.82rem", color: "#64748b" }}>
+                      {selectedActivity.campaign_title || `Campaña #${selectedActivity.campaign}`} · Cupo requerido: {selectedActivity.required_volunteers}
+                    </p>
                   </div>
-                  <div style={{ display: "flex", gap: "10px" }}>
 
+                  <div className="coord-actions-bar">
+                    {selectedActivity.status === "pending" && (
+                      <button
+                        className="coord-btn success"
+                        onClick={() => handleChangeActivityStatus(selectedActivity, "in_progress", "Iniciar Actividad")}
+                      >
+                        <Play size={14} /> Iniciar
+                      </button>
+                    )}
+                    {selectedActivity.status === "in_progress" && (
+                      <button
+                        className="coord-btn primary"
+                        onClick={() => handleChangeActivityStatus(selectedActivity, "done", "Finalizar Actividad")}
+                      >
+                        <Flag size={14} /> Finalizar
+                      </button>
+                    )}
                     <button
-                      className="primary-btn"
-                      style={{ background: "#fef3c7", color: "#92400e", border: "1px solid #fde68a" }}
+                      className="coord-btn ai"
                       onClick={() => {
                         setShowMatchmaker(true);
                         fetchSuggestions(selectedActivity.id);
                       }}
                     >
-                      <Sparkles size={16} /> IA Sugerencias
+                      <Sparkles size={14} /> IA Sugerencias
                     </button>
-
                     <button
-                      className="primary-btn"
-                      style={{ background: "#f0fdf4", color: "#166534", border: "1px solid #bbf7d0" }}
+                      className="coord-btn"
+                      onClick={() => setBroadcastOpen(true)}
+                    >
+                      <Send size={14} /> Aviso Masivo
+                    </button>
+                    <button
+                      className="coord-btn"
                       onClick={() => {
                         setSelectedQrToken(selectedActivity.attendance_token);
                         setQrType("attendance");
                         setQrModalOpen(true);
                       }}
                     >
-                      <QrCode size={16} /> QR Llegada
+                      <QrCode size={14} /> QR Llegada
                     </button>
                     <button
-                      className="primary-btn"
-                      style={{ background: "#eff6ff", color: "#1e40af", border: "1px solid #bfdbfe" }}
+                      className="coord-btn"
                       onClick={() => {
                         setSelectedQrToken(selectedActivity.completion_token);
                         setQrType("completion");
                         setQrModalOpen(true);
                       }}
                     >
-                      <CheckCircle size={16} /> QR Salida
+                      <CheckCircle size={14} /> QR Salida
+                    </button>
+                    <button className="coord-btn" onClick={handleExportAttendanceCSV}>
+                      <Download size={14} /> CSV
                     </button>
                   </div>
                 </div>
 
-                {/* LISTA DE VOLUNTARIOS */}
-                <h3 style={{ fontSize: "1.1rem", color: "#334155", margin: "0 0 16px 0", borderBottom: "1px solid #e2e8f0", paddingBottom: "10px" }}>Voluntarios Asignados</h3>
-                
-                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                  {(!selectedActivity.volunteers || selectedActivity.volunteers.length === 0) ? (
-                    <p style={{ color: "#64748b", fontStyle: "italic" }}>No hay voluntarios aprobados para esta actividad aún.</p>
+                {/* VOLUNTEER FILTER TABS */}
+                <div className="coord-pills" style={{ marginBottom: "12px" }}>
+                  {[
+                    { id: "all", label: `Todos (${selectedActivity.volunteers?.length || 0})` },
+                    { id: "applied", label: "Postulantes" },
+                    { id: "approved", label: "Aprobados" },
+                    { id: "present", label: "En sitio" },
+                    { id: "completed", label: "Completados" },
+                    { id: "invited", label: "Invitados" },
+                  ].map((t) => (
+                    <button
+                      key={t.id}
+                      className={`coord-pill ${volTab === t.id ? "active" : ""}`}
+                      onClick={() => setVolTab(t.id)}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                  {visibleVolunteers.length === 0 ? (
+                    <div style={{ textAlign: "center", padding: "26px", color: "#64748b", fontSize: "0.85rem" }}>
+                      No hay voluntarios en esta categoría.
+                    </div>
                   ) : (
-                    selectedActivity.volunteers.map(vol => (
-                      <div key={vol.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px", border: "1px solid #f1f5f9", borderRadius: "12px", background: "#f8fafc" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-                          <div style={{ width: "40px", height: "40px", borderRadius: "50%", background: "#e2e8f0", display: "flex", alignItems: "center", justifyContent: "center", color: "#475569", fontWeight: "bold" }}>
-                            {vol.user?.username ? vol.user.username.charAt(0).toUpperCase() : "U"}
-                          </div>
-                          <div>
-                            <p style={{ margin: "0 0 4px 0", color: "#1e293b", fontWeight: "600" }}>{vol.user?.username || "Usuario Desconocido"}</p>
-                            <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-                              {vol.status === "approved" && <span className="status pending">Esperando llegada</span>}
-                              {vol.status === "present" && <span className="status accepted" style={{background: "#fef08a", color: "#854d0e"}}>En progreso</span>}
-                              {vol.status === "completed" && <span className="status accepted">Completado ({vol.hours_contributed}h)</span>}
+                    visibleVolunteers.map((vol) => {
+                      const stMeta = VOL_STATUS_LABELS[vol.status] || { label: vol.status, cls: "" };
+                      return (
+                        <div key={vol.id} className="coord-vol-row">
+                          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                            <div
+                              style={{
+                                width: "34px",
+                                height: "34px",
+                                borderRadius: "8px",
+                                background: "#0f172a",
+                                color: "#ffffff",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                fontWeight: 700,
+                                fontSize: "0.8rem",
+                              }}
+                            >
+                              {(vol.user?.username || "U").charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                              <div style={{ fontWeight: 600, fontSize: "0.86rem", color: "#0f172a" }}>
+                                {vol.user?.username || "Usuario"}
+                              </div>
+                              <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "2px" }}>
+                                <span className={`coord-badge ${stMeta.cls}`}>{stMeta.label}</span>
+                                {vol.status === "completed" && (
+                                  <span style={{ fontSize: "0.75rem", color: "#475569" }}>
+                                    {vol.hours_contributed || 0}h acreditadas
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </div>
-                        </div>
 
-                        {/* ACCIONES MANUALES */}
-                        <div style={{ display: "flex", gap: "8px" }}>
-                          {vol.status === "approved" && (
-                            <button 
-                              onClick={() => handleManualAttendance(vol.id, "check_in")}
-                              style={{ background: "white", border: "1px solid #cbd5e1", padding: "6px 12px", borderRadius: "6px", cursor: "pointer", fontSize: "0.8rem", color: "#334155", display: "flex", alignItems: "center", gap: "4px" }}
-                            >
-                              <Check size={14}/> Forzar Check-in
-                            </button>
-                          )}
-                          {vol.status === "present" && (
-                            <button 
-                              onClick={() => handleManualAttendance(vol.id, "check_out")}
-                              style={{ background: "white", border: "1px solid #cbd5e1", padding: "6px 12px", borderRadius: "6px", cursor: "pointer", fontSize: "0.8rem", color: "#334155", display: "flex", alignItems: "center", gap: "4px" }}
-                            >
-                              <CheckCircle size={14} color="#22c55e"/> Forzar Check-out
-                            </button>
-                          )}
+                          <div className="coord-actions-bar">
+                            {(vol.status === "applied" || vol.status === "pending") && (
+                              <>
+                                <button
+                                  className="coord-btn success"
+                                  onClick={() => handleManualAttendance(vol.id, "approve", "Aprobar postulante")}
+                                >
+                                  <UserCheck size={13} /> Aprobar
+                                </button>
+                                <button
+                                  className="coord-btn"
+                                  onClick={() => handleManualAttendance(vol.id, "mark_absent", "Rechazar postulante")}
+                                >
+                                  <UserX size={13} /> Rechazar
+                                </button>
+                              </>
+                            )}
+                            {vol.status === "approved" && (
+                              <>
+                                <button
+                                  className="coord-btn success"
+                                  onClick={() => handleManualAttendance(vol.id, "check_in", "Check-in manual")}
+                                >
+                                  <Check size={13} /> Check-in
+                                </button>
+                                <button
+                                  className="coord-btn"
+                                  onClick={() => handleManualAttendance(vol.id, "mark_absent", "Marcar ausente")}
+                                >
+                                  <UserX size={13} /> Ausente
+                                </button>
+                              </>
+                            )}
+                            {vol.status === "present" && (
+                              <button
+                                className="coord-btn primary"
+                                onClick={() => handleManualAttendance(vol.id, "check_out", "Check-out manual")}
+                              >
+                                <CheckCircle size={13} /> Check-out
+                              </button>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
+              </div>
+            ) : (
+              <div className="coord-detail-panel" style={{ textAlign: "center", padding: "36px", color: "#64748b" }}>
+                Selecciona una actividad de la lista para gestionar su operación.
               </div>
             )}
           </div>
         )}
       </div>
 
-      
-      {showMatchmaker && (
-        <div className="modal-overlay" onClick={() => setShowMatchmaker(false)}>
-          <div className="modal" onClick={e => e.stopPropagation()} style={{ width: '600px', maxWidth: '90vw', maxHeight: '80vh', overflowY: 'auto', borderRadius: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
-              <Sparkles color="#d97706" size={24}/>
-              <h2 style={{ margin: 0 }}>Sugerencias del Agente (IA)</h2>
-            </div>
-            <p style={{ color: 'var(--text-light)', marginBottom: '24px' }}>
-              El Agente ha evaluado a los voluntarios disponibles basándose en las habilidades requeridas, ubicación y experiencia para la actividad "{selectedActivity?.title}".
-            </p>
-            
-            {loadingSuggestions ? (
-               <div style={{ textAlign: "center", padding: "40px" }}><p>El agente está analizando perfiles...</p></div>
-            ) : (
-               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                 {suggestedVolunteers.length === 0 ? (
-                   <p>No se encontraron candidatos ideales.</p>
-                 ) : (
-                   suggestedVolunteers.map(v => (
-                     <div key={v.id} style={{ border: "1px solid #e2e8f0", borderRadius: "12px", padding: "16px", background: v.is_recommended ? "#f0fdf4" : "#f8fafc" }}>
-                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: "12px" }}>
-                         <div>
-                           <h3 style={{ margin: "0 0 4px 0", fontSize: "1.1rem" }}>{v.username}</h3>
-                           <span style={{ fontSize: "0.85rem", color: "#64748b" }}>
-                             {v.city || "Sin ciudad"} • Nivel Exp: {v.experience_level}
-                           </span>
-                         </div>
-                         <div style={{ textAlign: "right" }}>
-                           <div style={{ fontWeight: "bold", color: v.is_recommended ? "#166534" : "#475569" }}>
-                             {v.agent_score}% Match
-                           </div>
-                         </div>
-                       </div>
-                       
-                       <div style={{ background: "white", padding: "10px", borderRadius: "8px", fontSize: "0.9rem", color: "#334155", marginBottom: "12px", fontStyle: "italic", borderLeft: "3px solid #3b82f6" }}>
-                         "{v.agent_reasoning[0]}"
-                       </div>
-                       
-                       <button 
-                         className="primary-btn" 
-                         style={{ width: "100%", justifyContent: "center" }}
-                         onClick={() => inviteVolunteer(v.id)}
-                       >
-                         Enviar Solicitud de Invitación
-                       </button>
-                     </div>
-                   ))
-                 )}
-               </div>
-            )}
-            
-            <div style={{ marginTop: '20px' }}>
-              <button className="secondary-btn" style={{ width: '100%', justifyContent: 'center' }} onClick={() => setShowMatchmaker(false)}>
-                Cerrar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <CoordinatorBriefingModal
+        isOpen={briefingOpen}
+        onClose={() => setBriefingOpen(false)}
+        briefing={briefingData}
+        loading={briefingLoading}
+        scanning={briefingScanning}
+        onScan={handleScanBriefing}
+        onSelectActivityId={(id) => setSelectedActivityId(id)}
+      />
 
-      {/* MODAL QR (REUTILIZADO) */}
-      {qrModalOpen && (
-        <div className="modal-overlay" onClick={() => setQrModalOpen(false)}>
-          <div className="modal" onClick={e => e.stopPropagation()} style={{ width: '400px', textAlign: 'center', borderRadius: '16px' }}>
-            <h2 style={{ marginBottom: '10px' }}>
-              {qrType === "attendance" ? "Código QR de Llegada" : "Código QR de Salida"}
-            </h2>
-            <p style={{ color: 'var(--text-light)', marginBottom: '24px' }}>
-              {qrType === "attendance" 
-                ? "Pide a los voluntarios que escaneen este código al llegar."
-                : "Pide a los voluntarios que escaneen este código al finalizar la actividad."}
-            </p>
-            
-            <div style={{ background: 'white', padding: '16px', display: 'inline-block', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-              {selectedQrToken ? (
-                 <QRCode value={`${FRONTEND_URL}/${qrType === "attendance" ? "attend" : "complete"}/${selectedQrToken}`} size={250} />
-              ) : (
-                 <p>Error generando token</p>
-              )}
-            </div>
-            
-            <div style={{ marginTop: '30px' }}>
-              <button className="primary-btn" style={{ width: '100%', justifyContent: 'center' }} onClick={() => setQrModalOpen(false)}>
-                Cerrar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <CoordinatorMatchmakerModal
+        isOpen={showMatchmaker}
+        onClose={() => setShowMatchmaker(false)}
+        activityTitle={selectedActivity?.title || ""}
+        loading={loadingSuggestions}
+        suggestions={suggestedVolunteers}
+        invitedIds={invitedIds}
+        onInvite={inviteVolunteer}
+      />
+
+      <CoordinatorBroadcastModal
+        isOpen={broadcastOpen}
+        onClose={() => setBroadcastOpen(false)}
+        activityTitle={selectedActivity?.title || ""}
+        onSend={handleSendBroadcast}
+        sending={sendingBroadcast}
+      />
+
+      <CoordinatorQrModal
+        isOpen={qrModalOpen}
+        onClose={() => setQrModalOpen(false)}
+        qrType={qrType}
+        token={selectedQrToken}
+        frontendUrl={FRONTEND_URL}
+        onCopied={() => showToastMessage("Enlace QR copiado al portapapeles", "success")}
+      />
 
       {toast && (
-        <div className={`toast-notification ${toast.type}`}>
-          {toast.type === "success" ? <CheckCircle size={18} /> : <AlertCircle size={18} />}
+        <div className="coord-toast">
+          {toast.type === "success" ? <CheckCircle size={16} /> : <AlertCircle size={16} />}
           <span>{toast.message}</span>
         </div>
       )}
+
       <ConfirmModal
         isOpen={confirmState.open}
         title={confirmState.title}
@@ -390,7 +726,6 @@ export default function CoordinatorDashboard() {
         icon={confirmState.icon}
         onConfirm={confirmState.onConfirm}
         onCancel={closeConfirm}
-        showCancel={confirmState.showCancel}
       />
     </div>
   );

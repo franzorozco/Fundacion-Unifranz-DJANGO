@@ -1,0 +1,304 @@
+/* ============================================================================
+   PUBLIC PAGES — COMPACT, CLEAN & RESPONSIVE DESIGN SYSTEM
+   Normalizes /explore-campaigns, /explore-tasks, /campaigns/:id/participate,
+   /campaigns/:id/donate, /volunteers, and /request-help without breaking
+   interactive maps, 3D globe, or AI drawers.
+   ============================================================================ */
+
+/* 1. Compact Heroes on ExploreCampaigns & ExploreTasks */
+.hero,
+.hero.hero-task {
+  min-height: auto !important;
+  height: auto !important;
+  padding: 86px 20px 20px !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero .hero-content.glass-hero-card,
+.hero .hero-content.glass-hero-task-card {
+  width: 100%;
+  max-width: 680px !important;
+  padding: 22px 24px !important;
+  border-radius: 14px !important;
+  margin: 0 auto !important;
+}
+
+.hero h1,
+.hero-content h1 {
+  font-size: clamp(1.35rem, 2.5vw, 1.85rem) !important;
+  margin-bottom: 8px !important;
+}
+
+.hero .hero-description,
+.hero .hero-task-desc {
+  font-size: 0.9rem !important;
+  margin-bottom: 12px !important;
+  line-height: 1.45 !important;
+}
+
+.hero .hero-cta-group,
+.hero .hero-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px !important;
+  margin-top: 12px !important;
+}
+
+.hero .hero-cta-group button,
+.hero .hero-cta-row button {
+  padding: 8px 14px !important;
+  font-size: 0.84rem !important;
+  border-radius: 8px !important;
+}
+
+/* 2. Centered Compact Sections on ExploreCampaigns & ExploreTasks */
+.campaigns-section,
+.campaigns-section.tasks-section {
+  max-width: 1160px !important;
+  margin: 0 auto !important;
+  padding: 20px 18px 40px !important;
+  box-sizing: border-box;
+}
+
+.campaigns-section .section-header,
+.campaigns-section .explore-toolbar {
+  margin-bottom: 16px !important;
+}
+
+.campaigns-section .campaigns-grid,
+.campaigns-section .tasks-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(295px, 1fr)) !important;
+  gap: 14px !important;
+}
+
+.campaigns-section .campaign-card,
+.campaigns-section .task-card {
+  border-radius: 12px !important;
+  padding: 16px !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+}
+
+/* 3. CampaignParticipation (/campaigns/:id/participate) */
+.cp-page {
+  background: #f8fafc;
+  min-height: 100vh;
+}
+
+.cp-container {
+  max-width: 1120px !important;
+  margin: 0 auto !important;
+  padding: 84px 16px 40px !important;
+  box-sizing: border-box;
+}
+
+.cp-hero {
+  min-height: 190px !important;
+  border-radius: 12px !important;
+  margin-bottom: 14px !important;
+}
+
+.cp-heroOverlay {
+  padding: 20px !important;
+}
+
+.cp-heroOverlay h1 {
+  font-size: clamp(1.25rem, 2.4vw, 1.75rem) !important;
+}
+
+.cp-progress {
+  padding: 14px 16px !important;
+  border-radius: 10px !important;
+  margin-bottom: 16px !important;
+}
+
+.cp-section {
+  margin-bottom: 18px !important;
+}
+
+.cp-section h2 {
+  font-size: 1.1rem !important;
+  margin-bottom: 10px !important;
+}
+
+.cp-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)) !important;
+  gap: 12px !important;
+}
+
+.cp-card {
+  padding: 14px !important;
+  border-radius: 10px !important;
+}
+
+.cp-form-layout {
+  display: grid !important;
+  grid-template-columns: 1.25fr 1fr !important;
+  gap: 14px !important;
+  margin-top: 14px !important;
+}
+
+.cp-formBox,
+.cp-skillsBox {
+  padding: 16px !important;
+  border-radius: 10px !important;
+}
+
+@media (max-width: 860px) {
+  .cp-form-layout {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* 4. DonateCampaign (/campaigns/:id/donate) */
+.donate-page {
+  background: #f8fafc;
+  min-height: 100vh;
+}
+
+.donate-shell {
+  max-width: 1120px !important;
+  margin: 0 auto !important;
+  padding: 84px 16px 40px !important;
+  box-sizing: border-box;
+}
+
+.donate-hero {
+  min-height: 180px !important;
+  border-radius: 12px !important;
+  margin-bottom: 16px !important;
+}
+
+.donate-overlay {
+  padding: 20px !important;
+}
+
+.donate-container {
+  display: grid !important;
+  grid-template-columns: 1.55fr 1fr !important;
+  gap: 16px !important;
+  align-items: start !important;
+}
+
+.donate-formBox,
+.donate-summary {
+  padding: 18px !important;
+  border-radius: 12px !important;
+}
+
+.donate-formBox input,
+.donate-formBox textarea,
+.donate-formBox select {
+  padding: 9px 11px !important;
+  font-size: 0.88rem !important;
+  border-radius: 8px !important;
+}
+
+@media (max-width: 900px) {
+  .donate-container {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* 5. Volunteers (/volunteers) */
+.volunteers-page {
+  background: #f8fafc;
+}
+
+.volunteers-hero {
+  padding: 86px 20px 24px !important;
+  min-height: auto !important;
+}
+
+.volunteers-hero h1 {
+  font-size: clamp(1.35rem, 2.5vw, 1.9rem) !important;
+}
+
+.volunteers-section {
+  max-width: 1160px !important;
+  margin: 0 auto !important;
+  padding: 20px 16px 36px !important;
+}
+
+.volunteers-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important;
+  gap: 14px !important;
+}
+
+.volunteer-card {
+  padding: 16px !important;
+  border-radius: 12px !important;
+}
+
+.volunteers-cta {
+  max-width: 1120px !important;
+  margin: 0 auto 24px !important;
+  padding: 22px 20px !important;
+  border-radius: 12px !important;
+}
+
+/* 6. RequestHelp (/request-help) */
+.request-help-container {
+  max-width: 920px !important;
+  margin: 0 auto !important;
+  padding: 84px 16px 40px !important;
+  box-sizing: border-box;
+}
+
+.request-help-card {
+  padding: 20px !important;
+  border-radius: 12px !important;
+}
+
+/* 7. Mobile Global Polish */
+@media (max-width: 640px) {
+  .hero .hero-content.glass-hero-card,
+  .hero .hero-content.glass-hero-task-card {
+    padding: 16px !important;
+  }
+
+  .campaigns-section .campaigns-grid,
+  .campaigns-section .tasks-grid,
+  .cp-grid,
+  .volunteers-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .donate-item {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+  }
+}
+
+/* 8. Visible Fixed Toast Notification for Public Pages */
+.toast-notification {
+  position: fixed;
+  bottom: 22px;
+  right: 22px;
+  z-index: 3500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  background: #0f172a;
+  color: #ffffff;
+  border: 1px solid #334155;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.22);
+}
+
+.toast-notification.success {
+  background: #065f46;
+  border-color: #10b981;
+}
+
+.toast-notification.error {
+  background: #991b1b;
+  border-color: #ef4444;
+}

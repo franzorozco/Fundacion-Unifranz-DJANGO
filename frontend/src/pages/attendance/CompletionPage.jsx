@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { API_URL } from "../../services/api";
-import { CheckCircle, AlertCircle, Loader, Award } from "lucide-react";
+import { AlertCircle, Loader, Award } from "lucide-react";
 
 export default function CompletionPage() {
   const { token } = useParams();

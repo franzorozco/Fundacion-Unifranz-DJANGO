@@ -1,811 +1,754 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Sidebar from "../Sidebar";
 import "./RequestsVolunteers.css";
-import "../Users.css"; // Heredamos los estilos generales premium y layout offset
+import "../Users.css";
 import {
   getVolunteerApplications,
   reviewVolunteerApplication,
-  scheduleInterview
+  approveVolunteerApplication,
+  rejectVolunteerApplication,
+  scheduleInterview,
 } from "../../services/volunteerService";
 import {
-  motion,
-  AnimatePresence
-} from "framer-motion";
+  getVolunteerIntakeRanking,
+  getVolunteerIntakeRisks,
+} from "../../services/agentService";
+import { motion, AnimatePresence } from "framer-motion";
 import VolunteerRequestsReportPreviewModal from "../ReportPreviewModal/VolunteerRequestsReportPreviewModal";
+import VolunteerRequestsAgentsPanel from "./VolunteerRequestsAgentsPanel";
 import {
   CheckCircle,
   XCircle,
   Clock,
   Eye,
-  User,
   FileText,
   X,
   CalendarPlus,
   ClipboardCheck,
   AlertCircle,
   Search,
-  FileDown
+  FileDown,
+  Bot,
+  AlertTriangle,
+  Download,
+  Award,
+  HeartPulse,
+  Phone,
+  Compass,
 } from "lucide-react";
 
 function RequestsVolunteers() {
   const navigate = useNavigate();
   const [applications, setApplications] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  // Filtros y ordenamiento
   const [search, setSearch] = useState("");
-  const [selectedApplication, setSelectedApplication] =
-    useState(null);
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [cityFilter, setCityFilter] = useState("");
+  const [sortBy, setSortBy] = useState("ai_score");
 
+  // Inteligencia Artificial (Screening + Riesgos + Onboarding)
+  const [rankingByApp, setRankingByApp] = useState({});
+  const [risksSummary, setRisksSummary] = useState({ sla: 0, health: 0, docs: 0 });
+  const [agentsPanelOpen, setAgentsPanelOpen] = useState(false);
+  const [agentsPanelTab, setAgentsPanelTab] = useState("ranking");
+  const [agentsFocusAppId, setAgentsFocusAppId] = useState(null);
+
+  // Modales
+  const [selectedApplication, setSelectedApplication] = useState(null);
+  const [adminComment, setAdminComment] = useState("");
+  const [actionBusy, setActionBusy] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
 
-  const [showScheduleModal, setShowScheduleModal] =
-    useState(false);
+  const [scheduleData, setScheduleData] = useState({
+    scheduled_date: "",
+    scheduled_time: "",
+    location: "",
+    notes: "",
+  });
 
-  const [scheduleData, setScheduleData] =
-    useState({
-      scheduled_date: "",
-      scheduled_time: "",
-      location: "",
-      notes: ""
-    });
+  const [notification, setNotification] = useState({
+    show: false,
+    type: "success",
+    message: "",
+  });
 
-  const [notification, setNotification] =
-    useState({
-      show: false,
-      type: "success",
-      message: ""
-    });
-
-  // =====================================================
-  // STATUS
-  // =====================================================
   const statusLabels = {
     pending: "Pendiente",
     under_review: "En revisión",
-    interview_scheduled:
-      "Entrevista programada",
+    interview_scheduled: "Entrevista",
     approved: "Aprobado",
-    rejected: "Rechazado"
+    rejected: "Rechazado",
   };
 
   const statusClass = {
     pending: "pending",
     under_review: "warning",
-    interview_scheduled: "pending",
+    interview_scheduled: "interview",
     approved: "accepted",
-    rejected: "rejected"
+    rejected: "rejected",
   };
 
   const statusIcons = {
-    pending: <Clock size={14} />,
-    under_review: <Eye size={14} />,
-    interview_scheduled:
-      <Clock size={14} />,
-    approved: <CheckCircle size={14} />,
-    rejected: <XCircle size={14} />
+    pending: <Clock size={12} />,
+    under_review: <Eye size={12} />,
+    interview_scheduled: <CalendarPlus size={12} />,
+    approved: <CheckCircle size={12} />,
+    rejected: <XCircle size={12} />,
   };
 
-  // =====================================================
-  // LOAD
-  // =====================================================
-  const loadData = async () => {
-    try {
-      const res =
-        await getVolunteerApplications();
-      setApplications(res.data);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
+  const showNotification = useCallback((type, message) => {
+    setNotification({ show: true, type, message });
+    setTimeout(() => {
+      setNotification({ show: false, type: "success", message: "" });
+    }, 3000);
   }, []);
 
-  const showNotification = (
-    type,
-    message
-  ) => {
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await getVolunteerApplications();
+      setApplications(Array.isArray(res.data) ? res.data : res.data?.results || []);
+    } catch (err) {
+      console.error(err);
+      showNotification("error", "Error al cargar las postulaciones");
+    } finally {
+      setLoading(false);
+    }
+  }, [showNotification]);
 
-    setNotification({
-      show: true,
-      type,
-      message
-    });
-
-    setTimeout(() => {
-
-      setNotification({
-        show: false,
-        type: "success",
-        message: ""
+  const loadAiInsights = useCallback(async () => {
+    try {
+      const [rankRes, riskRes] = await Promise.all([
+        getVolunteerIntakeRanking("all", 60),
+        getVolunteerIntakeRisks(48),
+      ]);
+      const map = {};
+      (rankRes?.applications || []).forEach((item) => {
+        map[item.application_id] = item;
       });
+      setRankingByApp(map);
+      setRisksSummary({
+        sla: riskRes?.sla_breaches_count || 0,
+        health: riskRes?.health_alerts_count || 0,
+        docs: riskRes?.doc_alerts_count || 0,
+      });
+    } catch {
+      // No bloquear la operación si el usuario no tiene permiso IA
+    }
+  }, []);
 
-    }, 3000);
+  const reloadAll = useCallback(() => {
+    loadData();
+    loadAiInsights();
+  }, [loadData, loadAiInsights]);
+
+  useEffect(() => {
+    reloadAll();
+  }, [reloadAll]);
+
+  const openDetailModal = (app) => {
+    setSelectedApplication(app);
+    setAdminComment(app.admin_comment || "");
+  };
+
+  const openAgentsPanel = (tab = "ranking", appId = null) => {
+    setAgentsFocusAppId(appId);
+    setAgentsPanelTab(tab);
+    setAgentsPanelOpen(true);
   };
 
   // =====================================================
-  // ACTIONS
+  // ACCIONES OPERATIVAS REALES
   // =====================================================
-
-
   const handleReview = async (id) => {
-
+    setActionBusy(true);
     try {
-
       await reviewVolunteerApplication(id);
-
-      await loadData();
-
+      reloadAll();
       setSelectedApplication(null);
-
-      showNotification(
-        "success",
-        "Solicitud marcada en revisión"
-      );
-
+      showNotification("success", "Postulación marcada en revisión");
     } catch (err) {
-
       console.error(err);
-
-      showNotification(
-        "error",
-        "Error al actualizar solicitud"
-      );
+      showNotification("error", "Error al actualizar postulación");
+    } finally {
+      setActionBusy(false);
     }
   };
 
-  // =====================================================
-  // FILTER
-  // =====================================================
-  const filtered = applications.filter((a) => {
-    const fullText = `
-      ${a.nombre}
-      ${a.apellido}
-      ${a.username}
-      ${a.user_email}
-      ${a.ci}
-    `.toLowerCase();
+  const handleApprove = async (id) => {
+    setActionBusy(true);
+    try {
+      await approveVolunteerApplication(id, adminComment.trim());
+      reloadAll();
+      setSelectedApplication(null);
+      showNotification("success", "Postulación aprobada y perfil de voluntario activado");
+    } catch (err) {
+      console.error(err);
+      showNotification("error", err?.response?.data?.error || "Error al aprobar postulación");
+    } finally {
+      setActionBusy(false);
+    }
+  };
 
-    return fullText.includes(
-      search.toLowerCase()
-    );
-  });
+  const handleReject = async (id) => {
+    setActionBusy(true);
+    try {
+      await rejectVolunteerApplication(id, adminComment.trim());
+      reloadAll();
+      setSelectedApplication(null);
+      showNotification("success", "Postulación rechazada y notificada");
+    } catch (err) {
+      console.error(err);
+      showNotification("error", err?.response?.data?.error || "Error al rechazar postulación");
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleExportCSV = () => {
+    const rows = [
+      ["ID", "Nombre", "Apellido", "CI", "Email", "Telefono", "Ciudad", "Ocupacion", "Disponibilidad", "Score IA", "Estado", "Fecha"],
+      ...filtered.map((a) => [
+        a.id,
+        a.nombre,
+        a.apellido,
+        a.ci,
+        a.user_email,
+        a.telefono,
+        a.ciudad,
+        a.ocupacion,
+        a.disponibilidad,
+        rankingByApp[a.id]?.suitability_score ?? "-",
+        statusLabels[a.status] || a.status,
+        new Date(a.created_at).toLocaleDateString(),
+      ]),
+    ];
+    const csv = rows
+      .map((r) => r.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `postulaciones_voluntariado_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // =====================================================
+  // DERIVADOS Y FILTROS
+  // =====================================================
+  const cities = useMemo(() => {
+    return Array.from(new Set(applications.map((a) => (a.ciudad || "").trim()).filter(Boolean))).sort();
+  }, [applications]);
+
+  const counts = useMemo(() => {
+    return {
+      all: applications.length,
+      pending: applications.filter((a) => a.status === "pending").length,
+      under_review: applications.filter((a) => a.status === "under_review").length,
+      interview_scheduled: applications.filter((a) => a.status === "interview_scheduled").length,
+      approved: applications.filter((a) => a.status === "approved").length,
+      rejected: applications.filter((a) => a.status === "rejected").length,
+      high_fit: applications.filter((a) => (rankingByApp[a.id]?.suitability_score || 0) >= 75).length,
+    };
+  }, [applications, rankingByApp]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = applications.filter((a) => {
+      if (statusFilter !== "all" && a.status !== statusFilter) return false;
+      if (cityFilter && (a.ciudad || "").trim() !== cityFilter) return false;
+      if (q) {
+        const hay = `${a.nombre} ${a.apellido} ${a.username} ${a.user_email} ${a.ci} ${a.ocupacion} ${a.ciudad}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const sorted = [...list];
+    if (sortBy === "ai_score") {
+      sorted.sort((a, b) => {
+        const sa = rankingByApp[a.id]?.suitability_score ?? -1;
+        const sb = rankingByApp[b.id]?.suitability_score ?? -1;
+        if (sb !== sa) return sb - sa;
+        return new Date(b.created_at) - new Date(a.created_at);
+      });
+    } else if (sortBy === "oldest") {
+      sorted.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+    } else {
+      sorted.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    }
+    return sorted;
+  }, [applications, statusFilter, cityFilter, search, sortBy, rankingByApp]);
+
+  const totalRisks = risksSummary.sla + risksSummary.health + risksSummary.docs;
 
   return (
-    <div className="layout">
+    <div className="layout rv-layout">
       <Sidebar />
-      <div className="users-container">
+      <div className="rv-container">
         {/* HEADER */}
-      <div className="users-header">
+        <div className="rv-header">
+          <div>
+            <h1>Solicitudes de Voluntariado</h1>
+            <p className="subtitle">
+              Evaluación de idoneidad IA, control documental/médico, entrevistas y activación de voluntarios
+            </p>
+          </div>
 
-        <div>
-          <h1>
-            Solicitudes de Voluntariado
-          </h1>
-
-          <p className="subtitle">
-            Administración de postulaciones y verificaciones de candidatos
-          </p>
+          <div className="rv-header-actions">
+            <button className="rv-btn primary" onClick={() => openAgentsPanel("ranking")}>
+              <Bot size={15} /> Agentes Admisión IA
+            </button>
+            <button
+              className={`rv-btn ${totalRisks > 0 ? "warn" : ""}`}
+              onClick={() => openAgentsPanel("risks")}
+            >
+              <AlertTriangle size={15} /> Riesgos{totalRisks > 0 ? ` (${totalRisks})` : ""}
+            </button>
+            <button className="rv-btn" onClick={() => navigate("/volunteer-interviews")}>
+              <CalendarPlus size={15} /> Entrevistas
+            </button>
+            <button className="rv-btn" onClick={() => setReportModalOpen(true)}>
+              <FileDown size={15} /> Reporte PDF
+            </button>
+            <button className="rv-btn" onClick={handleExportCSV}>
+              <Download size={15} /> CSV
+            </button>
+          </div>
         </div>
 
-        <div style={{display: "flex", gap: "10px"}}>
-          <button className="secondary-btn" style={{display: "flex", alignItems: "center", gap: "8px", background: "#ecfdf5", color: "#10b981", border: "1px solid #10b981", padding: "10px 16px", borderRadius: "10px", fontWeight: "600", cursor: "pointer"}} onClick={() => setReportModalOpen(true)}>
-            <FileDown size={16} />
-            Generar Reporte
-          </button>
-          <button
-            className="primary-btn"
-            onClick={() =>
-              navigate("/volunteer-interviews")
-            }
-          >
-            <CalendarPlus size={16} />
-              Ver entrevistas agendadas
-          </button>
+        {/* KPI STRIP */}
+        <div className="rv-kpi-grid">
+          <div className="rv-kpi-card">
+            <span>Total</span>
+            <strong>{counts.all}</strong>
+          </div>
+          <div className="rv-kpi-card warn">
+            <span>Pendientes</span>
+            <strong>{counts.pending}</strong>
+          </div>
+          <div className="rv-kpi-card info">
+            <span>En Revisión / Cita</span>
+            <strong>{counts.under_review + counts.interview_scheduled}</strong>
+          </div>
+          <div className="rv-kpi-card ok">
+            <span>Aprobados</span>
+            <strong>{counts.approved}</strong>
+          </div>
+          <div className="rv-kpi-card purple">
+            <span>Alta Idoneidad IA</span>
+            <strong>{counts.high_fit}</strong>
+          </div>
         </div>
 
-      </div>
-        {/* TOOLBAR */}
-        <div className="toolbar-container">
-          <div className="filters-row">
-            <div className="search-box-wrapper">
-              <Search size={18} />
+        {/* FILTROS */}
+        <div className="rv-toolbar">
+          <div className="rv-status-tabs">
+            {[
+              ["all", `Todas (${counts.all})`],
+              ["pending", `Pendientes (${counts.pending})`],
+              ["under_review", `En revisión (${counts.under_review})`],
+              ["interview_scheduled", `Entrevista (${counts.interview_scheduled})`],
+              ["approved", `Aprobados (${counts.approved})`],
+              ["rejected", `Rechazados (${counts.rejected})`],
+            ].map(([key, label]) => (
+              <button
+                key={key}
+                className={`rv-tab-pill ${statusFilter === key ? "active" : ""}`}
+                onClick={() => setStatusFilter(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="rv-search-row">
+            <div className="rv-search-input">
+              <Search size={15} />
               <input
-                placeholder="Buscar por nombre, email o CI..."
+                placeholder="Buscar por nombre, email, CI, ocupación..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
+
+            <select value={cityFilter} onChange={(e) => setCityFilter(e.target.value)}>
+              <option value="">Todas las ciudades</option>
+              {cities.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+              <option value="ai_score">Orden: Score IA (Idoneidad)</option>
+              <option value="recent">Más recientes primero</option>
+              <option value="oldest">Más antiguas (SLA)</option>
+            </select>
           </div>
-          <span className="results-indicator">
-            {filtered.length} resultados
-          </span>
         </div>
 
         {/* TABLE */}
-        <div className="users-table-container">
-          <table className="users-table">
-            <thead>
-              <tr>
-                <th style={{ width: "80px" }}>ID</th>
-                <th>Postulante</th>
-                <th>Ciudad</th>
-                <th>Disponibilidad</th>
-                <th>Estado</th>
-                <th style={{ width: "240px" }}>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((a) => (
-                <tr key={a.id}>
-                  <td>
-                    <strong>#{a.id}</strong>
-                  </td>
-                  <td>
-                    <div className="donor-profile-col">
-                      <div className="donor-avatar" style={{ background: "linear-gradient(135deg, #3b82f6, #1d4ed8)" }}>
-                        {(a.nombre?.[0] || a.user_email?.[0] || "V").toUpperCase()}
-                      </div>
-                      <div className="donor-details">
-                        <span className="donor-name">{a.nombre} {a.apellido}</span>
-                        <span className="donor-email">{a.user_email}</span>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    {a.ciudad || "No especificada"}
-                  </td>
-
-                  <td>
-                    <span className="destination-badge">
-                      {a.disponibilidad}
-                    </span>
-                  </td>
-
-                  <td>
-                    <span className={`status ${statusClass[a.status]}`}>
-                      {statusIcons[a.status]}
-                      <span style={{ marginLeft: 4 }}>
-                        {statusLabels[a.status]}
-                      </span>
-                    </span>
-                  </td>
-                  <td>
-                    <div className="table-actions">
-                      <button
-                        className="small-btn"
-                        onClick={() =>
-                          setSelectedApplication(a)
-                        }
-                      >
-                        <Eye size={14} />
-                        Revisar
-                      </button>
-                    </div>
-                  </td>
+        {loading ? (
+          <div className="empty-state">
+            <h3>Cargando postulaciones...</h3>
+          </div>
+        ) : (
+          <div className="users-table-container rv-table-wrap">
+            <table className="users-table rv-table">
+              <thead>
+                <tr>
+                  <th>Postulante</th>
+                  <th>Ciudad / Disp.</th>
+                  <th>Idoneidad IA</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {filtered.map((a) => {
+                  const rankInfo = rankingByApp[a.id];
+                  return (
+                    <tr key={a.id}>
+                      <td>
+                        <div className="donor-profile-col">
+                          <div className="donor-avatar" style={{ background: "linear-gradient(135deg, #0d9488, #14b8a6)" }}>
+                            {(a.nombre?.[0] || a.user_email?.[0] || "V").toUpperCase()}
+                          </div>
+                          <div className="donor-details">
+                            <span className="donor-name">
+                              #{a.id} · {a.nombre} {a.apellido}
+                            </span>
+                            <span className="donor-email">
+                              {a.user_email} · {a.ocupacion}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ fontSize: "0.82rem", fontWeight: 600 }}>{a.ciudad || "N/E"}</div>
+                        <span className="rv-sub-badge">{a.disponibilidad}</span>
+                      </td>
+                      <td>
+                        {rankInfo ? (
+                          <div>
+                            <span className={`rv-ai-pill ${rankInfo.tier}`}>
+                              <Award size={11} /> {rankInfo.suitability_score}/100
+                            </span>
+                            <div style={{ fontSize: "0.72rem", color: "#64748b", marginTop: 2 }}>
+                              {(rankInfo.detected_skills || [])[0]}
+                            </div>
+                          </div>
+                        ) : (
+                          <span style={{ fontSize: "0.78rem", color: "#94a3b8" }}>-</span>
+                        )}
+                      </td>
+                      <td>
+                        <span className={`status ${statusClass[a.status]}`}>
+                          {statusIcons[a.status]}
+                          <span style={{ marginLeft: 4 }}>{statusLabels[a.status]}</span>
+                        </span>
+                        {a.interview_info && (
+                          <div style={{ fontSize: "0.72rem", color: "#0369a1", marginTop: 3 }}>
+                            Cita: {a.interview_info.interview_date} {a.interview_info.interview_time}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <div className="rv-row-actions">
+                          <button className="rv-btn sm" onClick={() => openDetailModal(a)}>
+                            <Eye size={13} /> Revisar
+                          </button>
+                          <button
+                            className="rv-btn sm"
+                            onClick={() => openAgentsPanel("onboarding", a.id)}
+                            title="Ver compatibilidad de onboarding IA"
+                          >
+                            <Compass size={13} /> Onboarding
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
 
-        {/* EMPTY */}
-        {
-          applications.length === 0 && (
-            <div className="empty-state">
-
-              <h3>
-                No hay solicitudes
-              </h3>
-
-            </div>
-          )
-        }
+            {filtered.length === 0 && (
+              <div className="empty-state" style={{ border: "none", padding: 32 }}>
+                <h3>No hay postulaciones con este filtro</h3>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ================================================= */}
-      {/* MODAL */}
+      {/* MODAL DETALLE COMPLETO + DECISIONES REALES */}
       {/* ================================================= */}
-      {
-        selectedApplication && (
-          <div className="modal-overlay">
-            <div className="modal-content">
+      {selectedApplication && (
+        <div className="modal-overlay">
+          <div className="modal-content rv-modal-compact">
+            <button className="modal-close" onClick={() => setSelectedApplication(null)}>
+              <X size={18} />
+            </button>
 
-              {/* CLOSE */}
-              <button
-                className="modal-close"
-                onClick={() =>
-                  setSelectedApplication(null)
-                }
-              >
-                <X size={20} />
-              </button>
-
-              <h2 className="modal-title">
-                Solicitud de voluntariado
-              </h2>
-              <p className="modal-subtitle">
-                Información completa del postulante
-              </p>
-              {/* FOTO */}
-
-              {
-                selectedApplication.foto_actual && (
-                  <img
-                    src={
-                      selectedApplication.foto_actual
-                    }
-                    alt=""
-                    className="volunteer-photo"
-                  />
-                )
-              }
-
-              {/* INFO */}
-
-              <div className="modal-grid">
-                <div className="modal-card">
-                  <strong>Nombre:</strong>
-                  <p>
-                    {selectedApplication.nombre}
-                    {" "}
-                    {selectedApplication.apellido}
-                  </p>
-                </div>
-
-                <div className="modal-card">
-                  <strong>Email:</strong>
-                  <p>
-                    {
-                      selectedApplication.user_email
-                    }
-                  </p>
-                </div>
-
-                <div className="modal-card">
-                  <strong>CI:</strong>
-                  <p>
-                    {selectedApplication.ci}
-                  </p>
-                </div>
-
-                <div className="modal-card">
-                  <strong>Teléfono:</strong>
-                  <p>
-                    {
-                      selectedApplication.telefono
-                    }
-                  </p>
-                </div>
-
-                <div className="modal-card">
-                  <strong>Ciudad:</strong>
-                  <p>
-                    {
-                      selectedApplication.ciudad
-                    }
-                  </p>
-                </div>
-
-                <div className="modal-card">
-                  <strong>Ocupación:</strong>
-                  <p>
-                    {
-                      selectedApplication.ocupacion
-                    }
-                  </p>
-                </div>
-
-                <div className="modal-card">
-                  <strong>Disponibilidad:</strong>
-                  <p>
-                    {
-                      selectedApplication.disponibilidad
-                    }
-                  </p>
-                </div>
-
-                <div className="modal-card">
-                  <strong>Estado:</strong>
-                  <span
-                    className={`
-                      status-badge
-                      ${statusClass[
-                        selectedApplication.status
-                      ]}
-                    `}
-                  >
-                    {
-                      statusLabels[
-                        selectedApplication.status
-                      ]
-                    }
+            <div className="rv-modal-head">
+              {selectedApplication.foto_actual && (
+                <img
+                  src={selectedApplication.foto_actual}
+                  alt=""
+                  className="volunteer-photo rv-photo-sm"
+                />
+              )}
+              <div>
+                <h2 className="modal-title" style={{ fontSize: "1.25rem" }}>
+                  #{selectedApplication.id} · {selectedApplication.nombre} {selectedApplication.apellido}
+                </h2>
+                <p className="modal-subtitle" style={{ margin: "2px 0 6px" }}>
+                  {selectedApplication.user_email} · CI: {selectedApplication.ci}
+                </p>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  <span className={`status ${statusClass[selectedApplication.status]}`}>
+                    {statusLabels[selectedApplication.status]}
                   </span>
+                  {rankingByApp[selectedApplication.id] && (
+                    <span className={`rv-ai-pill ${rankingByApp[selectedApplication.id].tier}`}>
+                      <Award size={11} /> Idoneidad IA {rankingByApp[selectedApplication.id].suitability_score}/100
+                    </span>
+                  )}
                 </div>
-              </div>
-
-              {/* MOTIVACION */}
-              <div className="modal-section">
-                <h3>
-                  Motivación
-                </h3>
-                <p>
-                  {
-                    selectedApplication.motivacion
-                  }
-                </p>
-              </div>
-
-              {/* EXPERIENCIA */}
-              <div className="modal-section">
-                <h3>
-                  Experiencia
-                </h3>
-                <p>
-                  {
-                    selectedApplication.experiencia
-                  }
-                </p>
-              </div>
-
-              {/* DOCUMENTO */}
-              {
-                selectedApplication.carnet_identidad && (
-                  <a
-                    href={
-                      selectedApplication.carnet_identidad
-                    }
-                    target="_blank"
-                    rel="noreferrer"
-                    className="document-btn"
-                  >
-                    <FileText size={18} />
-                    Ver carnet identidad
-                  </a>
-                )
-              }
-
-              {/* ACTIONS */}
-              <div className="modal-actions">
-
-                {
-                  selectedApplication.status ===
-                  "pending" && (
-
-                    <button
-                      className="review-btn"
-                      onClick={() =>
-                        handleReview(
-                          selectedApplication.id
-                        )
-                      }
-                    >
-                      <ClipboardCheck size={16} />
-                      Marcar en revisión
-                    </button>
-                  )
-                }
-
-                {
-                  selectedApplication.status !==
-                  "interview_scheduled" &&
-
-                  selectedApplication.status !==
-                  "approved" &&
-
-                  selectedApplication.status !==
-                  "rejected" && (
-
-                    <button
-                      className="schedule-btn"
-                      onClick={() =>
-                        setShowScheduleModal(true)
-                      }
-                    >
-                        <CalendarPlus size={16} />
-                        Agendar entrevista
-                    </button>
-                  )
-                }
-
               </div>
             </div>
-          </div>
-        )
-      }
 
-
-      {/* ================================================ */}
-      {/* MODAL AGENDAR ENTREVISTA */}
-      {/* ================================================ */}
-
-      {
-        showScheduleModal && (
-          <div className="modal-overlay">
-            <div
-              className="schedule-modal"
-            >
-
-              {/* CLOSE */}
-              <button
-                className="modal-close"
-                onClick={() =>
-                  setShowScheduleModal(false)
-                }
-              >
-                <X size={20} />
-              </button>
-
-              <h2 className="modal-title">
-                Agendar entrevista
-              </h2>
-
-              <p className="modal-subtitle">
-                Programa una fecha para la
-                entrevista presencial del
-                voluntario.
-              </p>
-
-              {/* INFO USER */}
-              <div className="schedule-user-info">
-
-                <strong>
-                  {
-                    selectedApplication.nombre
-                  }{" "}
-                  {
-                    selectedApplication.apellido
-                  }
-                </strong>
-
-                <span>
-                  {
-                    selectedApplication.user_email
-                  }
-                </span>
-
+            <div className="modal-grid rv-grid-compact">
+              <div className="modal-card">
+                <strong>Teléfono y Ciudad</strong>
+                <p>{selectedApplication.telefono} · {selectedApplication.ciudad}</p>
               </div>
+              <div className="modal-card">
+                <strong>Ocupación y Disponibilidad</strong>
+                <p>{selectedApplication.ocupacion} · {selectedApplication.disponibilidad}</p>
+              </div>
+              <div className="modal-card">
+                <strong>Dirección</strong>
+                <p>{selectedApplication.direccion}</p>
+              </div>
+              <div className="modal-card">
+                <strong><Phone size={12} /> Contacto de Emergencia</strong>
+                <p>{selectedApplication.contacto_emergencia || "No registrado"} ({selectedApplication.telefono_emergencia || "-"})</p>
+              </div>
+            </div>
 
-              {/* FORM */}
-              <div className="schedule-form">
+            {selectedApplication.salud && (
+              <div className="rv-health-banner">
+                <HeartPulse size={15} />
+                <span><strong>Observación médica / salud:</strong> {selectedApplication.salud}</span>
+              </div>
+            )}
 
-                {/* FECHA */}
-                <div className="schedule-field">
+            <div className="modal-section" style={{ marginTop: 14 }}>
+              <h3>Motivación y Experiencia</h3>
+              <p><strong>Motivación:</strong> {selectedApplication.motivacion}</p>
+              <p style={{ marginTop: 4 }}><strong>Experiencia:</strong> {selectedApplication.experiencia || "Sin experiencia previa declarada"}</p>
+            </div>
 
-                  <label>
-                    Fecha
-                  </label>
+            {selectedApplication.interview_info && (
+              <div className="rv-interview-banner">
+                <strong>Entrevista programada:</strong> {selectedApplication.interview_info.interview_date} a las{" "}
+                {selectedApplication.interview_info.interview_time} · {selectedApplication.interview_info.location || "Sede"}
+              </div>
+            )}
 
+            <div className="modal-section" style={{ marginTop: 12 }}>
+              <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "#475569", marginBottom: 4 }}>
+                Observación / Comentario Administrativo (opcional)
+              </label>
+              <textarea
+                rows={2}
+                value={adminComment}
+                onChange={(e) => setAdminComment(e.target.value)}
+                placeholder="Motivo de aprobación, rechazo o nota interna..."
+                style={{ width: "100%", borderRadius: 9, border: "1px solid #cbd5e1", padding: "8px 10px", fontSize: "0.84rem", boxSizing: "border-box" }}
+              />
+            </div>
+
+            <div className="modal-actions rv-modal-actions">
+              {selectedApplication.carnet_identidad && (
+                <a
+                  href={selectedApplication.carnet_identidad}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="document-btn rv-btn"
+                >
+                  <FileText size={14} /> Ver Carnet
+                </a>
+              )}
+
+              {selectedApplication.status === "pending" && (
+                <button
+                  className="review-btn rv-btn warn"
+                  disabled={actionBusy}
+                  onClick={() => handleReview(selectedApplication.id)}
+                >
+                  <ClipboardCheck size={14} /> En Revisión
+                </button>
+              )}
+
+              {selectedApplication.status !== "approved" && selectedApplication.status !== "rejected" && (
+                <>
+                  <button
+                    className="schedule-btn rv-btn"
+                    disabled={actionBusy}
+                    onClick={() => setShowScheduleModal(true)}
+                  >
+                    <CalendarPlus size={14} /> Agendar Entrevista
+                  </button>
+                  <button
+                    className="rv-btn primary"
+                    disabled={actionBusy}
+                    onClick={() => handleApprove(selectedApplication.id)}
+                  >
+                    <CheckCircle size={14} /> Aprobar Voluntario
+                  </button>
+                  <button
+                    className="rv-btn danger"
+                    disabled={actionBusy}
+                    onClick={() => handleReject(selectedApplication.id)}
+                  >
+                    <XCircle size={14} /> Rechazar
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL AGENDAR ENTREVISTA */}
+      {showScheduleModal && selectedApplication && (
+        <div className="modal-overlay" style={{ zIndex: 2050 }}>
+          <div className="schedule-modal">
+            <button className="modal-close" onClick={() => setShowScheduleModal(false)}>
+              <X size={18} />
+            </button>
+
+            <h2 className="modal-title" style={{ fontSize: "1.2rem" }}>Agendar Entrevista</h2>
+            <p className="modal-subtitle">
+              Postulante: <strong>{selectedApplication.nombre} {selectedApplication.apellido}</strong> ({selectedApplication.user_email})
+            </p>
+
+            <div className="schedule-form" style={{ marginTop: 14 }}>
+              <div className="rv-form-row">
+                <div className="schedule-field" style={{ flex: 1 }}>
+                  <label>Fecha *</label>
                   <input
                     type="date"
-                    value={
-                      scheduleData.scheduled_date
-                    }
-                    onChange={(e) =>
-                      setScheduleData({
-                        ...scheduleData,
-                        scheduled_date:
-                          e.target.value
-                      })
-                    }
+                    value={scheduleData.scheduled_date}
+                    onChange={(e) => setScheduleData({ ...scheduleData, scheduled_date: e.target.value })}
                   />
-
                 </div>
-
-                {/* HORA */}
-                <div className="schedule-field">
-
-                  <label>
-                    Hora
-                  </label>
-
+                <div className="schedule-field" style={{ flex: 1 }}>
+                  <label>Hora *</label>
                   <input
                     type="time"
-                    value={
-                      scheduleData.scheduled_time
-                    }
-                    onChange={(e) =>
-                      setScheduleData({
-                        ...scheduleData,
-                        scheduled_time:
-                          e.target.value
-                      })
-                    }
+                    value={scheduleData.scheduled_time}
+                    onChange={(e) => setScheduleData({ ...scheduleData, scheduled_time: e.target.value })}
                   />
-
                 </div>
-
-                {/* LUGAR */}
-                <div className="schedule-field">
-
-                  <label>
-                    Lugar
-                  </label>
-
-                  <input
-                    type="text"
-                    placeholder="
-                    Dirección de la fundación
-                    "
-                    value={
-                      scheduleData.location
-                    }
-                    onChange={(e) =>
-                      setScheduleData({
-                        ...scheduleData,
-                        location:
-                          e.target.value
-                      })
-                    }
-                  />
-
-                </div>
-
-                {/* NOTAS */}
-                <div className="schedule-field">
-
-                  <label>
-                    Indicaciones
-                  </label>
-
-                  <textarea
-                    rows={4}
-                    placeholder="
-                    Ej: traer carnet original
-                    "
-                    value={
-                      scheduleData.notes
-                    }
-                    onChange={(e) =>
-                      setScheduleData({
-                        ...scheduleData,
-                        notes:
-                          e.target.value
-                      })
-                    }
-                  />
-
-                </div>
-
               </div>
 
-              {/* ACTIONS */}
-              <div className="modal-actions">
+              <div className="schedule-field">
+                <label>Lugar / Modalidad *</label>
+                <input
+                  type="text"
+                  placeholder="Dirección de sede o enlace Meet/Zoom"
+                  value={scheduleData.location}
+                  onChange={(e) => setScheduleData({ ...scheduleData, location: e.target.value })}
+                />
+              </div>
 
-                <button
-                  className="reject-btn"
-                  onClick={() =>
-                    setShowScheduleModal(false)
-                  }
-                >
-                <XCircle size={16} />
+              <div className="schedule-field">
+                <label>Indicaciones</label>
+                <textarea
+                  rows={3}
+                  placeholder="Ej: traer carnet original..."
+                  value={scheduleData.notes}
+                  onChange={(e) => setScheduleData({ ...scheduleData, notes: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="modal-actions" style={{ justifyContent: "flex-end", marginTop: 18 }}>
+              <button className="rv-btn" onClick={() => setShowScheduleModal(false)}>
                 Cancelar
-                </button>
-
-                <button
-                  className="schedule-btn"
-                  onClick={async () => {
-
-                    try {
-
-                      if (
-                        !scheduleData.scheduled_date ||
-                        !scheduleData.scheduled_time ||
-                        !scheduleData.location
-                      ) {
-                        showNotification(
-                          "error",
-                          "Completa todos los campos"
-                        );
-
-                        return;
-                      }
-
-                      await scheduleInterview(
-                        selectedApplication.id,
-                        {
-
-                          interview_date:
-                            scheduleData.scheduled_date,
-
-                          interview_time:
-                            scheduleData.scheduled_time,
-
-                          location:
-                            scheduleData.location,
-
-                          notes:
-                            scheduleData.notes
-                        }
-                      );
-
-                      showNotification(
-                        "success",
-                        "Entrevista agendada correctamente"
-                      );
-
-                      setShowScheduleModal(false);
-
-                      setSelectedApplication(null);
-
-                      setScheduleData({
-                        scheduled_date: "",
-                        scheduled_time: "",
-                        location: "",
-                        notes: ""
-                      });
-
-                      loadData();
-
-                    } catch (err) {
-
-                      console.error(err);
-
-                      showNotification(
-                        "error",
-                        "Error al agendar entrevista"
-                      );
+              </button>
+              <button
+                className="rv-btn primary"
+                onClick={async () => {
+                  try {
+                    if (!scheduleData.scheduled_date || !scheduleData.scheduled_time || !scheduleData.location) {
+                      showNotification("error", "Completa fecha, hora y lugar");
+                      return;
                     }
-                  }}
-                >
-                <CheckCircle size={16} />
-                Guardar cita
-                </button>
-
-              </div>
-
+                    await scheduleInterview(selectedApplication.id, {
+                      interview_date: scheduleData.scheduled_date,
+                      interview_time: scheduleData.scheduled_time,
+                      location: scheduleData.location,
+                      notes: scheduleData.notes,
+                    });
+                    showNotification("success", "Entrevista agendada y notificada");
+                    setShowScheduleModal(false);
+                    setSelectedApplication(null);
+                    setScheduleData({ scheduled_date: "", scheduled_time: "", location: "", notes: "" });
+                    reloadAll();
+                  } catch (err) {
+                    console.error(err);
+                    showNotification("error", "Error al agendar entrevista");
+                  }
+                }}
+              >
+                <CheckCircle size={14} /> Guardar Cita
+              </button>
             </div>
           </div>
-        )
-      }
+        </div>
+      )}
+
       <AnimatePresence>
-      {
-        notification.show && (
-
+        {notification.show && (
           <motion.div
-            className={`
-              notification-toast
-              ${notification.type}
-            `}
-            initial={{
-              opacity: 0,
-              y: -30,
-              scale: 0.9
-            }}
-            animate={{
-              opacity: 1,
-              y: 0,
-              scale: 1
-            }}
-            exit={{
-              opacity: 0,
-              y: -20,
-              scale: 0.9
-            }}
+            className={`notification-toast ${notification.type}`}
+            initial={{ opacity: 0, y: -30, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.9 }}
           >
-
-            {
-              notification.type === "success"
-                ? <CheckCircle size={18} />
-                : <AlertCircle size={18} />
-            }
-
-            <span>
-              {notification.message}
-            </span>
-
+            {notification.type === "success" ? <CheckCircle size={18} /> : <AlertCircle size={18} />}
+            <span>{notification.message}</span>
           </motion.div>
-        )
-      }
+        )}
       </AnimatePresence>
 
       {reportModalOpen && (
-        <VolunteerRequestsReportPreviewModal 
+        <VolunteerRequestsReportPreviewModal
           onClose={() => setReportModalOpen(false)}
           data={{ applications }}
         />
       )}
 
+      <VolunteerRequestsAgentsPanel
+        isOpen={agentsPanelOpen}
+        initialTab={agentsPanelTab}
+        focusApplicationId={agentsFocusAppId}
+        applications={applications}
+        onClose={() => setAgentsPanelOpen(false)}
+        onApplicationsUpdated={reloadAll}
+      />
     </div>
   );
 }

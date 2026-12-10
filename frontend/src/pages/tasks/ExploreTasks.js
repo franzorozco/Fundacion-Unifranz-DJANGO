@@ -33,6 +33,7 @@ function ExploreTasks() {
 
   const [tasks, setTasks] = useState([]);
   const [toast, setToast] = useState(null);
+  const [applyingTaskId, setApplyingTaskId] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedTask, setSelectedTask] = useState(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
@@ -139,11 +140,12 @@ function ExploreTasks() {
       return;
     }
     try {
+      setApplyingTaskId(taskId);
       const response = await applyTask(taskId);
       if (response.error) {
         showToastMessage(response.error, "error");
       } else {
-        showToastMessage("¡Te has postulado con éxito a la tarea!", "success");
+        showToastMessage(response.message || "¡Te has postulado con éxito a la tarea!", "success");
         setIsDetailOpen(false);
         loadTasks();
       }
@@ -153,6 +155,8 @@ function ExploreTasks() {
       } else {
         showToastMessage("Error al postularte. Inténtalo de nuevo.", "error");
       }
+    } finally {
+      setApplyingTaskId(null);
     }
   };
 
@@ -228,10 +232,32 @@ function ExploreTasks() {
       );
     }
 
+    const currentUserId = userProfile?.id;
+    const myApplication = currentUserId
+      ? task.volunteers?.find((v) => Number(v.volunteer) === Number(currentUserId))
+      : null;
+
+    if (myApplication) {
+      const statusLabels = {
+        pending: "Postulación enviada",
+        accepted: "Ya aceptado",
+        in_progress: "En progreso",
+        completed: "Completada",
+        invited: "Invitado",
+      };
+      return (
+        <button className={`${btnClass} disabled-lock`} disabled>
+          <CheckCircle size={isHero ? 18 : 15} />
+          {statusLabels[myApplication.status] || "Ya postulado"}
+        </button>
+      );
+    }
+
+    const isApplying = applyingTaskId === task.id;
     return (
-      <button onClick={() => handleApply(task.id)} className={btnClass}>
+      <button onClick={() => handleApply(task.id)} className={btnClass} disabled={isApplying}>
         <Briefcase size={isHero ? 20 : 16} />
-        {isHero ? "Postularme Ahora" : "Postularme"}
+        {isApplying ? "Postulando..." : isHero ? "Postularme Ahora" : "Postularme"}
       </button>
     );
   };
@@ -313,7 +339,7 @@ function ExploreTasks() {
           <div className="hero-content glass-hero-task-card">
             {agentMode && heroTask.agent_score !== undefined && (
               <div className="agent-hero-score glow-purple">
-                <Sparkles size={16} />
+                <Sparkles size={14} />
                 <span>{heroTask.agent_score}% de compatibilidad IA</span>
               </div>
             )}
@@ -324,17 +350,17 @@ function ExploreTasks() {
             <p className="hero-task-desc">{heroTask.description?.slice(0, 180)}...</p>
 
             <div className="hero-info">
-              <span><MapPin size={18} /> {heroTask.city || "Remoto"}</span>
-              <span><Users size={18} /> {heroTask.current_volunteers} / {heroTask.required_volunteers} Voluntarios</span>
+              <span><MapPin size={15} /> {heroTask.city || "Remoto"}</span>
+              <span><Users size={15} /> {heroTask.current_volunteers} / {heroTask.required_volunteers} Voluntarios</span>
               {heroTask.scheduled_date && (
-                <span><Calendar size={18} /> {new Date(heroTask.scheduled_date).toLocaleDateString()}</span>
+                <span><Calendar size={15} /> {new Date(heroTask.scheduled_date).toLocaleDateString()}</span>
               )}
             </div>
 
             <div className="hero-cta-row">
               {renderApplyButton(heroTask, "hero")}
               <button onClick={() => openDetail(heroTask)} className="btn-detail-hero">
-                <Eye size={18} /> Detalles de Tarea
+                <Eye size={16} /> Detalles de Tarea
               </button>
             </div>
           </div>
