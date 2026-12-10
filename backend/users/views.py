@@ -28,7 +28,16 @@ class UserViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action == "create":
             return [permissions.AllowAny()]
-        if self.action in ["update", "partial_update", "destroy"]:
+        if self.action in [
+            "update",
+            "partial_update",
+            "destroy",
+            "restore",
+            "discharge_volunteer",
+            "toggle_availability",
+            "notify",
+            "reactivate_volunteer",
+        ]:
             return [permissions.IsAuthenticated(), HasUsersPermission()]
         return [permissions.IsAuthenticated()]
 
@@ -84,10 +93,102 @@ class UserViewSet(viewsets.ModelViewSet):
         guest_role = Role.objects.filter(name__iexact="Invitado").first()
         if not guest_role:
             return Response({"error": "El rol 'Invitado' no existe en el sistema."}, status=400)
-        
+
         instance.role = guest_role
-        instance.save()
+        instance.is_active_volunteer = False
+        instance.save(update_fields=["role", "is_active_volunteer"])
+
+        Notification.objects.create(
+            user=instance,
+            title="Actualización de estado de voluntariado",
+            message="Tu rol operativo de voluntario fue desactivado por coordinación. Puedes volver a postularte cuando lo desees.",
+            notification_type=Notification.NotificationType.INFO,
+        )
         return Response({"status": "volunteer discharged, role changed to guest"})
+
+    @action(detail=True, methods=['post'], url_path='reactivate-volunteer')
+    def reactivate_volunteer(self, request, pk=None):
+        """Reactiva a un usuario como colaborador con rol 'Voluntario'."""
+        instance = self.get_object()
+        vol_role = Role.objects.filter(name__iexact="Voluntario").first()
+        if not vol_role:
+            return Response({"error": "El rol 'Voluntario' no existe en el sistema."}, status=400)
+
+        instance.role = vol_role
+        instance.is_active = True
+        instance.is_active_volunteer = True
+        instance.save(update_fields=["role", "is_active", "is_active_volunteer"])
+
+        Notification.objects.create(
+            user=instance,
+            title="¡Bienvenido nuevamente como Voluntario!",
+            message="Tu perfil de colaborador ha sido reactivado por coordinación.",
+            notification_type=Notification.NotificationType.INFO,
+        )
+        return Response({"status": "volunteer reactivated"})
+
+    @action(detail=True, methods=['post'], url_path='toggle-availability')
+    def toggle_availability(self, request, pk=None):
+        """Alterna o actualiza la disponibilidad operativa del colaborador."""
+        instance = self.get_object()
+        profile, _ = VolunteerProfile.objects.get_or_create(
+            user=instance,
+            defaults={"ciudad": "", "pais": ""}
+        )
+        explicit = request.data.get("is_available")
+        if explicit is not None:
+            profile.is_available = bool(explicit)
+        else:
+            profile.is_available = not profile.is_available
+        profile.save(update_fields=["is_available"])
+        return Response({
+            "id": instance.id,
+            "is_available": profile.is_available,
+        })
+
+    @action(detail=True, methods=['post'], url_path='notify')
+    def notify(self, request, pk=None):
+        """Envía una notificación directa al colaborador."""
+        instance = self.get_object()
+        title = (request.data.get("title") or "").strip()
+        message = (request.data.get("message") or "").strip()
+        notif_type = request.data.get("notification_type") or Notification.NotificationType.INFO
+        valid_types = {c[0] for c in Notification.NotificationType.choices}
+        if notif_type not in valid_types:
+            notif_type = Notification.NotificationType.INFO
+
+        if not title or not message:
+            return Response({"error": "El título y mensaje son obligatorios."}, status=400)
+
+        notif = Notification.objects.create(
+            user=instance,
+            title=title,
+            message=message,
+            notification_type=notif_type,
+        )
+        return Response(NotificationSerializer(notif).data, status=201)
+
+    @action(detail=True, methods=['get'], url_path='donations')
+    def donations(self, request, pk=None):
+        """Lista las donaciones registradas por este colaborador."""
+        instance = self.get_object()
+        from donations.models import Donation
+        qs = Donation.objects.filter(donor=instance).select_related("campaign").prefetch_related("items").order_by("-created_at")
+        data = [
+            {
+                "id": d.id,
+                "destination_type": d.destination_type,
+                "campaign": d.campaign_id,
+                "campaign_title": d.campaign.title if d.campaign else None,
+                "status": d.status,
+                "money_amount": float(d.money_amount) if getattr(d, "money_amount", None) is not None else None,
+                "notes": getattr(d, "notes", "") or "",
+                "items_count": d.items.count() if hasattr(d, "items") else 0,
+                "created_at": d.created_at,
+            }
+            for d in qs
+        ]
+        return Response(data)
 
 
 class RoleViewSet(viewsets.ModelViewSet):

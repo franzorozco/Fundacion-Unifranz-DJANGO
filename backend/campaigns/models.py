@@ -1,6 +1,7 @@
 import uuid
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
 from users.models import Skill
 User = settings.AUTH_USER_MODEL
 
@@ -256,3 +257,128 @@ class CampaignAnnouncement(models.Model):
 
     def __str__(self):
         return f"{self.title} - {self.campaign.title}"
+
+
+# =========================
+# PRESUPUESTO Y EGRESOS DE CAMPAÑA (ERP FUNDACIÓN)
+# =========================
+class CampaignExpense(models.Model):
+    class Category(models.TextChoices):
+        SUPPLIES = "supplies", "Insumos y Víveres"
+        LOGISTICS = "logistics", "Transporte y Logística"
+        MEDICAL = "medical", "Salud y Botiquín"
+        OPERATIONS = "operations", "Operación y Sede"
+        EVENTS = "events", "Difusión y Eventos"
+        OTHER = "other", "Otros"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pendiente"
+        APPROVED = "approved", "Aprobado"
+        PAID = "paid", "Pagado"
+        REJECTED = "rejected", "Rechazado"
+
+    campaign = models.ForeignKey(
+        Campaign, on_delete=models.CASCADE, related_name="expenses"
+    )
+    activity = models.ForeignKey(
+        CampaignActivity,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="expenses",
+    )
+    title = models.CharField(max_length=255)
+    category = models.CharField(
+        max_length=30, choices=Category.choices, default=Category.SUPPLIES
+    )
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    supplier = models.CharField(max_length=180, blank=True, default="")
+    receipt_number = models.CharField(max_length=80, blank=True, default="")
+    expense_date = models.DateField(default=timezone.localdate)
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.APPROVED
+    )
+    notes = models.TextField(blank=True, default="")
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_campaign_expenses",
+    )
+    approved_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="approved_campaign_expenses",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-expense_date", "-created_at"]
+
+    def __str__(self):
+        return f"[{self.campaign.title}] {self.title} - ${self.amount}"
+
+
+# =========================
+# KARDEX / ACTAS DE SALIDA Y ENTREGA DE INVENTARIO
+# =========================
+class CampaignResourceAllocation(models.Model):
+    class AllocationStatus(models.TextChoices):
+        RESERVED = "reserved", "Reservado en Sede"
+        DISPATCHED = "dispatched", "En Tránsito"
+        DELIVERED = "delivered", "Entregado"
+        CANCELLED = "cancelled", "Cancelado"
+
+    campaign = models.ForeignKey(
+        Campaign, on_delete=models.CASCADE, related_name="resource_allocations"
+    )
+    donation_item = models.ForeignKey(
+        "donations.DonationItem",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="campaign_allocations",
+    )
+    item_name = models.CharField(max_length=255)
+    unit = models.CharField(max_length=50, default="unidades", blank=True)
+    quantity_allocated = models.PositiveIntegerField(default=1)
+    activity = models.ForeignKey(
+        CampaignActivity,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="resource_allocations",
+    )
+    task = models.ForeignKey(
+        "task.Task",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="resource_allocations",
+    )
+    recipient_name = models.CharField(max_length=200)
+    delivery_notes = models.TextField(blank=True, default="")
+    status = models.CharField(
+        max_length=20,
+        choices=AllocationStatus.choices,
+        default=AllocationStatus.DISPATCHED,
+    )
+    allocated_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="allocated_campaign_resources",
+    )
+    allocated_at = models.DateTimeField(auto_now_add=True)
+    delivered_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-allocated_at"]
+
+    def __str__(self):
+        return f"{self.item_name} (x{self.quantity_allocated}) -> {self.recipient_name}"

@@ -1,5 +1,12 @@
 from django.contrib import admin
-from .models import AgentConversation, AgentMessage, DocumentKnowledge
+from .models import (
+    AgentConversation,
+    AgentMessage,
+    DocumentKnowledge,
+    AgentActionProposal,
+    AgentProactiveAlert,
+    AgentExecutionTrace,
+)
 
 class AgentMessageInline(admin.TabularInline):
     model = AgentMessage
@@ -18,4 +25,25 @@ class AgentConversationAdmin(admin.ModelAdmin):
 class DocumentKnowledgeAdmin(admin.ModelAdmin):
     list_display = ('id', 'title', 'source', 'created_at')
     search_fields = ('title', 'content', 'source')
+    readonly_fields = ('created_at',)
+
+@admin.register(AgentActionProposal)
+class AgentActionProposalAdmin(admin.ModelAdmin):
+    list_display = ('id', 'title', 'action_type', 'status', 'requested_by', 'reviewed_by', 'created_at')
+    list_filter = ('status', 'action_type', 'created_at')
+    search_fields = ('title', 'description')
+    readonly_fields = ('created_at', 'executed_at')
+
+@admin.register(AgentProactiveAlert)
+class AgentProactiveAlertAdmin(admin.ModelAdmin):
+    list_display = ('id', 'severity', 'category', 'title', 'is_resolved', 'created_at')
+    list_filter = ('severity', 'category', 'is_resolved', 'created_at')
+    search_fields = ('title', 'summary')
+    readonly_fields = ('created_at', 'resolved_at')
+
+@admin.register(AgentExecutionTrace)
+class AgentExecutionTraceAdmin(admin.ModelAdmin):
+    list_display = ('id', 'user', 'architecture', 'total_latency_ms', 'success', 'created_at')
+    list_filter = ('success', 'architecture', 'created_at')
+    search_fields = ('user_message', 'supervisor_reasoning')
     readonly_fields = ('created_at',)

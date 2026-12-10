@@ -1,8 +1,5 @@
 from django.utils import timezone
-from rest_framework.parsers import JSONParser
-from rest_framework import viewsets
-from rest_framework import permissions
-from rest_framework import status
+from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.parsers import (
@@ -10,6 +7,79 @@ from rest_framework.parsers import (
     FormParser,
     JSONParser
 )
+from users.models import Notification, Role, VolunteerProfile
+
+
+class HasVolunteerManagementPermission(permissions.BasePermission):
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(
+            user
+            and user.is_authenticated
+            and (
+                user.is_superuser
+                or user.is_staff
+                or user.has_perm("manage_volunteers")
+                or user.has_perm("manage_activities")
+                or user.has_perm("view_admin_dashboard")
+            )
+        )
+
+
+def _is_volunteer_manager(user):
+    return bool(
+        user
+        and user.is_authenticated
+        and (
+            user.is_superuser
+            or user.is_staff
+            or user.has_perm("manage_volunteers")
+            or user.has_perm("manage_activities")
+            or user.has_perm("view_admin_dashboard")
+        )
+    )
+
+
+def approve_volunteer_application_instance(application, reviewer, admin_comment=""):
+    """
+    Aplica la aprobación real de una postulación de voluntariado:
+    actualiza estado, asigna rol Voluntario, inicializa VolunteerProfile y notifica al usuario.
+    """
+    application.status = VolunteerApplication.Status.APPROVED
+    application.reviewed_by = reviewer
+    application.reviewed_at = timezone.now()
+    if admin_comment is not None:
+        application.admin_comment = admin_comment
+    application.save()
+
+    user = application.user
+    try:
+        voluntario_role = Role.objects.get(name="Voluntario")
+        user.role = voluntario_role
+        user.save(update_fields=["role"])
+    except Role.DoesNotExist:
+        pass
+
+    VolunteerProfile.objects.get_or_create(
+        user=user,
+        defaults={
+            "ciudad": application.ciudad or "Cochabamba",
+            "pais": "Bolivia",
+            "is_available": True,
+            "experience_level": 2 if (application.experiencia or "").strip() else 1,
+        },
+    )
+
+    Notification.objects.create(
+        user=user,
+        title="Postulación de Voluntariado Aprobada",
+        message=(
+            f"¡Felicidades {application.nombre}! Tu solicitud #{application.id} fue aprobada. "
+            f"Ya puedes postularte a actividades y tareas de la fundación."
+        ),
+        notification_type=Notification.NotificationType.INFO,
+    )
+    return application
 
 
 
@@ -36,20 +106,19 @@ class VolunteerApplicationViewSet(
     # QUERYSET
     # =====================================================
     def get_queryset(self):
-
         user = self.request.user
-        if user.is_staff:
-            return VolunteerApplication.objects.all()
+        if _is_volunteer_manager(user):
+            return VolunteerApplication.objects.select_related("user", "interview").all()
 
         return VolunteerApplication.objects.filter(
             user=user
-        )
+        ).select_related("user", "interview")
 
     # =====================================================
     # SERIALIZER
     # =====================================================
     def get_serializer_class(self):
-        if self.request.user.is_staff:
+        if _is_volunteer_manager(self.request.user):
             return VolunteerApplicationAdminSerializer
 
         return VolunteerApplicationSerializer
@@ -91,33 +160,18 @@ class VolunteerApplicationViewSet(
     @action(
         detail=True,
         methods=["patch"],
-        permission_classes=[permissions.IsAdminUser]
+        permission_classes=[HasVolunteerManagementPermission]
     )
-
     def approve(self, request, pk=None):
         application = self.get_object()
-        application.status = "approved"
-        application.reviewed_by = request.user
-        application.reviewed_at = timezone.now()
-        application.admin_comment = request.data.get(
-            "admin_comment",
-            ""
+        approve_volunteer_application_instance(
+            application,
+            request.user,
+            admin_comment=request.data.get("admin_comment", ""),
         )
-
-        application.save()
-
-        # Cambiar el rol del usuario a "Voluntario"
-        from users.models import Role
-        try:
-            voluntario_role = Role.objects.get(name="Voluntario")
-            user = application.user
-            user.role = voluntario_role
-            user.save()
-        except Role.DoesNotExist:
-            pass
-
         return Response({
-            "message": "Solicitud aprobada"
+            "message": "Solicitud aprobada",
+            "status": application.status,
         })
 
     # =====================================================
@@ -126,22 +180,29 @@ class VolunteerApplicationViewSet(
     @action(
         detail=True,
         methods=["patch"],
-        permission_classes=[permissions.IsAdminUser]
+        permission_classes=[HasVolunteerManagementPermission]
     )
-
     def reject(self, request, pk=None):
         application = self.get_object()
+        comment = request.data.get("admin_comment", "")
         application.status = "rejected"
         application.reviewed_by = request.user
         application.reviewed_at = timezone.now()
-        application.admin_comment = request.data.get(
-            "admin_comment",
-            ""
-        )
-
+        application.admin_comment = comment
         application.save()
+
+        Notification.objects.create(
+            user=application.user,
+            title="Actualización de Postulación de Voluntariado",
+            message=(
+                f"Hola {application.nombre}, tu postulación #{application.id} fue marcada como no aprobada."
+                + (f" Motivo: {comment}" if comment else "")
+            ),
+            notification_type=Notification.NotificationType.INFO,
+        )
         return Response({
-            "message": "Solicitud rechazada"
+            "message": "Solicitud rechazada",
+            "status": application.status,
         })
 
     # =====================================================
@@ -150,17 +211,23 @@ class VolunteerApplicationViewSet(
     @action(
         detail=True,
         methods=["patch"],
-        permission_classes=[permissions.IsAdminUser]
+        permission_classes=[HasVolunteerManagementPermission]
     )
-
     def under_review(self, request, pk=None):
         application = self.get_object()
         application.status = "under_review"
         application.reviewed_by = request.user
         application.reviewed_at = timezone.now()
         application.save()
+        Notification.objects.create(
+            user=application.user,
+            title="Postulación en Revisión",
+            message=f"Tu postulación #{application.id} está siendo revisada por el equipo coordinador.",
+            notification_type=Notification.NotificationType.INFO,
+        )
         return Response({
-            "message": "Solicitud en revisión"
+            "message": "Solicitud en revisión",
+            "status": application.status,
         })
 
     # =====================================================
@@ -170,7 +237,7 @@ class VolunteerApplicationViewSet(
     @action(
         detail=True,
         methods=["post"],
-        permission_classes=[permissions.IsAdminUser]
+        permission_classes=[HasVolunteerManagementPermission]
     )
     def schedule_interview(
         self,
@@ -247,6 +314,16 @@ class VolunteerApplicationViewSet(
         )
         application.save()
 
+        Notification.objects.create(
+            user=application.user,
+            title="Entrevista de Voluntariado Agendada",
+            message=(
+                f"Tienes entrevista programada el {interview_date} a las {interview_time} "
+                f"en {location or 'Sede Central'}. {notes or ''}"
+            ),
+            notification_type=Notification.NotificationType.TASK,
+        )
+
         return Response({
             "message":
                 "Entrevista agendada",
@@ -277,5 +354,5 @@ class VolunteerInterviewViewSet(
     )
 
     permission_classes = [
-        permissions.IsAdminUser
+        HasVolunteerManagementPermission
     ]

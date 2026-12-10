@@ -7,6 +7,7 @@ from django.db import models
 from django.db import transaction
 from django.contrib.auth import get_user_model
 from django.utils import timezone
+from users.models import Notification
 
 from .models import (
     HelpRequest,
@@ -79,18 +80,65 @@ class HelpRequestViewSet(viewsets.ModelViewSet):
         with transaction.atomic():
             for supervisor in supervisors:
                 # Get or create assignment
-                HelpRequestVerificationAssignment.objects.get_or_create(
+                assignment, created = HelpRequestVerificationAssignment.objects.get_or_create(
                     help_request=help_request,
                     verifier=supervisor,
                     defaults={"assigned_by": user, "status": HelpRequestVerificationAssignment.AssignmentStatus.PENDING}
                 )
-            
+                if created:
+                    Notification.objects.create(
+                        user=supervisor,
+                        title=f"Verificación asignada: {help_request.title}"[:255],
+                        message=(
+                            f"Se te asignó verificar en terreno la solicitud #{help_request.id} "
+                            f"en {help_request.ciudad} ({help_request.direccion})."
+                        ),
+                        notification_type=Notification.NotificationType.TASK,
+                    )
+
             # Update request status to assigned
             help_request.status = HelpRequest.Status.ASSIGNED
             help_request.save()
 
         serializer = self.get_serializer(help_request)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=["post"], url_path="set-status")
+    def set_status(self, request, pk=None):
+        """
+        Permite a coordinadores/administradores aprobar directamente, marcar como atendida
+        (completed) o rechazar una solicitud de ayuda con notificación al solicitante.
+        """
+        help_request = self.get_object()
+        user = request.user
+        if not user.is_superuser and not user.has_perm("manage_help_requests"):
+            return Response(
+                {"error": "No tienes permisos para cambiar el estado de esta solicitud."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        new_status = request.data.get("status")
+        valid_statuses = {c[0] for c in HelpRequest.Status.choices}
+        if new_status not in valid_statuses:
+            return Response(
+                {"error": f"Estado inválido. Opciones: {sorted(valid_statuses)}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        reason = (request.data.get("reason") or "").strip()
+        help_request.status = new_status
+        help_request.save(update_fields=["status", "updated_at"])
+
+        if help_request.user_id:
+            status_label = help_request.get_status_display()
+            Notification.objects.create(
+                user=help_request.user,
+                title=f"Actualización de tu solicitud #{help_request.id}: {status_label}"[:255],
+                message=reason or f"Tu solicitud '{help_request.title}' pasó al estado: {status_label}.",
+                notification_type=Notification.NotificationType.INFO,
+            )
+
+        return Response(self.get_serializer(help_request).data, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=["post"], url_path="report", parser_classes=[MultiPartParser, FormParser])
     def submit_report(self, request, pk=None):

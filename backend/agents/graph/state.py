@@ -1,23 +1,39 @@
-from typing import TypedDict, List, Dict, Any
+from typing import TypedDict, List, Dict, Any, Annotated
+from langgraph.graph.message import add_messages
 
-class AgentGraphState(TypedDict):
+
+class SubAgentState(TypedDict):
     """
-    Definición del estado global compartido a lo largo de todos los nodos del grafo.
+    Estado interno del bucle ReAct de cada Sub-Agente Especialista.
     """
-    # Mensaje de entrada del usuario
+    messages: Annotated[list, add_messages]
+    iterations: int
+    tools_used: List[str]
+    provider_used: str
+
+
+class HierarchicalAgentState(TypedDict):
+    """
+    Estado compartido del Grafo Jerárquico Multi-Agente:
+    Supervisor Planificador -> Sub-Agentes ReAct (1..N) -> Sintetizador/Crítico.
+    """
     message: str
-    
-    # Identificador de la conversación (para persistir memoria)
     session_id: str
-    
-    # Historial acumulado en la sesión
     history: List[Dict[str, Any]]
-    
-    # Especialista elegido por el supervisor (ej. 'donations_agent')
-    next_specialist: str
-    
-    # Razonamiento del supervisor
+    conversation_summary: str
+    user_context: str
+
+    # Planificación del Supervisor
     supervisor_reasoning: str
-    
-    # Respuesta final estructurada que se entregará al usuario
+    plan: List[Dict[str, str]]
+    current_step_index: int
+
+    # Hallazgos acumulados de los sub-agentes para colaboración multi-dominio
+    agent_reports: List[Dict[str, Any]]
+
+    # Respuesta final estructurada para el frontend
     final_response: Dict[str, Any]
+
+
+# Alias de compatibilidad
+AgentGraphState = HierarchicalAgentState

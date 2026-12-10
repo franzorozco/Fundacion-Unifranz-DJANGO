@@ -47,23 +47,20 @@ class TaskRecommendationAgent:
         for item in top_3:
             llm_text = self._generate_llm_reasoning_for_task(item["task"], item["breakdown"])
             if llm_text:
-                item["breakdown"] = [llm_text] # Reemplazar el array técnico por el texto del LLM
+                item["breakdown"] = [llm_text]
 
         return results
 
     def _generate_llm_reasoning_for_task(self, task, breakdown_list):
-        import json
-        import urllib.request
-        
         volunteer_city = self.profile.ciudad if self.profile else "Sin ciudad"
-        skills = ", ".join(self.user_skills) if self.user_skills else "Ninguna"
-        
+        skills = ", ".join(s.name for s in self.user_skills) if self.user_skills else "Ninguna"
+
         system_prompt = (
-            "Eres el Agente de Recomendación de Fundación Solidaria. Tu objetivo es explicarle al voluntario "
+            "Eres el Agente de Recomendación de Fundación Unifranz. Tu objetivo es explicarle al voluntario "
             "en 1 o 2 oraciones cortas y amigables por qué esta tarea es ideal para él, basándote en los datos dados. "
             "No saludes, ve directo al punto. Usa un tono motivador."
         )
-        
+
         prompt = (
             f"Perfil del Voluntario: Vive en {volunteer_city}, Habilidades: {skills}.\n"
             f"Datos de la Tarea: Ciudad {task.city}, Título: {task.title}.\n"
@@ -72,14 +69,8 @@ class TaskRecommendationAgent:
         )
 
         try:
-            req = urllib.request.Request(
-                'http://127.0.0.1:11434/api/generate',
-                data=json.dumps({'model': 'llama3', 'system': system_prompt, 'prompt': prompt, 'stream': False}).encode('utf-8'),
-                headers={'Content-Type': 'application/json'}
-            )
-            with urllib.request.urlopen(req, timeout=10) as response:
-                result = json.loads(response.read().decode('utf-8'))
-                return result.get("response", "").strip()
+            from agents.services.llm_client import LLMClientWrapper
+            return LLMClientWrapper().invoke(system_prompt, prompt, temperature=0.3).strip()
         except Exception:
             return None
 
@@ -88,18 +79,12 @@ class TaskRecommendationAgent:
     # ---------------------------------------------------------
 
     def _score_task(self, task):
-        score = 0
-        breakdown = []
-
         loc_pts, loc_msg = self._location_score(task)
         skill_pts, skill_msg = self._skills_score(task)
         exp_pts, exp_msg = self._experience_score()
 
-        score = loc_pts + skill_pts + exp_pts
-        score = min(int(score), 100)
-
+        score = min(int(loc_pts + skill_pts + exp_pts), 100)
         breakdown = [loc_msg, skill_msg, exp_msg]
-
         return score, breakdown
 
     def _location_score(self, task):
@@ -180,10 +165,6 @@ class PickupAssignmentAgent:
         self.donation = donation
         self.volunteers = volunteers
 
-    # ---------------------------------------------------------
-    # PUBLIC API
-    # ---------------------------------------------------------
-
     def assign(self):
         """
         Devuelve lista de voluntarios rankeados con puntaje.
@@ -204,7 +185,6 @@ class PickupAssignmentAgent:
 
         results.sort(key=lambda r: r["score"], reverse=True)
 
-        # Usar LLM para los 3 mejores
         top_3 = results[:3]
         for item in top_3:
             llm_text = self._generate_llm_reasoning_for_pickup(item["volunteer"], item["reasoning"])
@@ -214,15 +194,12 @@ class PickupAssignmentAgent:
         return results
 
     def _generate_llm_reasoning_for_pickup(self, volunteer, reasoning_list):
-        import json
-        import urllib.request
-        
         system_prompt = (
-            "Eres el Agente de Asignación Logística de Fundación Solidaria. Explícale al administrador "
+            "Eres el Agente de Asignación Logística de Fundación Unifranz. Explícale al administrador "
             "en 1 oración directa por qué este voluntario es buen candidato para recoger la donación, "
             "basándote en la distancia y experiencia dadas. Ve al grano, sin saludos."
         )
-        
+
         prompt = (
             f"Voluntario: {volunteer.username}.\n"
             f"Hechos analizados: {'; '.join(reasoning_list)}.\n"
@@ -230,39 +207,22 @@ class PickupAssignmentAgent:
         )
 
         try:
-            req = urllib.request.Request(
-                'http://127.0.0.1:11434/api/generate',
-                data=json.dumps({'model': 'llama3', 'system': system_prompt, 'prompt': prompt, 'stream': False}).encode('utf-8'),
-                headers={'Content-Type': 'application/json'}
-            )
-            with urllib.request.urlopen(req, timeout=10) as response:
-                result = json.loads(response.read().decode('utf-8'))
-                return result.get("response", "").strip()
+            from agents.services.llm_client import LLMClientWrapper
+            return LLMClientWrapper().invoke(system_prompt, prompt, temperature=0.25).strip()
         except Exception:
             return None
 
-    # ---------------------------------------------------------
-    # SCORING
-    # ---------------------------------------------------------
-
     def _score_volunteer(self, volunteer):
-        score = 0
-        reasoning = []
-
         prox_pts, prox_msg = self._proximity_score(volunteer)
         exp_pts, exp_msg = self._experience_score(volunteer)
         task_pts, task_msg = self._completed_tasks_score(volunteer)
 
-        score = prox_pts + exp_pts + task_pts
-        score = min(int(score), 100)
+        score = min(int(prox_pts + exp_pts + task_pts), 100)
         reasoning = [prox_msg, exp_msg, task_msg]
-
         return score, reasoning
 
     def _proximity_score(self, volunteer):
         profile = getattr(volunteer, 'profile', None)
-
-        # If volunteer has registered coords on profile, use them
         vol_lat = getattr(profile, 'lat', None) if profile else None
         vol_lng = getattr(profile, 'lng', None) if profile else None
 
@@ -326,23 +286,9 @@ class PickupAssignmentAgent:
 
         return pts, msg
 
-    # ---------------------------------------------------------
-    # HAVERSINE DISTANCE
-    # ---------------------------------------------------------
-
     def _haversine(self, lat1, lng1, lat2, lng2):
-        phi1 = math.radians(lat1)
-        phi2 = math.radians(lat2)
-        d_phi = math.radians(lat2 - lat1)
-        d_lam = math.radians(lng2 - lng1)
-
-        a = (
-            math.sin(d_phi / 2) ** 2
-            + math.cos(phi1) * math.cos(phi2) * math.sin(d_lam / 2) ** 2
-        )
-        c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
-
-        return self.EARTH_RADIUS_KM * c
+        from agents.services.matching_engine import VolunteerMatchingEngine
+        return VolunteerMatchingEngine.haversine_km(lat1, lng1, lat2, lng2)
 
 
 # =============================================================
@@ -352,28 +298,21 @@ class PickupAssignmentAgent:
 class VolunteerMatchmakerAgent:
     """
     Agente genérico para evaluar voluntarios contra una Actividad o Tarea.
-    Evalúa:
-        - Ubicación (ciudad)         -> 30 pts
-        - Habilidades (skills)       -> 50 pts
-        - Nivel de experiencia       -> 20 pts
+    Delega el cálculo de compatibilidad al motor unificado `VolunteerMatchingEngine`.
     """
     def __init__(self, target, volunteers, is_campaign_activity=False):
-        self.target = target # Task o CampaignActivity
+        from agents.services.matching_engine import VolunteerMatchingEngine
+        self.target = target
         self.volunteers = volunteers
         self.is_campaign_activity = is_campaign_activity
+        self._engine = VolunteerMatchingEngine(
+            target,
+            is_campaign_activity=is_campaign_activity,
+            evaluate_age=False,
+        )
 
     def suggest(self):
-        results = []
-        for v in self.volunteers:
-            score, reasoning_list = self._score_volunteer(v)
-            results.append({
-                "volunteer": v,
-                "score": score,
-                "reasoning": reasoning_list,
-                "is_recommended": score >= 60,
-            })
-
-        results.sort(key=lambda r: r["score"], reverse=True)
+        results = self._engine.rank_candidates(self.volunteers, recommended_threshold=60)
 
         top_3 = results[:3]
         for item in top_3:
@@ -384,94 +323,14 @@ class VolunteerMatchmakerAgent:
         return results
 
     def _score_volunteer(self, volunteer):
-        score = 0
-        reasoning = []
-
-        loc_pts, loc_msg = self._location_score(volunteer)
-        skill_pts, skill_msg = self._skills_score(volunteer)
-        exp_pts, exp_msg = self._experience_score(volunteer)
-
-        score = loc_pts + skill_pts + exp_pts
-        score = min(int(score), 100)
-        reasoning = [loc_msg, skill_msg, exp_msg]
-
-        return score, reasoning
-
-    def _location_score(self, volunteer):
-        target_city = None
-        if self.is_campaign_activity:
-            try:
-                target_city = self.target.location.city
-            except:
-                if self.target.campaign and self.target.campaign.city:
-                    target_city = self.target.campaign.city
-        else:
-            target_city = self.target.city
-
-        if not target_city:
-            return 30, "La actividad no requiere una ciudad específica."
-
-        profile = getattr(volunteer, 'profile', None)
-        vol_city = profile.ciudad if profile and profile.ciudad else ""
-
-        if vol_city.lower().strip() == target_city.lower().strip():
-            return 30, f"✅ Reside en la misma ciudad ({target_city})."
-        elif vol_city:
-            return 10, f"⚠️ Reside en otra ciudad ({vol_city} vs {target_city})."
-        else:
-            return 5, "ℹ️ No tiene ciudad registrada."
-
-    def _skills_score(self, volunteer):
-        target_skills = []
-        if self.is_campaign_activity:
-            target_skills = [req.skill for req in self.target.skill_requirements.all()]
-        else:
-            target_skills = list(self.target.required_skills.all())
-
-        if not target_skills:
-            return 50, "✅ La actividad no requiere habilidades específicas."
-
-        vol_skills = [us.skill for us in volunteer.skills.all()]
-        if not vol_skills:
-            return 0, "⚠️ El voluntario no tiene habilidades registradas."
-
-        matched = [s for s in target_skills if s in vol_skills]
-        ratio = len(matched) / len(target_skills)
-        pts = int(50 * ratio)
-
-        if ratio == 1.0:
-            msg = f"✅ Cumple todas las habilidades requeridas ({len(matched)}/{len(target_skills)})."
-        elif ratio > 0:
-            msg = f"⚠️ Cumple {len(matched)} de {len(target_skills)} habilidades requeridas."
-        else:
-            msg = f"❌ No cumple las habilidades solicitadas."
-
-        return pts, msg
-
-    def _experience_score(self, volunteer):
-        profile = getattr(volunteer, 'profile', None)
-        level = profile.experience_level if profile and profile.experience_level else 1
-        
-        pts = int((level / 5.0) * 20)
-        
-        if level >= 4:
-            msg = f"✅ Nivel de experiencia alto (nivel {level}/5)."
-        elif level == 3:
-            msg = f"ℹ️ Nivel de experiencia moderado (nivel {level}/5)."
-        else:
-            msg = f"ℹ️ Voluntario inicial (nivel {level}/5)."
-            
-        return pts, msg
+        return self._engine.score_candidate(volunteer)
 
     def _generate_llm_reasoning(self, volunteer, reasoning_list):
-        import json
-        import urllib.request
-        
         system_prompt = (
-            "Eres el Agente Matchmaker de Fundación Solidaria. Explica en 1 o 2 oraciones cortas por qué este voluntario "
+            "Eres el Agente Matchmaker de Fundación Unifranz. Explica en 1 o 2 oraciones cortas por qué este voluntario "
             "es un buen candidato para la tarea, basándote en los datos dados. Sé directo y profesional."
         )
-        
+
         prompt = (
             f"Voluntario: {volunteer.username}. "
             f"Hechos: {'; '.join(reasoning_list)}. "
@@ -479,13 +338,7 @@ class VolunteerMatchmakerAgent:
         )
 
         try:
-            req = urllib.request.Request(
-                'http://127.0.0.1:11434/api/generate',
-                data=json.dumps({'model': 'llama3', 'system': system_prompt, 'prompt': prompt, 'stream': False}).encode('utf-8'),
-                headers={'Content-Type': 'application/json'}
-            )
-            with urllib.request.urlopen(req, timeout=10) as response:
-                result = json.loads(response.read().decode('utf-8'))
-                return result.get("response", "").strip()
+            from agents.services.llm_client import LLMClientWrapper
+            return LLMClientWrapper().invoke(system_prompt, prompt, temperature=0.25).strip()
         except Exception:
             return None

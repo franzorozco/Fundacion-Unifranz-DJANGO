@@ -49,51 +49,59 @@ class DonationAnalysisAgent:
         )
 
         try:
-            req = urllib.request.Request(
-                'http://127.0.0.1:11434/api/generate',
-                data=json.dumps({'model': 'llama3', 'system': system_prompt, 'prompt': prompt, 'stream': False, 'format': 'json'}).encode('utf-8'),
-                headers={'Content-Type': 'application/json'}
-            )
-            with urllib.request.urlopen(req, timeout=30) as response:
-                result = json.loads(response.read().decode('utf-8'))
-                raw_response = result.get("response", "").strip()
-                
-                try:
-                    parsed_json = json.loads(raw_response)
-                    return parsed_json
-                except json.JSONDecodeError:
-                    return {
-                        "category": "Análisis Fallido",
-                        "estimated_value": "N/A",
-                        "logistics_volume": "N/A",
-                        "is_urgent": False,
-                        "suggested_campaigns": [],
-                        "error": "El modelo no retornó JSON válido."
-                    }
+            from agents.services.llm_client import LLMClientWrapper
+            llm = LLMClientWrapper()
+            raw_response = llm.invoke(
+                system_prompt,
+                prompt,
+                temperature=0.15,
+                json_mode=True,
+            ).strip()
+            if raw_response.startswith("```"):
+                raw_response = raw_response.replace("```json", "").replace("```", "").strip()
+            return json.loads(raw_response)
         except Exception as e:
-            print("Ollama connection failed, falling back to simulated AI response. Error:", e)
-            # DUMMY FALLBACK RESPONSE IF OLLAMA IS NOT RUNNING
-            import random
+            print("DonationAnalysisAgent LLM failed, falling back to deterministic triage. Error:", e)
             is_urgent = any("medic" in i.lower() or "venc" in i.lower() for i in items_desc)
-            
-            # Simple keyword matching for demo purposes
+
             cat = "Varios"
-            if any("ropa" in i.lower() or "pantalon" in i.lower() or "camisa" in i.lower() for i in items_desc): cat = "Ropa y Textiles"
-            elif any("comida" in i.lower() or "arroz" in i.lower() or "fideo" in i.lower() for i in items_desc): cat = "Alimentos no perecederos"
-            elif any("juguete" in i.lower() or "peluche" in i.lower() for i in items_desc): cat = "Juguetes"
-            
+            keywords = []
+            if any("ropa" in i.lower() or "pantalon" in i.lower() or "camisa" in i.lower() or "abrigo" in i.lower() for i in items_desc):
+                cat = "Ropa y Textiles"
+                keywords = ["ropa", "abrigo", "invierno", "social"]
+            elif any("comida" in i.lower() or "arroz" in i.lower() or "fideo" in i.lower() or "alimento" in i.lower() for i in items_desc):
+                cat = "Alimentos no perecederos"
+                keywords = ["alimento", "comida", "víveres", "nutrición"]
+            elif any("juguete" in i.lower() or "peluche" in i.lower() or "útil" in i.lower() for i in items_desc):
+                cat = "Juguetes y Educación"
+                keywords = ["educación", "niñ", "juguete", "escolar"]
+            elif any("medic" in i.lower() or "salud" in i.lower() for i in items_desc):
+                cat = "Salud y Medicamentos"
+                keywords = ["salud", "medic"]
+
             suggested = []
             if self.active_campaigns:
-                c = random.choice(self.active_campaigns)
+                # Emparejamiento determinista por categoría/tags (sin random.choice)
+                best_camp = None
+                for c in self.active_campaigns:
+                    haystack = f"{c.title} {c.category or ''} {c.tags or ''}".lower()
+                    if any(kw in haystack for kw in keywords):
+                        best_camp = c
+                        break
+                if best_camp is None:
+                    best_camp = min(
+                        self.active_campaigns,
+                        key=lambda c: float(c.progress_percentage()) if hasattr(c, "progress_percentage") else 0.0
+                    )
                 suggested.append({
-                    "id": c.id, 
-                    "title": c.title, 
-                    "reason": "La categoría de los ítems donados coincide con los objetivos de esta campaña."
+                    "id": best_camp.id,
+                    "title": best_camp.title,
+                    "reason": f"Coincide con la categoría '{cat}' o es la campaña activa que más apoyo necesita."
                 })
 
             return {
                 "category": cat,
-                "estimated_value": "Valoración Media (Estimación AI Simulada)",
+                "estimated_value": "Valoración Media (Triaje Heurístico)",
                 "logistics_volume": "Volumen Estándar",
                 "is_urgent": is_urgent,
                 "suggested_campaigns": suggested

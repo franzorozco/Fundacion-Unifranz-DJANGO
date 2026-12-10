@@ -90,19 +90,17 @@ class CopilotAgent:
             }
 
         try:
-            req = urllib.request.Request(
-                'http://127.0.0.1:11434/api/generate',
-                data=json.dumps({'model': 'llama3', 'system': system_prompt, 'prompt': user_prompt, 'stream': False, 'format': 'json'}).encode('utf-8'),
-                headers={'Content-Type': 'application/json'}
-            )
-            with urllib.request.urlopen(req, timeout=15) as response:
-                result = json.loads(response.read().decode('utf-8'))
-                raw_response = result.get("response", "").strip()
-                
-                try:
-                    return json.loads(raw_response)
-                except json.JSONDecodeError:
-                    return fallback_response
+            from .services.llm_client import LLMClientWrapper
+            llm = LLMClientWrapper()
+            raw_response = llm.invoke(
+                system_prompt,
+                user_prompt,
+                temperature=0.3,
+                json_mode=True,
+            ).strip()
+            if raw_response.startswith("```"):
+                raw_response = raw_response.replace("```json", "").replace("```", "").strip()
+            return json.loads(raw_response)
         except Exception as e:
-            print("Copilot Ollama connection failed, using fallback:", e)
+            print("Copilot LLM failed, using fallback:", e)
             return fallback_response

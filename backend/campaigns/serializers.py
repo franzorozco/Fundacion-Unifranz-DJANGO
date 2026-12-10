@@ -1,5 +1,14 @@
 from rest_framework import serializers
-from .models import Campaign, CampaignActivity, ActivityLocation, ActivitySkillRequirement, ActivityVolunteer, CampaignAnnouncement
+from .models import (
+    Campaign,
+    CampaignActivity,
+    ActivityLocation,
+    ActivitySkillRequirement,
+    ActivityVolunteer,
+    CampaignAnnouncement,
+    CampaignExpense,
+    CampaignResourceAllocation,
+)
 from users.models import Skill
 from users.serializers import UserSerializer
 from .agent import CampaignRecommendationAgent
@@ -17,9 +26,17 @@ class ActivityVolunteerSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
     def get_activity(self, obj):
+        act = obj.activity
+        loc = getattr(act, "location", None)
         return {
-            "id": obj.activity.id,
-            "title": obj.activity.title
+            "id": act.id,
+            "title": act.title,
+            "campaign_title": act.campaign.title if act.campaign_id else None,
+            "city": (loc.city if loc and loc.city else (act.campaign.city if act.campaign_id else None)),
+            "start_time": act.start_time.isoformat() if act.start_time else None,
+            "end_time": act.end_time.isoformat() if act.end_time else None,
+            "required_volunteers": act.required_volunteers,
+            "assigned_volunteers": act.assigned_volunteers,
         }
 
     def get_agent_evaluation(self, obj):
@@ -93,3 +110,39 @@ class CampaignAnnouncementSerializer(serializers.ModelSerializer):
     class Meta:
         model = CampaignAnnouncement
         fields = ["id", "campaign", "title", "content", "is_urgent", "author_name", "created_at"]
+
+
+class CampaignExpenseSerializer(serializers.ModelSerializer):
+    activity_title = serializers.CharField(source="activity.title", read_only=True, allow_null=True)
+    created_by_name = serializers.CharField(source="created_by.username", read_only=True, allow_null=True)
+    approved_by_name = serializers.CharField(source="approved_by.username", read_only=True, allow_null=True)
+    category_display = serializers.CharField(source="get_category_display", read_only=True)
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+
+    class Meta:
+        model = CampaignExpense
+        fields = "__all__"
+        read_only_fields = ["created_by", "approved_by", "created_at", "updated_at"]
+
+    def validate_amount(self, value):
+        if value is None or value <= 0:
+            raise serializers.ValidationError("El monto del egreso debe ser mayor a 0.")
+        return value
+
+
+class CampaignResourceAllocationSerializer(serializers.ModelSerializer):
+    activity_title = serializers.CharField(source="activity.title", read_only=True, allow_null=True)
+    task_title = serializers.CharField(source="task.title", read_only=True, allow_null=True)
+    allocated_by_name = serializers.CharField(source="allocated_by.username", read_only=True, allow_null=True)
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+    donation_id = serializers.IntegerField(source="donation_item.donation_id", read_only=True, allow_null=True)
+
+    class Meta:
+        model = CampaignResourceAllocation
+        fields = "__all__"
+        read_only_fields = ["allocated_by", "allocated_at", "delivered_at"]
+
+    def validate_quantity_allocated(self, value):
+        if value is None or value < 1:
+            raise serializers.ValidationError("La cantidad asignada debe ser al menos 1.")
+        return value

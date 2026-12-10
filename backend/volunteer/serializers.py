@@ -52,9 +52,24 @@ class VolunteerApplicationAdminSerializer(
         read_only=True
     )
 
+    interview_info = serializers.SerializerMethodField()
+
     class Meta:
         model = VolunteerApplication
         fields = "__all__"
+
+    def get_interview_info(self, obj):
+        interview = getattr(obj, "interview", None)
+        if not interview:
+            return None
+        return {
+            "id": interview.id,
+            "interview_date": str(interview.interview_date),
+            "interview_time": str(interview.interview_time),
+            "location": interview.location,
+            "notes": interview.notes,
+            "status": interview.status,
+        }
 
 
 # =========================================================

@@ -66,3 +66,50 @@ class VolunteerApplicationApprovalTests(TestCase):
         
         self.assertEqual(self.application.status, "approved")
         self.assertEqual(self.applicant.role.name, "Voluntario")
+
+    def test_coordinator_can_schedule_interview_approve_and_notify(self):
+        from users.models import Permission, Notification, VolunteerProfile
+
+        perm_vol, _ = Permission.objects.get_or_create(
+            codename="manage_volunteers", defaults={"name": "Gestionar Voluntarios"}
+        )
+        coord_role, _ = Role.objects.get_or_create(name="Coordinador Voluntarios")
+        coord_role.permissions.add(perm_vol)
+        coord_user = User.objects.create_user(
+            username="coord_vol_test",
+            email="coord_vol@gmail.com",
+            password="password123",
+            role=coord_role,
+        )
+
+        self.client.force_authenticate(user=coord_user)
+        # Coordinador puede listar postulaciones de otros usuarios y agendar entrevista
+        list_res = self.client.get("/api/volunteer-applications/")
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(len(list_res.data), 1)
+
+        sched_res = self.client.post(
+            f"/api/volunteer-applications/{self.application.pk}/schedule_interview/",
+            {
+                "interview_date": "2026-12-20",
+                "interview_time": "10:30",
+                "location": "Sede Central",
+                "notes": "Traer CI original",
+            },
+            format="json",
+        )
+        self.assertEqual(sched_res.status_code, status.HTTP_200_OK)
+
+        # Coordinador aprueba -> asigna rol Voluntario, crea VolunteerProfile y notifica
+        app_res = self.client.patch(
+            f"/api/volunteer-applications/{self.application.pk}/approve/",
+            {"admin_comment": "Perfil aprobado por coordinación"},
+            format="json",
+        )
+        self.assertEqual(app_res.status_code, status.HTTP_200_OK)
+        self.applicant.refresh_from_db()
+        self.assertEqual(self.applicant.role.name, "Voluntario")
+        self.assertTrue(VolunteerProfile.objects.filter(user=self.applicant, ciudad="La Paz").exists())
+        self.assertTrue(
+            Notification.objects.filter(user=self.applicant, title__icontains="Aprobada").exists()
+        )

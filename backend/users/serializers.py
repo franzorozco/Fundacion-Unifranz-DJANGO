@@ -38,6 +38,11 @@ class VolunteerProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = VolunteerProfile
         fields = "__all__"
+        extra_kwargs = {
+            "user": {"read_only": True},
+            "ciudad": {"required": False, "allow_blank": True},
+            "pais": {"required": False, "allow_blank": True},
+        }
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -140,6 +145,21 @@ class UserSerializer(serializers.ModelSerializer):
 
         skills = instance.skills.all()
         data['skills'] = UserSkillSerializer(skills, many=True).data
+
+        data['donations_count'] = instance.donations.count() if hasattr(instance, 'donations') else 0
+        if hasattr(instance, 'availability'):
+            data['availability'] = [
+                {
+                    "id": av.id,
+                    "day": av.day,
+                    "day_label": av.get_day_display(),
+                    "start_time": av.start_time.strftime("%H:%M") if av.start_time else None,
+                    "end_time": av.end_time.strftime("%H:%M") if av.end_time else None,
+                }
+                for av in instance.availability.all()
+            ]
+        else:
+            data['availability'] = []
 
         return data
 

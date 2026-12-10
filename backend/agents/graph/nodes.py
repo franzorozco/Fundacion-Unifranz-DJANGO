@@ -1,412 +1,303 @@
 import json
 import re
+import time
+import logging
 from ..services.llm_client import LLMClientWrapper
-from ..services import db_tools
-from ..services.embeddings import EmbeddingsService
-from ..prompts.supervisor import SUPERVISOR_SYSTEM_PROMPT
-from ..prompts import specialists
-from .state import AgentGraphState
+from ..prompts.supervisor import SUPERVISOR_PLANNER_PROMPT, SYNTHESIZER_SYSTEM_PROMPT
+from ..prompts.specialists import SPECIALIST_PROMPTS
+from .state import HierarchicalAgentState
+from .subagents import run_specialist_subgraph
 
-# Instanciar cliente unificado de LLM
-llm_client = LLMClientWrapper()
+logger = logging.getLogger(__name__)
 
-def _extract_id_from_message(message: str) -> int:
-    """
-    Busca el primer número entero en el mensaje para identificar IDs de tareas o solicitudes.
-    """
-    match = re.search(r'\b\d+\b', message)
-    if match:
-        return int(match.group(0))
-    return None
+VALID_SPECIALISTS = (
+    "donations_agent",
+    "volunteer_agent",
+    "campaigns_agent",
+    "aid_requests_agent",
+    "general_agent",
+)
+
+VALID_FRONTEND_ROUTES = {
+    "/dashboard",
+    "/coordinator-dashboard",
+    "/inventario-donaciones",
+    "/incoming-donations",
+    "/explore-campaigns",
+    "/campaigns",
+    "/tasks",
+    "/explore-tasks",
+    "/my-active-tasks",
+    "/volunteers",
+    "/request-help",
+    "/requests-verification",
+    "/my-activity",
+    "/profile",
+    "/agent-ops",
+}
 
 
-def supervisor_node(state: AgentGraphState):
-    """
-    Nodo Supervisor. Analiza el mensaje y decide el especialista correspondiente.
-    """
-    message = state.get("message", "")
-    history = state.get("history", [])
-    
+def _extract_json_block(text: str) -> dict:
+    """Extrae de forma robusta un objeto JSON de la salida del LLM."""
+    if not text:
+        return {}
+    cleaned = text.strip()
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+        cleaned = re.sub(r"\s*```$", "", cleaned)
+
     try:
-        response = llm_client.invoke(SUPERVISOR_SYSTEM_PROMPT, f"Consulta del usuario: {message}", history=history, temperature=0.1)
-        cleaned_response = response.strip().replace("```json", "").replace("```", "").strip()
-        data = json.loads(cleaned_response)
-        
-        next_specialist = data.get("specialist", "general_agent")
-        reasoning = data.get("reasoning", "Clasificado por el supervisor.")
-    except Exception:
-        next_specialist = "general_agent"
-        reasoning = "Fallo en el parseo del supervisor. Se redirigió al agente general."
-
-    return {
-        "next_specialist": next_specialist,
-        "supervisor_reasoning": reasoning
-    }
+        return json.loads(cleaned)
+    except json.JSONDecodeError:
+        start = cleaned.find("{")
+        end = cleaned.rfind("}")
+        if start != -1 and end > start:
+            try:
+                return json.loads(cleaned[start : end + 1])
+            except json.JSONDecodeError:
+                pass
+    return {}
 
 
-def donations_agent_node(state: AgentGraphState):
+def _sanitize_recommended_actions(actions: list) -> list:
+    if not isinstance(actions, list):
+        return []
+    clean = []
+    for act in actions:
+        if not isinstance(act, dict):
+            continue
+        route = str(act.get("action_route", "")).strip()
+        label = str(act.get("label", "")).strip()
+        if route in VALID_FRONTEND_ROUTES and label:
+            clean.append({"label": label, "action_route": route})
+    return clean
+
+
+def make_supervisor_planner_node(llm_wrapper: LLMClientWrapper):
     """
-    Agente Especialista en Donaciones.
-    Consulta el resumen de donaciones y las políticas de donación (RAG).
-    Responde mediante el LLM de forma estructurada.
+    Nodo Supervisor Planificador:
+    Analiza la intención del usuario y construye un plan ordenado de 1 a 4 especialistas.
     """
-    message = state.get("message", "")
-    reasoning = state.get("supervisor_reasoning", "")
-    
-    # 1. Obtener datos de la base de datos
-    db_context = db_tools.get_donations_summary()
-    history = state.get("history", [])
-    
-    # 2. Realizar búsqueda RAG
-    rag_service = EmbeddingsService()
-    doc_context = rag_service.search_knowledge(message, limit=1)
-    
-    # 3. Formular prompt
-    system_prompt = specialists.DONATIONS_AGENT_PROMPT + "\n\nResponde estrictamente en formato JSON."
-    user_prompt = f"""
-    Consulta del usuario actual: "{message}"
-    
-    [REGLA DE CONTEXTO]: Responde ÚNICAMENTE a la consulta del usuario actual. No vuelvas a responder a preguntas de mensajes anteriores en el historial de chat ni menciones que no puedes acceder a ellas a menos que el usuario lo solicite directamente en su mensaje actual.
-    
-    [DATOS REALES DE LA BASE DE DATOS]:
-    {db_context}
-    
-    [POLÍTICAS E INFORMACIÓN INSTITUCIONAL DE DONACIONES]:
-    {doc_context}
-    
-    Genera un informe analítico detallado y responde en formato JSON con la siguiente estructura exacta:
-    {{
-      "respuesta": "Tu respuesta redactada basándote en los datos reales y políticas institucionales suministrados. Menciona números de donación, montos y lineamientos específicos.",
-      "charts": [
-        {{
-          "type": "bar | line | doughnut",
-          "title": "Título descriptivo del gráfico",
-          "labels": ["Categoría A", "Categoría B"],
-          "series": [100, 200]
-        }}
-      ],
-      "recommended_actions": [
-        {{
-          "label": "Texto del botón de acción",
-          "action_route": "/admin/donations"
-        }}
-      ]
-    }}
+    def supervisor_planner_node(state: HierarchicalAgentState):
+        message = state.get("message", "")
+        history = state.get("history", [])
+        user_context = state.get("user_context", "")
+        conv_summary = state.get("conversation_summary", "")
+
+        prompt_parts = []
+        if user_context:
+            prompt_parts.append(user_context)
+        if conv_summary:
+            prompt_parts.append(f"[MEMORIA DE LARGO PLAZO]:\n{conv_summary}")
+        prompt_parts.append(f"Consulta actual del usuario: \"{message}\"")
+        user_prompt = "\n".join(prompt_parts).strip()
+
+        clean_plan = []
+        reasoning = "Planificado por el Supervisor Jerárquico."
+
+        try:
+            raw = llm_wrapper.invoke(
+                SUPERVISOR_PLANNER_PROMPT,
+                user_prompt,
+                history=history[-6:] if history else None,
+                temperature=0.1,
+                json_mode=True,
+            )
+            parsed = _extract_json_block(raw)
+            reasoning = parsed.get("reasoning") or reasoning
+            raw_plan = parsed.get("plan", [])
+
+            if isinstance(raw_plan, list):
+                for step in raw_plan[:4]:
+                    if not isinstance(step, dict):
+                        continue
+                    agent_name = str(step.get("agent", "")).strip()
+                    task = str(step.get("task", message)).strip() or message
+                    if agent_name in VALID_SPECIALISTS:
+                        clean_plan.append({"agent": agent_name, "task": task})
+        except Exception as e:
+            logger.warning("[SupervisorPlanner] Falló planificación LLM, usando fallback: %s", e)
+            reasoning = f"Fallback del Supervisor por error de planificación ({e})."
+
+        if not clean_plan:
+            clean_plan = [{"agent": "general_agent", "task": message}]
+
+        return {
+            "supervisor_reasoning": reasoning,
+            "plan": clean_plan,
+            "current_step_index": 0,
+        }
+
+    return supervisor_planner_node
+
+
+def make_specialist_node(agent_name: str, domain_tools: list, llm_wrapper: LLMClientWrapper):
     """
-    
-    try:
-        response = llm_client.invoke(system_prompt, user_prompt, history=history, temperature=0.15)
-        cleaned_response = response.strip().replace("```json", "").replace("```", "").strip()
-        data = json.loads(cleaned_response)
-        
-        respuesta = data.get("respuesta", response)
-        charts = data.get("charts", [])
-        actions = data.get("recommended_actions", [])
-    except Exception:
-        respuesta = response
-        charts = []
-        actions = []
-        
-    return {
-        "final_response": {
-            "respuesta": respuesta,
-            "canal": "donations_agent",
-            "meta": {
-                "confidence": 0.95,
-                "supervisor_reasoning": reasoning,
-                "charts": charts,
-                "recommended_actions": actions
+    Fábrica de nodo especialista para el Grafo Jerárquico.
+    Ejecuta el sub-grafo ReAct aislado del especialista correspondiente al paso actual del plan.
+    """
+    system_prompt = SPECIALIST_PROMPTS[agent_name]
+
+    def specialist_node(state: HierarchicalAgentState):
+        plan = state.get("plan", [])
+        idx = state.get("current_step_index", 0)
+        prior_reports = list(state.get("agent_reports", []))
+
+        if idx < len(plan):
+            step_task = plan[idx].get("task", state.get("message", ""))
+        else:
+            step_task = state.get("message", "")
+
+        report = run_specialist_subgraph(
+            agent_name=agent_name,
+            task=step_task,
+            original_message=state.get("message", ""),
+            history=state.get("history", []),
+            user_context=state.get("user_context", ""),
+            prior_reports=prior_reports,
+            system_prompt=system_prompt,
+            tools=domain_tools,
+            llm_wrapper=llm_wrapper,
+            conversation_summary=state.get("conversation_summary", ""),
+        )
+
+        return {
+            "agent_reports": prior_reports + [report],
+            "current_step_index": idx + 1,
+        }
+
+    return specialist_node
+
+
+def make_synthesizer_node(
+    llm_wrapper: LLMClientWrapper,
+    created_proposals_collector: list,
+    start_time: float,
+    citations_collector: list = None,
+):
+    """
+    Nodo Sintetizador y Crítico:
+    Consolida los reportes verificados de todos los sub-agentes participantes,
+    genera gráficos estructurados, rutas válidas y adjunta las propuestas Human-in-the-Loop
+    y las citas verificables RAG.
+    """
+    if citations_collector is None:
+        citations_collector = []
+    def synthesizer_node(state: HierarchicalAgentState):
+        message = state.get("message", "")
+        supervisor_reasoning = state.get("supervisor_reasoning", "")
+        plan = state.get("plan", [])
+        reports = state.get("agent_reports", [])
+
+        agents_involved = []
+        tools_used = []
+        specialist_traces = []
+        sub_steps_sum = 0
+        providers_seen = []
+
+        for rep in reports:
+            ag = rep.get("agent")
+            if ag and ag not in agents_involved:
+                agents_involved.append(ag)
+            for t in rep.get("tools_used", []):
+                if t not in tools_used:
+                    tools_used.append(t)
+            prov = rep.get("provider")
+            if prov and prov not in providers_seen:
+                providers_seen.append(prov)
+            sub_steps_sum += int(rep.get("reasoning_steps", 1))
+            specialist_traces.append({
+                "agent": ag,
+                "task": rep.get("task", ""),
+                "tools_used": rep.get("tools_used", []),
+                "reasoning_steps": rep.get("reasoning_steps", 1),
+                "duration_ms": rep.get("duration_ms", 0),
+                "provider": prov,
+            })
+
+        reports_block = "\n\n".join(
+            f"### Especialista: {r.get('agent')}\n"
+            f"- Sub-tarea: {r.get('task')}\n"
+            f"- Herramientas ejecutadas: {', '.join(r.get('tools_used', [])) or 'Ninguna'}\n"
+            f"- Reporte:\n{r.get('findings')}"
+            for r in reports
+        ) or "Sin reportes de especialistas."
+
+        proposals_summary = json.dumps(created_proposals_collector, ensure_ascii=False) if created_proposals_collector else "[]"
+
+        synth_prompt = f"""Consulta original del usuario: "{message}"
+
+Plan del Supervisor ({supervisor_reasoning}):
+{json.dumps(plan, ensure_ascii=False)}
+
+Reportes de los Sub-Agentes Especialistas:
+{reports_block}
+
+Propuestas de acción Human-in-the-Loop creadas en este turno:
+{proposals_summary}
+
+Consolida todo en el JSON final exigido."""
+
+        parsed = {}
+        try:
+            raw_synth = llm_wrapper.invoke(
+                SYNTHESIZER_SYSTEM_PROMPT,
+                synth_prompt,
+                temperature=0.15,
+                json_mode=True,
+            )
+            parsed = _extract_json_block(raw_synth)
+        except Exception as e:
+            logger.warning("[Synthesizer] Falló invocación LLM, construyendo respuesta desde reportes: %s", e)
+
+        if parsed.get("respuesta"):
+            respuesta = parsed["respuesta"]
+        else:
+            respuesta = "\n\n".join(r.get("findings", "") for r in reports if r.get("findings")) or "No se pudo generar una respuesta."
+
+        declared_canal = str(parsed.get("canal", "")).strip()
+        if len(agents_involved) > 1:
+            canal = "multi_agent"
+        elif declared_canal in VALID_SPECIALISTS:
+            canal = declared_canal
+        elif len(agents_involved) == 1:
+            canal = agents_involved[0]
+        else:
+            canal = "general_agent"
+
+        charts = parsed.get("charts") if isinstance(parsed.get("charts"), list) else []
+        recommended_actions = _sanitize_recommended_actions(parsed.get("recommended_actions", []))
+        follow_up_question = parsed.get("follow_up_question", "")
+
+        if not recommended_actions and not created_proposals_collector:
+            recommended_actions = [{"label": "Ir al dashboard", "action_route": "/dashboard"}]
+
+        total_latency_ms = int((time.perf_counter() - start_time) * 1000)
+        total_reasoning_steps = 1 + sub_steps_sum + 1  # Supervisor + Sub-agentes + Sintetizador
+        confidence = 0.97 if tools_used else 0.85
+
+        return {
+            "final_response": {
+                "respuesta": respuesta,
+                "canal": canal,
+                "meta": {
+                    "confidence": confidence,
+                    "agent_architecture": "hierarchical_mas_v4",
+                    "supervisor_reasoning": supervisor_reasoning,
+                    "supervisor_plan": plan,
+                    "agents_involved": agents_involved,
+                    "specialist_traces": specialist_traces,
+                    "tools_used": tools_used,
+                    "reasoning_steps": total_reasoning_steps,
+                    "total_latency_ms": total_latency_ms,
+                    "provider": ", ".join(providers_seen) if providers_seen else llm_wrapper.ai_provider,
+                    "charts": charts,
+                    "recommended_actions": recommended_actions,
+                    "pending_actions": list(created_proposals_collector),
+                    "citations": list(citations_collector),
+                    "follow_up_question": follow_up_question,
+                },
             }
         }
-    }
 
-
-def volunteer_agent_node(state: AgentGraphState):
-    """
-    Agente Especialista en Voluntarios.
-    Soporta búsqueda de habilidades, matching para tareas con ID y consulta de políticas de voluntariado (RAG).
-    """
-    message = state.get("message", "")
-    reasoning = state.get("supervisor_reasoning", "")
-    
-    # 1. Determinar si se solicita coincidencia para una tarea específica
-    task_id = _extract_id_from_message(message)
-    history = state.get("history", [])
-    if task_id and ("tarea" in message.lower() or "task" in message.lower() or "recomienda" in message.lower()):
-        db_context = db_tools.find_matching_volunteers_for_task(task_id)
-        default_route = f"/admin/tasks/{task_id}/assign"
-        action_label = "Asignar voluntarios seleccionados"
-    else:
-        db_context = db_tools.get_volunteers_summary()
-        default_route = "/admin/volunteers"
-        action_label = "Ver lista de voluntarios"
-        
-    # 2. Realizar búsqueda RAG de políticas
-    rag_service = EmbeddingsService()
-    doc_context = rag_service.search_knowledge(message, limit=1)
-
-    # 3. Formular prompt
-    system_prompt = specialists.VOLUNTEER_AGENT_PROMPT + "\n\nResponde estrictamente en formato JSON."
-    user_prompt = f"""
-    Consulta del usuario actual: "{message}"
-    
-    [REGLA DE CONTEXTO]: Responde ÚNICAMENTE a la consulta del usuario actual. No vuelvas a responder a preguntas de mensajes anteriores en el historial de chat ni menciones que no puedes acceder a ellas a menos que el usuario lo solicite directamente en su mensaje actual.
-    
-    [DATOS REALES DE LA BASE DE DATOS]:
-    {db_context}
-    
-    [POLÍTICAS E INFORMACIÓN INSTITUCIONAL DE VOLUNTARIADO]:
-    {doc_context}
-    
-    Analiza y responde en formato JSON con la siguiente estructura exacta:
-    {{
-      "respuesta": "Tu respuesta redactada basándote en los datos reales y las políticas. Si te preguntan por lineamientos éticos o mínimo de horas, responde con base en las políticas de la fundación. Si es recomendación de voluntarios para una tarea, lista a los candidatos y explica detalladamente por qué califican.",
-      "charts": [],
-      "recommended_actions": [
-        {{
-          "label": "{action_label}",
-          "action_route": "{default_route}"
-        }}
-      ]
-    }}
-    """
-    
-    try:
-        response = llm_client.invoke(system_prompt, user_prompt, history=history, temperature=0.18)
-        cleaned_response = response.strip().replace("```json", "").replace("```", "").strip()
-        data = json.loads(cleaned_response)
-        
-        respuesta = data.get("respuesta", response)
-        charts = data.get("charts", [])
-        actions = data.get("recommended_actions", [])
-    except Exception:
-        respuesta = response
-        charts = []
-        actions = []
-        
-    return {
-        "final_response": {
-            "respuesta": respuesta,
-            "canal": "volunteer_agent",
-            "meta": {
-                "confidence": 0.95,
-                "supervisor_reasoning": reasoning,
-                "charts": charts,
-                "recommended_actions": actions
-            }
-        }
-    }
-
-
-def campaigns_agent_node(state: AgentGraphState):
-    """
-    Agente Especialista en Campañas.
-    """
-    message = state.get("message", "")
-    reasoning = state.get("supervisor_reasoning", "")
-    
-    # 1. Obtener datos transaccionales
-    db_context = db_tools.get_campaigns_summary()
-    history = state.get("history", [])
-    
-    # 2. Realizar búsqueda RAG
-    rag_service = EmbeddingsService()
-    doc_context = rag_service.search_knowledge(message, limit=1)
-
-    # 3. Formular prompt
-    system_prompt = specialists.CAMPAIGNS_AGENT_PROMPT + "\n\nResponde estrictamente en formato JSON."
-    user_prompt = f"""
-    Consulta del usuario actual: "{message}"
-    
-    [REGLA DE CONTEXTO]: Responde ÚNICAMENTE a la consulta del usuario actual. No vuelvas a responder a preguntas de mensajes anteriores en el historial de chat ni menciones que no puedes acceder a ellas a menos que el usuario lo solicite directamente en su mensaje actual.
-    
-    [DATOS REALES DE LA BASE DE DATOS]:
-    {db_context}
-    
-    [POLÍTICAS E INFORMACIÓN INSTITUCIONAL DE CAMPAÑAS]:
-    {doc_context}
-    
-    Analiza el progreso de las campañas y responde en formato JSON con la siguiente estructura exacta:
-    {{
-      "respuesta": "Tu análisis de campañas basado en los datos reales y políticas institucionales suministrados. Indica metas y porcentajes de recaudación de forma precisa.",
-      "charts": [
-        {{
-          "type": "doughnut | bar",
-          "title": "Avance de Recaudación de Campañas",
-          "labels": ["Nombre Campaña 1", "Nombre Campaña 2"],
-          "series": [80, 50]
-        }}
-      ],
-      "recommended_actions": [
-        {{
-          "label": "Ver campañas del panel",
-          "action_route": "/admin/campaigns"
-        }}
-      ]
-    }}
-    """
-    
-    try:
-        response = llm_client.invoke(system_prompt, user_prompt, history=history, temperature=0.15)
-        cleaned_response = response.strip().replace("```json", "").replace("```", "").strip()
-        data = json.loads(cleaned_response)
-        
-        respuesta = data.get("respuesta", response)
-        charts = data.get("charts", [])
-        actions = data.get("recommended_actions", [])
-    except Exception:
-        respuesta = response
-        charts = []
-        actions = []
-        
-    return {
-        "final_response": {
-            "respuesta": respuesta,
-            "canal": "campaigns_agent",
-            "meta": {
-                "confidence": 0.95,
-                "supervisor_reasoning": reasoning,
-                "charts": charts,
-                "recommended_actions": actions
-            }
-        }
-    }
-
-
-def aid_requests_agent_node(state: AgentGraphState):
-    """
-    Agente Especialista en Solicitudes de Ayuda.
-    Soporta análisis general, matching de recursos y verificación de políticas de aprobación (RAG).
-    """
-    message = state.get("message", "")
-    reasoning = state.get("supervisor_reasoning", "")
-    
-    # 1. Determinar si se solicita emparejamiento para una solicitud de ayuda específica
-    request_id = _extract_id_from_message(message)
-    history = state.get("history", [])
-    if request_id and ("solicitud" in message.lower() or "ayuda" in message.lower() or "recomienda" in message.lower()):
-        db_context = db_tools.match_resources_for_help_request(request_id)
-        default_route = f"/admin/help-requests/{request_id}/match"
-        action_label = "Asignar donaciones a solicitud"
-    else:
-        db_context = db_tools.get_help_requests_summary()
-        default_route = "/admin/help-requests"
-        action_label = "Ver solicitudes de ayuda"
-        
-    # 2. Realizar búsqueda RAG de políticas
-    rag_service = EmbeddingsService()
-    doc_context = rag_service.search_knowledge(message, limit=1)
-
-    # 3. Formular prompt
-    system_prompt = specialists.AID_REQUESTS_AGENT_PROMPT + "\n\nResponde estrictamente en formato JSON."
-    user_prompt = f"""
-    Consulta del usuario actual: "{message}"
-    
-    [REGLA DE CONTEXTO]: Responde ÚNICAMENTE a la consulta del usuario actual. No vuelvas a responder a preguntas de mensajes anteriores en el historial de chat ni menciones que no puedes acceder a ellas a menos que el usuario lo solicite directamente en su mensaje actual.
-    
-    [DATOS REALES DE LA BASE DE DATOS]:
-    {db_context}
-    
-    [POLÍTICAS E INFORMACIÓN INSTITUCIONAL DE SOLICITUDES]:
-    {doc_context}
-    
-    Responde en formato JSON con la siguiente estructura exacta:
-    {{
-      "respuesta": "Tu respuesta redactada basándote en los datos reales y en los manuales de ayuda proporcionados. Si preguntan sobre políticas de verificación o plazos de aprobación, fundamenta tu respuesta en la información de políticas.",
-      "charts": [],
-      "recommended_actions": [
-        {{
-          "label": "{action_label}",
-          "action_route": "{default_route}"
-        }}
-      ]
-    }}
-    """
-    
-    try:
-        response = llm_client.invoke(system_prompt, user_prompt, history=history, temperature=0.12)
-        cleaned_response = response.strip().replace("```json", "").replace("```", "").strip()
-        data = json.loads(cleaned_response)
-        
-        respuesta = data.get("respuesta", response)
-        charts = data.get("charts", [])
-        actions = data.get("recommended_actions", [])
-    except Exception:
-        respuesta = response
-        charts = []
-        actions = []
-        
-    return {
-        "final_response": {
-            "respuesta": respuesta,
-            "canal": "aid_requests_agent",
-            "meta": {
-                "confidence": 0.95,
-                "supervisor_reasoning": reasoning,
-                "charts": charts,
-                "recommended_actions": actions
-            }
-        }
-    }
-
-
-def general_agent_node(state: AgentGraphState):
-    """
-    Agente General / Fallback con capacidades de RAG (búsqueda de conocimiento vectorial).
-    """
-    message = state.get("message", "")
-    reasoning = state.get("supervisor_reasoning", "")
-
-    # 1. Realizar búsqueda RAG
-    rag_service = EmbeddingsService()
-    doc_context = rag_service.search_knowledge(message, limit=2)
-    history = state.get("history", [])
-
-    # 2. Formular el prompt para el LLM general con el contexto de las políticas
-    system_prompt = specialists.GENERAL_AGENT_PROMPT
-    user_prompt = f"""
-    Consulta del usuario actual: "{message}"
-    
-    [REGLA DE CONTEXTO]: Responde ÚNICAMENTE a la consulta del usuario actual. No vuelvas a responder a preguntas de mensajes anteriores en el historial de chat ni menciones que no puedes acceder a ellas a menos que el usuario lo solicite directamente en su mensaje actual.
-    
-    [POLÍTICAS E INFORMACIÓN INSTITUCIONAL DE LA FUNDACIÓN]:
-    {doc_context}
-    
-    Responde a la consulta del usuario utilizando la información institucional proporcionada si es relevante. 
-    1. Sé MUY breve, conciso y directo (máximo 2 párrafos cortos).
-    2. NO uses caracteres de formato Markdown (como asteriscos *, barras /, almohadillas #, etc.). Escribe en texto completamente plano y limpio.
-    3. Si el usuario te saluda o hace preguntas no institucionales, responde educadamente y de forma muy rápida.
-    
-    Si sugieres acciones (`recommended_actions`), utiliza SOLAMENTE rutas válidas de esta lista:
-    - "/dashboard" (Panel principal)
-    - "/coordinator-dashboard" (Panel de coordinador)
-    - "/inventario-donaciones" o "/incoming-donations" (Donaciones)
-    - "/explore-campaigns" o "/campaigns" (Campañas)
-    - "/tasks" o "/explore-tasks" o "/my-active-tasks" (Tareas)
-    - "/volunteers" (Voluntarios)
-    - "/request-help" o "/requests-verification" (Solicitudes de ayuda)
-    - "/my-activity" o "/profile" (Perfil)
-    """
-
-    # Responder usando el LLM general
-    response_text = llm_client.invoke(
-        system_prompt, 
-        user_prompt, 
-        history=history,
-        temperature=0.4
-    )
-
-    return {
-        "final_response": {
-            "respuesta": response_text,
-            "canal": "general_agent",
-            "meta": {
-                "confidence": 0.95,
-                "supervisor_reasoning": reasoning,
-                "charts": [],
-                "recommended_actions": [
-                    {"label": "Ir al dashboard", "action_route": "/admin/dashboard"}
-                ]
-            }
-        }
-    }
+    return synthesizer_node

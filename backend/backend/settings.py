@@ -158,12 +158,20 @@ CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_HEADERS = [
     "authorization",
     "content-type",
+    "accept",
+    "origin",
+    "x-csrftoken",
+    "x-requested-with",
+    "cache-control",
 ]
 
 
 # --------------------
-# CSRF / SESSION
+# CSRF / SESSION / PROXY
 # --------------------
+USE_X_FORWARDED_HOST = True
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = False
 
@@ -171,7 +179,10 @@ CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SECURE = False
 
 CSRF_TRUSTED_ORIGINS = [
-    os.environ.get("FRONTEND_URL", "https://canberra-gbp-announcements-calendars.trycloudflare.com"),
+    os.environ.get("FRONTEND_URL", "https://mandatory-coaches-flying-wales.trycloudflare.com"),
+    "https://mat-algorithms-demands-dallas.trycloudflare.com",
+    "http://localhost:3000",
+    "http://127.0.0.1:8000",
 ]
  
 

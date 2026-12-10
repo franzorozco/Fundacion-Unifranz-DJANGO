@@ -1,3 +1,9 @@
+"""
+[LEGACY MODULE]
+Módulo heredado de consultas fijas de solo lectura.
+Reemplazado por las herramientas parametrizables `@tool` en `agents/services/agent_tools.py`.
+Se conserva únicamente por compatibilidad histórica; no lo uses en nuevos agentes.
+"""
 from django.db.models import Sum, Count, Q
 from django.utils import timezone
 from donations.models import Donation, DonationItem
